@@ -1,0 +1,135 @@
+const BASE = "https://api.sleeper.app/v1/";
+export async function get(path) {
+  let error;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(BASE + path, {
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) throw Error(`Sleeper returned ${r.status}`);
+      return await r.json();
+    } catch (e) {
+      error = e;
+      if (attempt < 2)
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
+  }
+  throw error;
+}
+export async function loadLeague(id, progress = () => {}) {
+  if (!/^\d{15,22}$/.test(id))
+    throw Error("Enter a valid numeric Sleeper league ID.");
+  progress("Reading league settings…");
+  const league = await get("league/" + id);
+  if (!league || league.sport !== "nfl")
+    throw Error("This ID does not identify a supported NFL league.");
+  const [rosters, users, state] = await Promise.all([
+    get(`league/${id}/rosters`),
+    get(`league/${id}/users`),
+    get("state/nfl"),
+  ]);
+  if (!Array.isArray(rosters) || !Array.isArray(users))
+    throw Error("Sleeper returned incomplete roster or manager data.");
+  const weeks = [],
+    transactions = [],
+    issues = [];
+  for (let w = 1; w <= 17; w += 4) {
+    progress(`Syncing matchups and transactions · week ${w}…`);
+    await Promise.all(
+      Array.from({ length: Math.min(4, 18 - w) }, async (_, i) => {
+        const week = w + i;
+        const raw = await get(`league/${id}/matchups/${week}`);
+        const regularEnd = (league.settings.playoff_week_start || 18) - 1;
+        weeks[week - 1] = validateWeek(
+          raw,
+          rosters.length,
+          week,
+          week >= (league.settings.start_week || 1) &&
+            week <= Math.min(completed({ league }), regularEnd),
+        );
+        try {
+          transactions.push(
+            ...(await get(`league/${id}/transactions/${week}`)),
+          );
+        } catch {
+          issues.push(`Transactions unavailable for week ${week}`);
+        }
+      }),
+    );
+  }
+  let players = {};
+  try {
+    progress("Loading player identities…");
+    players = await get("players/nfl");
+  } catch {
+    issues.push("Player identities unavailable; lineup optimization disabled.");
+  }
+  const [bracket, drafts] = await Promise.all(
+    ["winners_bracket", "drafts"].map(async (p) => {
+      try {
+        return await get(`league/${id}/${p}`);
+      } catch {
+        issues.push(p + " unavailable");
+        return [];
+      }
+    }),
+  );
+  return {
+    league,
+    rosters,
+    users,
+    state,
+    weeks,
+    transactions,
+    players,
+    bracket,
+    drafts,
+    issues,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+export function validateWeek(raw, rosterCount, week, isCompleted) {
+  const rows = Array.isArray(raw) ? raw : [];
+  if (!isCompleted) return rows;
+  if (
+    rows.length !== rosterCount ||
+    new Set(rows.map((r) => r.roster_id)).size !== rosterCount
+  )
+    throw Error(`Incomplete completed-week data for week ${week}.`);
+  if (
+    rows.some(
+      (r) =>
+        (r.custom_points ?? r.points) == null ||
+        !Number.isFinite(Number(r.custom_points ?? r.points)),
+    )
+  )
+    throw Error(`Missing or invalid completed score in week ${week}.`);
+  return rows;
+}
+export async function discoverHistory(league) {
+  const chain = [league],
+    seen = new Set([league.league_id]);
+  let current = league;
+  while (
+    current.previous_league_id &&
+    chain.length < 12 &&
+    !seen.has(current.previous_league_id)
+  ) {
+    const previous = await get("league/" + current.previous_league_id);
+    if (!previous?.league_id) break;
+    chain.push(previous);
+    seen.add(previous.league_id);
+    current = previous;
+  }
+  return chain;
+}
+export function completed(data) {
+  const l = data.league;
+  return Math.max(
+    0,
+    Math.min(
+      17,
+      l.status === "complete" ? 17 : Number(l.settings.last_scored_leg ?? 0),
+    ),
+  );
+}
