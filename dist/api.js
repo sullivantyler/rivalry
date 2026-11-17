@@ -33,13 +33,13 @@ export async function loadLeague(id, progress = () => {}) {
   const weeks = [],
     transactions = [],
     issues = [];
-  for (let w = 1; w <= 17; w += 4) {
+  for (let w = 1; w <= 18; w += 4) {
     progress(`Syncing matchups and transactions · week ${w}…`);
     await Promise.all(
-      Array.from({ length: Math.min(4, 18 - w) }, async (_, i) => {
+      Array.from({ length: Math.min(4, 19 - w) }, async (_, i) => {
         const week = w + i;
         const raw = await get(`league/${id}/matchups/${week}`);
-        const regularEnd = (league.settings.playoff_week_start || 18) - 1;
+        const regularEnd = (league.settings.playoff_week_start || 19) - 1;
         weeks[week - 1] = validateWeek(
           raw,
           rosters.length,
@@ -128,8 +128,8 @@ export function completed(data) {
   return Math.max(
     0,
     Math.min(
-      17,
-      l.status === "complete" ? 17 : Number(l.settings.last_scored_leg ?? 0),
+      18,
+      Number(l.settings.last_scored_leg ?? (l.status === "complete" ? 17 : 0)),
     ),
   );
 }

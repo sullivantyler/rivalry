@@ -1,3 +1,4 @@
+import { playBracket, seedStandings } from "./championship.js";
 export const score = (m) => Number(m.custom_points ?? m.points ?? 0);
 export const mean = (a) =>
   a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
@@ -69,8 +70,7 @@ export function analyze(rosters, users, weeks) {
     t.form = mean(t.games.slice(-3).map((g) => g.points));
     t.luck = t.wins + t.ties * 0.5 - t.expected;
     t.ap = t.apGames ? (t.apWins + 0.5 * t.apTies) / t.apGames : 0;
-    t.power =
-      100 * (0.7 * t.ap + 0.3 * mean(t.games.slice(-3).map((g) => g.expected)));
+    t.power = 100 * t.ap;
     return t;
   });
 }
@@ -140,6 +140,7 @@ export function simulate(
   locks = {},
   seed = 42,
   n = 3000,
+  playoff = null,
 ) {
   let state = seed >>> 0;
   const rand = () => {
@@ -154,12 +155,19 @@ export function simulate(
     seeds: Array(teams.length).fill(0),
     wins: 0,
     records: {},
+    champion: 0,
+    finals: 0,
+    semifinals: 0,
+    finalOpponents: {},
+    titlePath: null,
   }));
   for (let iteration = 0; iteration < n; iteration++) {
     const rows = teams.map((t) => ({
       id: t.id,
       w: t.wins + 0.5 * t.ties,
       p: t.pf,
+      pa: t.pa || 0,
+      lottery: rand(),
     }));
     future.forEach((week, wi) => {
       const sampled = new Map(
@@ -190,9 +198,11 @@ export function simulate(
         rb.w += outcome(y, x);
         ra.p += x;
         rb.p += y;
+        ra.pa += y;
+        rb.pa += x;
       }
     });
-    rows.sort((a, b) => b.w - a.w || b.p - a.p || a.id - b.id);
+    rows.splice(0, rows.length, ...seedStandings(rows));
     rows.forEach((r, rank) => {
       const o = result.find((x) => x.id === r.id);
       o.qualify += rank < spots ? 1 : 0;
@@ -205,6 +215,27 @@ export function simulate(
       bucket.total++;
       bucket.qualified += rank < spots ? 1 : 0;
     });
+    if (playoff && [4, 6, 8].includes(spots)) {
+      const bracket = playBracket(
+        rows.slice(0, spots),
+        (id) => {
+          const t = teams.find((t) => t.id === id);
+          return t.games[Math.floor(rand() * t.games.length)].points;
+        },
+        playoff,
+      );
+      for (const id of bracket.semifinalists)
+        result.find((r) => r.id === id).semifinals++;
+      for (const id of bracket.finalists) {
+        const row = result.find((r) => r.id === id);
+        row.finals++;
+        const opponent = bracket.finalists.find((x) => x !== id);
+        row.finalOpponents[opponent] = (row.finalOpponents[opponent] || 0) + 1;
+      }
+      const champion = result.find((r) => r.id === bracket.champion);
+      champion.champion++;
+      if (!champion.titlePath) champion.titlePath = bracket.rounds;
+    }
   }
   return result.map((r) => ({
     ...r,

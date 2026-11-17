@@ -1,6 +1,14 @@
 import { optimal, mean } from "./analytics.js";
 /** A descriptive roster-fit experiment. Inputs are observed roster-week points, never projections. */
-export function rosterExchange(data, a, b, sendA, sendB, through) {
+export function rosterExchange(
+  data,
+  a,
+  b,
+  sendA,
+  sendB,
+  through,
+  projections = null,
+) {
   if (a.roster_id === b.roster_id) throw Error("Choose two different rosters.");
   if (
     sendA.some((id) => !a.players.includes(id)) ||
@@ -20,9 +28,11 @@ export function rosterExchange(data, a, b, sendA, sendB, through) {
       }),
     );
   });
-  const points = Object.fromEntries(
-    [...history].map(([id, values]) => [id, mean(values.slice(-3))]),
-  );
+  const points =
+    projections ||
+    Object.fromEntries(
+      [...history].map(([id, values]) => [id, mean(values.slice(-3))]),
+    );
   const nextA = [...a.players.filter((id) => !sendA.includes(id)), ...sendB];
   const nextB = [...b.players.filter((id) => !sendB.includes(id)), ...sendA];
   const run = (ids) =>

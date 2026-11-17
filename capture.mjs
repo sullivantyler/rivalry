@@ -12,7 +12,7 @@ const [rosters, users, state] = await Promise.all(
 );
 const weeks = [],
   transactions = [];
-for (let w = 1; w <= 17; w++) {
+for (let w = 1; w <= 18; w++) {
   const [m, t] = await Promise.all([
     api(`league/${league.league_id}/matchups/${w}`),
     api(`league/${league.league_id}/transactions/${w}`),

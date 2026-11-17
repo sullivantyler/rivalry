@@ -1,5 +1,9 @@
 # RIVALRY
 
+Latest release: [Field Notes — redesigned interface, forecast report cards, projection imports and roster decisions](RELEASE-3.md). [Competitive research and sources](COMPETITIVE-RESEARCH.md). Release 3 includes the championship and trade improvements below.
+
+**Release 2 is implemented.** See [RELEASE-2.md](RELEASE-2.md) for the championship engine, completed-trade analysis, rebuilt power rankings, sources, and current limitations. The overview below documents the foundation; where release-specific behavior differs, RELEASE-2.md is authoritative.
+
 A working, read-only Sleeper intelligence application. Dark editorial interface, responsive navigation, transparent statistical models, and four real imported seasons for league `1388739529300529152`.
 
 ## Run
@@ -36,15 +40,15 @@ Serve `dist/` over HTTP; ES modules and simulation workers do not work by openin
 
 This is a substantial working release, not completion of every requirement in the original expansive brief.
 
-- Simulation is an empirical baseline, not a player-projection model. It omits injuries, roster changes, score correlations, and championship brackets. It supports standard wins/points seeding without divisions or extra median games. Unsupported formats explicitly disable the simulation. Deterministic roster-ID ordering resolves simulated exact standings ties as a model convention.
-- Sampled 0% or 100% is not mathematical elimination or a clinch. Exact outcome enumeration, championship probabilities, and guaranteed qualifying thresholds remain unimplemented.
+- Simulation is an empirical baseline, not a player-projection model. It omits injuries, roster changes and score correlations. Release 2 adds championship brackets with explicit format assumptions and wins/points-for/points-against/seeded-lottery seeding. Unsupported divisions and extra-median formats disable simulation.
+- Sampled 0% or 100% is not mathematical elimination or a clinch. Championship probabilities are implemented; exact outcome enumeration and guaranteed qualifying thresholds remain unimplemented.
 - Historical pregame projections, historical injury timing, supplemental NFL schedules, projection accuracy, predictive roster rankings, replacement-level player values, and injury/bye planning remain unimplemented.
-- The trade ledger does not assign causal trade grades, at-the-time valuations, or no-trade historical counterfactuals. Acquired-player starts are observed associations. The separate roster-fit tool uses current rosters and historical averages, not a prediction, market appraisal, or validation of a legal transaction.
+- Release 2 adds pre-trade historical-production fit and bounded weekly asset-reversal counterfactuals, with verdicts and coverage. These are not causal grades or market appraisals. The separate roster-fit tool uses current rosters and historical averages, not a prediction or validation of a legal transaction.
 - Unknown player eligibility or missing points disables lineup optimization for the affected roster. Player position metadata is the retrieved player snapshot; historic eligibility changes are not independently reconstructed.
 - Averages in the player room are per recorded roster-week, retaining zeros. They are not healthy per-game averages.
 - Initial snapshots are timestamped real data, not live data. They are refreshed in the open browser, not by a backend job. There is no server-side data store, authentication beyond Sites access, shared bookmarks, or account-based preferences.
 - History for the supplied league is bundled. Other leagues can discover linked seasons and import them on demand. Career aggregates cover loaded seasons only. Changing team ownership within a season cannot be fully reconstructed from the current roster owner field.
-- Core data import reads weeks 1–17. Leagues with week-18 scoring, unusual start weeks, or nonstandard schedules need further adapter work before full support can be claimed.
+- Core data import now reads weeks 1–18. Nonstandard schedules and unsupported formats remain explicitly limited; recorded completed boundaries are respected.
 - Raw career points are not normalized for changes in scoring rules or league size.
 
 ## Architecture

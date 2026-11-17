@@ -1,8 +1,10 @@
 import { simulate } from "./analytics.js";
-self.onmessage = ({ data: { teams, future, spots, locks, selected } }) => {
+self.onmessage = ({
+  data: { teams, future, spots, locks, selected, playoff },
+}) => {
   try {
-    const baseline = simulate(teams, future, spots, {}, 42),
-      sim = simulate(teams, future, spots, locks, 42);
+    const baseline = simulate(teams, future, spots, {}, 42, 3000, playoff),
+      sim = simulate(teams, future, spots, locks, 42, 3000, playoff);
     const groups = new Map();
     for (const m of future[0] || []) {
       if (m.matchup_id == null) continue;
@@ -22,6 +24,7 @@ self.onmessage = ({ data: { teams, future, spots, locks, selected } }) => {
           { ["0:" + mid]: m.roster_id },
           42,
           1500,
+          playoff,
         ).find((r) => r.id === selected),
       );
       rooting.push({
@@ -31,6 +34,8 @@ self.onmessage = ({ data: { teams, future, spots, locks, selected } }) => {
         bOdds: runs[1].odds,
         aBye: runs[0].bye / 1500,
         bBye: runs[1].bye / 1500,
+        aTitle: runs[0].champion / 1500,
+        bTitle: runs[1].champion / 1500,
       });
     }
     self.postMessage({ baseline, sim, rooting });

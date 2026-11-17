@@ -1,3 +1,12 @@
+import { evaluateTrade } from "./trade-engine.js";
+import {
+  forecastView,
+  projectionView,
+  projectionResult,
+} from "./intelligence-ui.js";
+import { backtest } from "./forecast.js";
+import { parseCSV, importProjections } from "./projections.js";
+import { powerEvidence } from "./power.js";
 import { rosterExchange } from "./roster-lab.js";
 import {
   analyze,
@@ -66,7 +75,17 @@ let D,
   rooting = [],
   simulationBusy = false,
   scenarioWeek = 0,
-  archives = new Map();
+  archives = new Map(),
+  tradeCache = new Map(),
+  powerCache = null,
+  playoffConfig = { reseed: false, finalWeeks: 1 },
+  tradeFilter = "all",
+  rootingGoal = "playoffs",
+  forecastModel = "empirical",
+  projectionPack = saved("rivalry-projections", null),
+  projectionManager = 0,
+  projectionCSV = "",
+  projectionWorker = null;
 const pages = [
   ["overview", "◈", "League pulse"],
   ["standings", "▤", "Standings"],
@@ -74,7 +93,7 @@ const pages = [
   ["matchups", "⚑", "Matchup center"],
   ["lab", "⤨", "Scenario lab"],
   ["rivalries", "⇄", "Rivalry atlas"],
-  ["trades", "⇆", "Trade ledger"],
+  ["trades", "⇆", "Trade intelligence"],
   ["history", "◷", "Time machine"],
   ["players", "◇", "Player room"],
 ];
@@ -87,12 +106,196 @@ const player = (id) =>
     .join(" ") ||
   `Player ${id}`;
 const regularEnd = () =>
-  Math.min(17, (D.league.settings.playoff_week_start || 18) - 1);
+  Math.min(18, (D.league.settings.playoff_week_start || 19) - 1);
 const weeks = () => D.weeks.slice(0, Math.min(asOf, regularEnd()));
 const record = (t) => `${t.wins}–${t.losses}${t.ties ? "–" + t.ties : ""}`;
 function avatar(t, large = false) {
   return `<span class="avatar ${large ? "large" : ""}" style="--h:${(t.id * 47) % 360}">${esc(t.manager.slice(0, 2).toUpperCase())}</span>`;
 }
+function downloadCSV(filename, rows) {
+  const safe = (v) => {
+    let s = String(v ?? "");
+    if (/^[=+@\-]/.test(s)) s = "'" + s;
+    return '"' + s.replaceAll('"', '""') + '"';
+  };
+  const url = URL.createObjectURL(
+    new Blob([rows.map((r) => r.map(safe).join(",")).join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function projectionImportDialog() {
+  modal(
+    "Add your evidence.",
+    `<p>Import weekly fantasy-point projections scored for this league. Only use data you are permitted to use. This file stays on this device and never replaces actual Sleeper scores.</p><label>Source / scoring description<input id="projection-source" maxlength="180" placeholder="e.g. My projections · league PPR scoring"></label><div class="controls"><label>Season<input id="projection-season" type="number" value="${esc(D.league.season)}"></label><label>NFL week<input id="projection-week" type="number" min="1" max="18" value="${Math.min(18, completed(D) + 1)}"></label></div><label>Projection CSV<input id="projection-file" type="file" accept=".csv,text/csv"></label><div id="projection-mapping"></div><label style="display:flex;gap:10px;align-items:center;margin-top:20px"><input type="checkbox" id="projection-attest" style="width:auto;margin:0">I confirm this file uses the selected season, week and this league’s scoring.</label><p id="projection-status" role="status"></p>`,
+  );
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "forecast-model") {
+    forecastModel = e.target.value;
+    shell();
+  }
+  if (e.target.id === "projection-manager") {
+    projectionManager = Number(e.target.value);
+    projectionWorker?.terminate();
+    $("#projection-result").innerHTML = "";
+  }
+  if (e.target.id === "projection-file")
+    try {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2000000) throw Error("Choose a CSV smaller than 2 MB.");
+      projectionCSV = await file.text();
+      const [headers, ...rows] = parseCSV(projectionCSV);
+      $("#projection-mapping").innerHTML =
+        `<p>${rows.length} rows detected. Map columns before importing. Duplicate player/week rows are rejected.</p><div class="controls">${[
+          ["id", "Sleeper player ID"],
+          ["points", "Projected points"],
+          ["week", "NFL week"],
+        ]
+          .map(
+            ([key, label]) =>
+              `<label>${label}<select id="map-${key}">${headers.map((h) => `<option value="${esc(h)}" ${h === { id: "player_id", points: "points", week: "week" }[key] ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`,
+          )
+          .join(
+            "",
+          )}</div><button class="primary" data-action="projection-save">Validate & import</button>`;
+      $("#projection-status").textContent = "";
+    } catch (error) {
+      $("#projection-mapping").innerHTML = "";
+      $("#projection-status").textContent = error.message;
+    }
+});
+document.addEventListener("click", (e) => {
+  const action = e.target.closest("button")?.dataset.action;
+  if (action === "projection-import") projectionImportDialog();
+  if (action === "projection-template")
+    downloadCSV("rivalry-projection-template.csv", [
+      ["player_id", "points", "week"],
+      [
+        "REPLACE_WITH_SLEEPER_ID",
+        "REPLACE_WITH_PROJECTION",
+        Math.min(18, completed(D) + 1),
+      ],
+    ]);
+  if (action === "projection-clear") {
+    projectionWorker?.terminate();
+    projectionPack = null;
+    save("rivalry-projections", null);
+    shell();
+  }
+  if (action === "projection-save")
+    try {
+      const source = $("#projection-source").value.trim(),
+        season = $("#projection-season").value,
+        week = Number($("#projection-week").value);
+      if (!$("#projection-attest").checked)
+        throw Error(
+          "Confirm the season, week and league scoring before importing.",
+        );
+      if (
+        !source ||
+        season !== String(D.league.season) ||
+        !Number.isInteger(week) ||
+        week < 1 ||
+        week > 18
+      )
+        throw Error(
+          "Provide a source, the active season and an NFL week from 1 to 18.",
+        );
+      const points = importProjections(
+        projectionCSV,
+        Object.fromEntries(
+          ["id", "points", "week"].map((k) => [k, $("#map-" + k).value]),
+        ),
+        D.players,
+        week,
+        season,
+      );
+      projectionPack = {
+        source,
+        season,
+        week,
+        points,
+        league: D.league.league_id,
+        at: new Date().toISOString(),
+      };
+      save("rivalry-projections", projectionPack);
+      $("#dialog").close();
+      shell();
+      toast("Projection file validated. Actual scores remain separate.");
+    } catch (error) {
+      $("#projection-status").textContent = error.message;
+    }
+  if (action === "projection-export" && projectionPack)
+    downloadCSV("rivalry-projections.csv", [
+      ["player_id", "points", "week", "season", "source"],
+      ...Object.entries(projectionPack.points).map(([id, p]) => [
+        id,
+        p,
+        projectionPack.week,
+        projectionPack.season,
+        projectionPack.source,
+      ]),
+    ]);
+  if (action === "export-forecast") {
+    const r = backtest(weeks(), forecastModel);
+    downloadCSV("rivalry-forecast-backtest.csv", [
+      [
+        "season",
+        "week",
+        "team_a",
+        "team_b",
+        "probability",
+        "observed_win_equivalent",
+        "model",
+      ],
+      ...r.rows.map((x) => [
+        D.league.season,
+        x.week,
+        name(x.a),
+        name(x.b),
+        x.p,
+        x.result,
+        forecastModel,
+      ]),
+    ]);
+  }
+  if (action === "projection-run" && projectionPack) {
+    projectionWorker?.terminate();
+    const target = $("#projection-result"),
+      snapshot = D,
+      pack = projectionPack;
+    target.innerHTML = "<p>Comparing legal lineups in the background…</p>";
+    const worker = (projectionWorker = new Worker("./projection-worker.js", {
+      type: "module",
+    }));
+    worker.onmessage = ({ data }) => {
+      if (target.isConnected && D === snapshot && pack === projectionPack)
+        target.innerHTML = data.error
+          ? notice(esc(data.error))
+          : projectionResult(data.result, esc, player);
+      worker.terminate();
+    };
+    worker.onerror = () => {
+      if (target.isConnected)
+        target.innerHTML = notice(
+          "Analysis could not complete. Try a smaller projection file.",
+        );
+      worker.terminate();
+    };
+    worker.postMessage({
+      data: D,
+      id: projectionManager || selected,
+      points: pack.points,
+    });
+  }
+});
 function teamLink(t) {
   return `<button class="team-button" data-team="${t.id}">${avatar(t)}<span><span class="team-name">${esc(t.name)}</span><span class="team-sub">${esc(t.manager)}</span></span></button>`;
 }
@@ -128,6 +331,8 @@ function bar(label, value, max = 100, text = f(value), color = "var(--lime)") {
   return `<div class="bar-row"><span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, (value / max) * 100))}%;background:${color}"></div></div><span class="mono">${text}</span></div>`;
 }
 function recompute() {
+  tradeCache.clear();
+  powerCache = null;
   T = analyze(D.rosters, D.users, weeks());
   if (!team(selected))
     selected = T.find((t) => t.owner_id === myOwner)?.id || T[0]?.id;
@@ -142,7 +347,7 @@ function recompute() {
 function shell() {
   const oldFocus = document.activeElement?.id;
   $("#app").innerHTML =
-    `<aside class="sidebar"><div class="brand">RIVALRY<span>®</span></div><div class="tagline">FANTASY FOOTBALL INTELLIGENCE</div><button class="league-box" data-action="import"><span class="eyebrow">YOUR LEAGUE <span style="float:right">⌄</span></span><strong>${esc(D.league.name)}</strong><small>${D.rosters.length} teams · ${D.league.scoring_settings.rec === 1 ? "PPR" : D.league.scoring_settings.rec === 0.5 ? "Half PPR" : "Custom scoring"}</small></button><div class="nav-section">THE LEAGUE</div><nav class="nav" aria-label="Main navigation">${pages.map(([id, icon, label]) => `<button data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""}><span class="icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</nav><div class="side-bottom"><span class="status-dot"></span>Powered by real Sleeper data<br><button data-action="method">The numbers, explained ↗</button></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumbs">${esc(D.league.name)} <span>/ ${pages.find((p) => p[0] === page)?.[2] || "Manager profile"}</span></div><div class="brand mobile-brand">RIVALRY</div><div class="top-actions"><span class="sync" title="${esc(D.fetchedAt)}">Snapshot · ${new Date(D.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><select id="asof" aria-label="View through completed week">${Array.from({ length: completed(D) }, (_, i) => `<option value="${i + 1}" ${asOf === i + 1 ? "selected" : ""}>Through W${i + 1}</option>`).join("") || '<option value="0">Preseason</option>'}</select><button data-action="refresh" ${busy ? "disabled" : ""}>${busy ? "Syncing…" : "↻ Refresh"}</button><button class="primary" data-action="myteam">My team ↗</button><button data-action="import" aria-label="Switch league">⌄</button></div></header><main id="main">${D.league.settings.league_average_match || D.league.settings.divisions ? notice("FORMAT NOTE ? Records and standings here are head-to-head only, ordered by wins and points. Additional median games and division seeding are not represented as official league standings. Playoff modeling is disabled for these formats.") : ""}${render()}<footer class="footer"><span>RIVALRY® &nbsp; / &nbsp; YOUR LEAGUE. EVERY ANGLE.</span><span>Source retrieved ${new Date(D.fetchedAt).toLocaleString()} · <button class="text-button" data-action="quality">Data health ↗</button></span></footer></main></div>`;
+    `<aside class="sidebar"><div class="brand">RIVALRY<span> / INTELLIGENCE</span></div><div class="tagline">FANTASY FOOTBALL INTELLIGENCE</div><button class="league-box" data-action="import"><span class="eyebrow">YOUR LEAGUE <span style="float:right">⌄</span></span><strong>${esc(D.league.name)}</strong><small>${D.rosters.length} teams · ${D.league.scoring_settings.rec === 1 ? "PPR" : D.league.scoring_settings.rec === 0.5 ? "Half PPR" : "Custom scoring"}</small></button><div class="nav-section">THE LEAGUE</div><nav class="nav" aria-label="Main navigation">${pages.map(([id, icon, label], navIndex) => `<button data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""}><span class="icon" aria-hidden="true">${String(navIndex + 1).padStart(2, "0")}</span>${label}</button>`).join("")}</nav><div class="side-bottom"><span class="status-dot"></span>Powered by real Sleeper data<br><button data-action="method">The numbers, explained ↗</button></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumbs">${esc(D.league.name)} <span>/ ${pages.find((p) => p[0] === page)?.[2] || "Manager profile"}</span></div><div class="brand mobile-brand">RIVALRY</div><div class="top-actions"><span class="sync" title="${esc(D.fetchedAt)}">Snapshot · ${new Date(D.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><select id="asof" aria-label="View through completed week">${Array.from({ length: completed(D) }, (_, i) => `<option value="${i + 1}" ${asOf === i + 1 ? "selected" : ""}>Through W${i + 1}</option>`).join("") || '<option value="0">Preseason</option>'}</select><button data-action="refresh" ${busy ? "disabled" : ""}>${busy ? "Syncing…" : "↻ Refresh"}</button><button class="primary" data-action="myteam">My team ↗</button><button data-action="import" aria-label="Switch league">⌄</button></div></header><main id="main">${D.league.settings.league_average_match || D.league.settings.divisions ? notice("FORMAT NOTE · Records and standings here are head-to-head only, ordered by wins and points. Additional median games and division seeding are not represented as official league standings. Playoff modeling is disabled for these formats.") : ""}${render()}<footer class="footer"><span>RIVALRY &nbsp; / &nbsp; YOUR LEAGUE. EVERY ANGLE.</span><span>Source retrieved ${new Date(D.fetchedAt).toLocaleString()} · <button class="text-button" data-action="quality">Data health ↗</button></span></footer></main></div>`;
   if (oldFocus && $("#" + oldFocus)) $("#" + oldFocus).focus();
 }
 function render() {
@@ -211,7 +416,8 @@ function standingsPanel(compact = false) {
                 : view === "median"
                   ? b.medianWins - a.medianWins
                   : b.wins + 0.5 * b.ties - a.wins - 0.5 * a.ties ||
-                    b.pf - a.pf,
+                    b.pf - a.pf ||
+                    b.pa - a.pa,
   );
   const modes = compact
     ? ["actual", "allplay", "expected"]
@@ -241,6 +447,7 @@ function standings() {
       "Separate scoring strength from the schedule. Choose the lens that matters.",
     ) +
     standingsPanel() +
+    (view === "power" ? powerPanel() : "") +
     panel(
       "Luck has a direction",
       `<div class="panel-body">${[...T]
@@ -307,7 +514,7 @@ function profile() {
       "var(--lime)",
       180,
     )}<div class="chart-labels"><span>WEEK 1</span><span>${f(t.avg)} AVG · ${f(t.form)} LAST 3</span><span>WEEK ${t.games.length}</span></div></div>`,
-  )}${panel("Your scoring fingerprint", `<div class="panel-body">${bar("All-play strength", t.ap * 100)}${bar("Above-median weeks", t.medianWins, Math.max(t.games.length, 1), f(t.medianWins, 1) + " / " + t.games.length)}${bar("Lineup capture", e.rate === null ? 0 : e.rate * 100, 100, e.rate === null ? "N/A" : pct(e.rate))}<p style="font-size:11px;margin-top:20px">${t.luck < 0 ? `The schedule has cost ${f(-t.luck)} win-equivalents relative to weekly scoring rank.` : `Results are ${f(t.luck)} win-equivalents ahead of weekly scoring rank.`} Scoring variation is descriptive; it does not establish a manager’s decision-making quality.</p><button class="text-button" data-lab-team="${t.id}">Test a different road ↗</button></div>`)}</div>${panel("Lineup hindsight · legally playable points", `<div class="table-wrap"><table><thead><tr><th>Week</th><th>Opponent</th><th>Actual result</th><th>Starter points</th><th>Optimal legal</th><th>Left available</th></tr></thead><tbody>${e.rows.map((g) => `<tr><td><button class="text-button" data-match="${g.week}:${g.raw.matchup_id}">W${g.week} ↗</button></td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.starterScore)}</td><td>${g.optimal ? f(g.optimal.score) : "Unavailable"}</td><td class="${g.optimal && g.optimal.score - g.starterScore > 15 ? "red" : ""}">${g.optimal ? f(g.optimal.score - g.starterScore) : "—"}</td></tr>`).join("")}</tbody></table></div>`, "", "Optimal lineups use the roster captured for that week, exact slot eligibility, and each player at most once. Actual result may include commissioner overrides. No historical pregame projections: missed points are hindsight, not proof of a bad decision.")}<div class="split">${panel("Rivalry receipts", `<div class="panel-body">${rivals.map((r) => `<div class="match-line">${teamLink(r.t)}<span>${r.games.filter((g) => g.result === 1).length}–${r.games.filter((g) => g.result === 0).length}${r.games.some((g) => g.result === 0.5) ? "–" + r.games.filter((g) => g.result === 0.5).length : ""} <small>H2H</small></span></div>`).join("") || "<p>No completed head-to-head games.</p>"}</div>`)}${panel("Current roster", `<div class="panel-body">${(t.players || []).map((id) => `<div class="match-line"><button class="text-button" data-player="${esc(id)}">${esc(player(id))} ↗</button><small>${esc(D.players?.[id]?.position || "?")} · ${esc(D.players?.[id]?.team || "FA")} ${esc(D.players?.[id]?.injury_status || "")}</small></div>`).join("")}</div>`, "", "Current roster and current availability as of retrieval; not a reconstruction of the selected historical week.")}</div>`;
+  )}${panel("Your scoring fingerprint", `<div class="panel-body">${bar("All-play strength", t.ap * 100)}${bar("Above-median weeks", t.medianWins, Math.max(t.games.length, 1), f(t.medianWins, 1) + " / " + t.games.length)}${bar("Lineup capture", e.rate === null ? 0 : e.rate * 100, 100, e.rate === null ? "N/A" : pct(e.rate))}<p style="font-size:11px;margin-top:20px">${t.luck < 0 ? `The schedule has cost ${f(-t.luck)} win-equivalents relative to weekly scoring rank.` : `Results are ${f(t.luck)} win-equivalents ahead of weekly scoring rank.`} Scoring variation is descriptive; it does not establish a manager’s decision-making quality.</p><button class="text-button" data-lab-team="${t.id}">Test a different road ↗</button></div>`)}</div>${managerInsights(t)}${panel("Lineup hindsight · legally playable points", `<div class="table-wrap"><table><thead><tr><th>Week</th><th>Opponent</th><th>Actual result</th><th>Starter points</th><th>Optimal legal</th><th>Left available</th></tr></thead><tbody>${e.rows.map((g) => `<tr><td><button class="text-button" data-match="${g.week}:${g.raw.matchup_id}">W${g.week} ↗</button></td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.starterScore)}</td><td>${g.optimal ? f(g.optimal.score) : "Unavailable"}</td><td class="${g.optimal && g.optimal.score - g.starterScore > 15 ? "red" : ""}">${g.optimal ? f(g.optimal.score - g.starterScore) : "—"}</td></tr>`).join("")}</tbody></table></div>`, "", "Optimal lineups use the roster captured for that week, exact slot eligibility, and each player at most once. Actual result may include commissioner overrides. No historical pregame projections: missed points are hindsight, not proof of a bad decision.")}<div class="split">${panel("Rivalry receipts", `<div class="panel-body">${rivals.map((r) => `<div class="match-line">${teamLink(r.t)}<span>${r.games.filter((g) => g.result === 1).length}–${r.games.filter((g) => g.result === 0).length}${r.games.some((g) => g.result === 0.5) ? "–" + r.games.filter((g) => g.result === 0.5).length : ""} <small>H2H</small></span></div>`).join("") || "<p>No completed head-to-head games.</p>"}</div>`)}${panel("Current roster", `<div class="panel-body">${(t.players || []).map((id) => `<div class="match-line"><button class="text-button" data-player="${esc(id)}">${esc(player(id))} ↗</button><small>${esc(D.players?.[id]?.position || "?")} · ${esc(D.players?.[id]?.team || "FA")} ${esc(D.players?.[id]?.injury_status || "")}</small></div>`).join("")}</div>`, "", "Current roster and current availability as of retrieval; not a reconstruction of the selected historical week.")}</div>`;
 }
 function pairs(w) {
   const groups = new Map();
@@ -329,7 +536,8 @@ function matchups() {
       "Where the week is decided.",
       "Open any matchup to trace the result to individual player contributions.",
     ) +
-    `<div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
+    forecastView(D, Math.min(asOf, regularEnd()), forecastModel, esc, name) +
+    `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
       D.weeks[matchWeek - 1] || [],
     )
       .map((p) => panel("Matchup " + p[0].matchup_id, matchCard(p, matchWeek)))
@@ -367,7 +575,7 @@ function lab() {
   const supported =
     !D.league.settings.divisions &&
     !D.league.settings.league_average_match &&
-    D.league.settings.playoff_seed_type === 1 &&
+    [4, 6, 8].includes(D.league.settings.playoff_teams) &&
     T.every((t) => t.games.length >= 3) &&
     future.every((w) => pairs(w).length * 2 === T.length);
   return (
@@ -378,12 +586,12 @@ function lab() {
     ) +
     `<div class="controls"><label>Your perspective<select id="lab-team">${options()}</select></label><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} ${panel(
       "The playoff runway",
-      `<div class="panel-body">${notice("MODEL ESTIMATE · Seed 42 · 3,000 runs. Scores are resampled from each team’s completed weeks; remaining real opponents are preserved. This baseline does not include player projections or injuries. Standings use wins, then points for. Locked winners are interventions, not conditional probability estimates.")}${
+      `<div class="panel-body">${notice("MODEL ESTIMATE · Seed 42 · 3,000 runs. Scores are resampled from each team’s completed weeks; remaining real opponents are preserved. This baseline does not include player projections or injuries. Standings use wins, points for, then points against. Locked winners are interventions, not conditional probability estimates.")}${
         !supported
           ? "<p>Simulation unavailable: this model requires at least three completed weeks per team, a complete future schedule, standard points-for seeding, no divisions, and no extra median matchup. We will not guess unsupported league rules.</p>"
-          : future.length === 0
+          : asOf > regularEnd()
             ? "<p>The regular season is complete. There are no future regular-season games to simulate.</p>"
-            : `<h3>Lock an outcome. Recalculate the race.</h3><div class="split"><label class="muted">Scenario week <select id="scenario-week">${future.map((_, i) => `<option value="${i}" ${scenarioWeek === i ? "selected" : ""}>Week ${Math.min(asOf, regularEnd()) + i + 1}</option>`).join("")}</select></label>${pairs(
+            : `<div class="model-controls"><div><span class="eyebrow lime">THE CHAMPIONSHIP MODEL</span><h3>One season. Three thousand endings.</h3></div><label>Bracket assumption<select id="reseed"><option value="false" ${!playoffConfig.reseed ? "selected" : ""}>Fixed bracket</option><option value="true" ${playoffConfig.reseed ? "selected" : ""}>Reseed each round</option></select></label><label>Championship duration<select id="final-weeks"><option value="1" ${playoffConfig.finalWeeks === 1 ? "selected" : ""}>One week</option><option value="2" ${playoffConfig.finalWeeks === 2 ? "selected" : ""}>Two weeks combined</option></select></label></div><p class="small-copy">Playoff team count and start week come from Sleeper. Bracket reseeding and final duration are editable modeling assumptions, not inferred from undocumented API enum values. All other rounds use one week; regular-season ties use points for, then points against, then a seeded lottery. Playoff ties advance the higher seed.</p><h3>Lock an outcome. Recalculate the race.</h3><div class="split"><label class="muted">Scenario week <select id="scenario-week">${future.map((_, i) => `<option value="${i}" ${scenarioWeek === i ? "selected" : ""}>Week ${Math.min(asOf, regularEnd()) + i + 1}</option>`).join("")}</select></label>${pairs(
                 future[scenarioWeek] || future[0],
               )
                 .map(
@@ -395,7 +603,7 @@ function lab() {
                 )}</div><div class="controls" style="margin-top:20px"><button class="primary" data-action="simulate">Run 3,000 season paths ↗</button><button data-action="reset-sim">Reset outcomes</button></div><div id="sim-results">${simulationResults()}</div><div id="rooting-results">${rootingPanel()}</div>`
       }</div>`,
       "",
-      "These are regular-season qualification estimates. Championship odds and exact clinch/elimination proofs require additional playoff and tie-break modeling and are not represented as available.",
+      "Each path continues through a 4-, 6-, or 8-team playoff bracket. Championship odds depend on the stated bracket assumptions and historical-score model. Exact clinch/elimination proofs remain unavailable.",
     )}`
   );
 }
@@ -419,7 +627,7 @@ function simulationResults() {
     )
     .join(
       "",
-    )}</tbody></table></div>${thresholdPanel()}<details style="margin-top:18px"><summary>Seed distribution for ${esc(name(selected))}</summary>${sim
+    )}</tbody></table></div>${championshipPanel()}${thresholdPanel()}<details style="margin-top:18px"><summary>Seed distribution for ${esc(name(selected))}</summary>${sim
     .find((r) => r.id === selected)
     .seeds.map((n, i) =>
       bar("Seed " + (i + 1), (n / 3000) * 100, 100, pct(n / 3000)),
@@ -446,12 +654,19 @@ function rivalries() {
     `<div class="controls"><label>Manager<select id="lab-team">${options()}</select></label><span>vs.</span><label>Rival<select id="donor">${options(other)}</select></label></div><section class="hero"><div class="hero-copy"><span class="eyebrow lime">THE HEAD-TO-HEAD FILE</span><h2>${esc(t.manager)} <span class="muted">vs.</span><br>${esc(op.manager)}</h2><p>${meetings.length} completed regular-season meetings in this season. ${meetings.length ? `${f(Math.abs(delta))} cumulative points separate these teams.` : "Their next meeting is a blank page."}</p><span class="badge">${meetings.filter((g) => g.result === 1).length} WINS · ${meetings.filter((g) => g.result === 0).length} LOSSES · ${meetings.filter((g) => g.result === 0.5).length} TIES</span></div><div class="hero-chart">${meetings.map((g) => `<div class="match"><div class="eyebrow">WEEK ${g.week}</div><div class="match-line"><span>${f(g.points, 2)} — ${f(g.against, 2)}</span><button class="text-button" data-match="${g.week}:${g.raw.matchup_id}">See the receipts ↗</button></div></div>`).join("") || "<p>No completed meetings in the selected window.</p>"}</div></section>${panel("The league relationship map", `<div class="panel-body"><p style="font-size:11px">Rows face columns. Each square shows wins–losses–ties. Select any square to open that rivalry.</p><div class="table-wrap"><table><thead><tr><th>Manager</th>${T.map((t) => `<th title="${esc(t.name)}">${esc(t.manager.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>${heat.map((row, i) => `<tr><td style="text-align:left">${esc(T[i].manager)}</td>${row.map((g, j) => `<td style="padding:5px">${g === null ? '<span class="muted">—</span>' : `<button class="heat-cell" data-rival="${T[i].id}:${T[j].id}" style="background:${g.length ? (g.filter((x) => x.result === 1).length > g.filter((x) => x.result === 0).length ? "#38492b" : "#302b26") : "#20241f"}" aria-label="${esc(T[i].manager)} versus ${esc(T[j].manager)}">${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`, "", "The atlas follows the selected season and completed-week window. Historic seasons can be loaded from the time machine; usernames are linked by stable Sleeper owner IDs, never by display-name guesses.")}`
   );
 }
+function tradeReport(t) {
+  const key = t.transaction_id + ":" + asOf;
+  if (!tradeCache.has(key))
+    tradeCache.set(key, evaluateTrade(D, t, Math.min(asOf, regularEnd())));
+  return tradeCache.get(key);
+}
 function trades() {
   const ledger = D.transactions
     .filter(
       (t) =>
         t.type === "trade" &&
         t.status === "complete" &&
+        Number(t.leg) <= asOf &&
         (!search ||
           [
             ...(t.roster_ids || []).map(name),
@@ -462,61 +677,101 @@ function trades() {
             .includes(search.toLowerCase())),
     )
     .sort((a, b) => b.created - a.created);
+  const reports = ledger
+    .map((t) => ({ t, r: tradeReport(t) }))
+    .filter(
+      ({ r }) =>
+        tradeFilter === "all" ||
+        (tradeFilter === "covered"
+          ? r.sides.some((s) => s.hindsight.available)
+          : r.sides.some((s) => !s.hindsight.available)),
+    );
+  const covered = reports.filter(({ r }) =>
+    r.sides.every((s) => s.hindsight.available),
+  ).length;
   return (
     heading(
-      "Every deal. Every asset.",
-      "The full transaction receipt, with outcomes kept separate from decision quality.",
+      "Every deal has two stories.",
+      "What the evidence suggested then. What the usable points say now.",
+      "THE TRADE INTELLIGENCE DESK",
     ) +
+    '<div class="stats">' +
+    stat("Completed deals", ledger.length, "Through the selected week") +
+    stat(
+      "Outcome coverage",
+      covered + " / " + reports.length,
+      "Both sides have a verified replay window",
+      "lime",
+    ) +
+    stat(
+      "The valuation unit",
+      "Legal lineups",
+      "Usable production, not summed asset points",
+    ) +
+    stat(
+      "FAAB grading value",
+      "$0",
+      "Actual cash transfers retained in receipts",
+    ) +
+    "</div>" +
     notice(
-      "Trade history is imported from available season transaction weeks. Historical projection snapshots and complete intervening roster moves are not available in this build, so at-the-time grades and causal “winner” labels are intentionally unavailable. FAAB is displayed at its actual transferred amount and has zero grading value.",
+      "These are bounded roster experiments, not proof of causation. Pre-trade estimates use only earlier completed scores; retrospective results use optimized legal lineups. Historical projections, injury timing and draft-pick values are not invented. Every verdict names its evidence window.",
     ) +
-    `<div class="controls"><input class="search" id="trade-search" value="${esc(search)}" placeholder="Search a manager or player…" aria-label="Search trades"><button class="primary" data-action="roster-lab">Roster-fit experiment ↗</button><span class="muted">${ledger.length} completed trades</span></div>${panel(
-      "The trade ledger",
-      ledger
-        .map(
-          (t) =>
-            `<article class="ledger"><div class="match-meta"><span>${new Date(t.created).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · TRANSACTION ${esc(t.transaction_id)}</span><span class="badge">OBSERVED</span></div><h3>${(t.roster_ids || []).map((id) => esc(name(id))).join(" ⇄ ")}</h3><div class="ledger-assets">${(
-              t.roster_ids || []
+    '<div class="controls"><input class="search" id="trade-search" value="' +
+    esc(search) +
+    '" placeholder="Search a manager or player…" aria-label="Search trades"><label>Evidence<select id="trade-filter"><option value="all" ' +
+    (tradeFilter === "all" ? "selected" : "") +
+    '>All completed trades</option><option value="covered" ' +
+    (tradeFilter === "covered" ? "selected" : "") +
+    '>With outcome evidence</option><option value="limited" ' +
+    (tradeFilter === "limited" ? "selected" : "") +
+    '>Missing evidence</option></select></label><button class="primary" data-action="roster-lab">Build a hypothetical exchange ↗</button></div><div class="trade-grid">' +
+    reports
+      .map(
+        ({ t, r }) =>
+          '<article class="trade-card"><div class="match-meta"><span>WEEK ' +
+          r.leg +
+          " · " +
+          new Date(t.created).toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+          }) +
+          '</span><span class="badge">' +
+          (r.sides.every((s) => s.hindsight.available)
+            ? "OBSERVED REPLAY"
+            : "PARTIAL EVIDENCE") +
+          "</span></div><h2>" +
+          esc(r.verdict) +
+          '</h2><div class="trade-sides">' +
+          r.sides
+            .map(
+              (side) =>
+                '<div><div class="eyebrow">' +
+                esc(team(side.id)?.manager || name(side.id)) +
+                '</div><strong class="trade-delta ' +
+                (side.hindsight.delta >= 0 ? "lime" : "red") +
+                '">' +
+                (side.hindsight.available ? sign(side.hindsight.delta) : "—") +
+                "</strong><small>usable points · " +
+                side.hindsight.weeks.length +
+                " verified weeks</small><p>" +
+                side.incoming.map((id) => esc(player(id))).join(" + ") +
+                '</p><span class="trade-signal">PRE-TRADE FIT ' +
+                (side.process.available
+                  ? sign(side.process.delta) + "/wk"
+                  : "UNAVAILABLE") +
+                "</span></div>",
             )
-              .map(
-                (id) =>
-                  `<div class="asset"><strong>${esc(name(id))} receives</strong><br>${
-                    Object.entries(t.adds || {})
-                      .filter(([, owner]) => owner === id)
-                      .map(
-                        ([pid]) =>
-                          `<button class="text-button" data-player="${esc(pid)}">${esc(player(pid))} ↗</button>`,
-                      )
-                      .join("<br>") || ""
-                  }${(t.draft_picks || [])
-                    .filter((p) => p.owner_id === id)
-                    .map(
-                      (p) =>
-                        `<br>${esc(p.season)} round ${p.round} · original ${esc(name(p.roster_id))}`,
-                    )
-                    .join("")}${(t.waiver_budget || [])
-                    .filter((b) => b.receiver === id)
-                    .map((b) => `<br>$${b.amount} FAAB`)
-                    .join("")}</div>`,
-              )
-              .join(
-                "",
-              )}</div><details><summary>Acquired-player usage evidence</summary><p>Observed starts after the transaction’s rostered week. This excludes the trade week to avoid uncertain within-week timing, and is not a no-trade counterfactual.</p>${Object.entries(
-              t.adds || {},
-            )
-              .map(([pid, id]) => {
-                const rows = (team(id)?.games || []).filter(
-                  (g) =>
-                    g.week > Number(t.leg || 0) &&
-                    g.raw.starters?.includes(pid),
-                );
-                return `<div class="match-line"><span>${esc(player(pid))}</span><span>${rows.length} starts · ${f(rows.reduce((s, g) => s + Number(g.raw.players_points?.[pid] ?? 0), 0))} points</span></div>`;
-              })
-              .join("")}</details></article>`,
-        )
-        .join("") ||
-        '<div class="empty"><p>No completed trades match this search.</p></div>',
-    )}`
+            .join("") +
+          '</div><button class="trade-open" data-trade="' +
+          esc(t.transaction_id) +
+          '">Open the full trade story <span>↗</span></button></article>',
+      )
+      .join("") +
+    "</div>" +
+    (reports.length
+      ? ""
+      : '<div class="empty"><h2>No matching trades.</h2><p>Try a different player, manager, or evidence filter.</p></div>')
   );
 }
 function timeMachine() {
@@ -575,6 +830,14 @@ function players() {
       "Find the player behind the points.",
       "League-scored production from rostered weeks, with the context kept intact.",
     ) +
+    projectionView(
+      D,
+      projectionPack,
+      projectionManager || selected,
+      esc,
+      name,
+      player,
+    ) +
     notice(
       "Averages below are per recorded roster-week, including recorded zeros. They are not healthy per-game averages: historical bye and injury classifications are unavailable. Current injury labels come from the latest player snapshot.",
     ) +
@@ -615,6 +878,7 @@ function playerDialog(id) {
 }
 function modal(title, body) {
   const d = $("#dialog");
+  d.className = "";
   d.innerHTML = `<button class="close" data-action="close" aria-label="Close dialog">✕</button><h2>${title}</h2>${body}`;
   if (!d.open) d.showModal();
 }
@@ -645,7 +909,7 @@ async function sync(id = D.league.league_id) {
     D = next;
     archives.set(D.league.league_id, D);
     asOf = completed(D);
-    matchWeek = Math.min(17, Number(D.league.settings.leg) || asOf || 1);
+    matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
     save("rivalry-last-id", id);
     recompute();
     toast("League synchronized. All calculations rebuilt from Sleeper.");
@@ -662,7 +926,7 @@ async function sync(id = D.league.league_id) {
 function method() {
   modal(
     "The numbers, explained.",
-    `<p><strong>Observed results.</strong> Only weeks through Sleeper’s last_scored_leg enter completed metrics. Regular-season analytics stop before playoff_week_start. Commissioner custom_points overrides raw points, including a zero override.</p><p><strong>Expected wins.</strong> Each completed week: teams outscored + half of tied teams, divided by other teams in that week. Sum only weeks with a head-to-head opponent. This is a schedule-neutral expectation, not a predictive model.</p><p><strong>Luck.</strong> Head-to-head wins + half ties − expected wins. Median outcomes and opponent strength are shown separately; they are not added together into another luck score.</p><p><strong>Performance power.</strong> 70% season all-play percentage + 30% last-three-week all-play percentage, scaled to 100. This is observed performance, not predictive roster strength. Recent form is the mean of the last three completed scores.</p><p><strong>Lineup efficiency.</strong> Dynamic programming assigns each available player to at most one legal starting slot. Unknown eligibility or missing player points makes the optimum unavailable. No fabricated injury context or pregame judgment.</p><p><strong>Schedule multiverse.</strong> Original scores face the chosen manager’s historical weekly opponents. Self-matchups substitute the schedule donor. These are per-team thought experiments, not an alternate valid league schedule.</p><p><strong>Playoff model.</strong> Seeded empirical bootstrap from completed team scores, 3,000 paths, actual future matchups. Team scores sampled independently; no injury, projection, player correlation, or roster-strength adjustment. Standard wins/points seeding only. Final exact standings ties use roster ID deterministically as a modeling convention. Locked winners modify sampled scores minimally to enforce the chosen winner.</p><p><strong>Privacy.</strong> League IDs, selected owner ID, and bookmarks stay in this browser. Read-only Sleeper access. No trades or roster changes can be submitted.</p><p><a href="https://docs.sleeper.com/" target="_blank" rel="noopener">Sleeper API documentation ↗</a></p>`,
+    `<p><strong>Observed results.</strong> Only weeks through Sleeper’s last_scored_leg enter completed metrics. Regular-season analytics stop before playoff_week_start. Commissioner custom_points overrides raw points, including a zero override.</p><p><strong>Expected wins.</strong> Each completed week: teams outscored + half of tied teams, divided by other teams in that week. Sum only weeks with a head-to-head opponent. This is a schedule-neutral expectation, not a predictive model.</p><p><strong>Luck.</strong> Head-to-head wins + half ties − expected wins. Median outcomes and opponent strength are shown separately; they are not added together into another luck score.</p><p><strong>Performance power.</strong> Season all-play percentage scaled to 100, without blended weights. Recent form is shown separately. Power evidence resamples entire league weeks 1,500 times and displays an 80% rank-sensitivity band. This describes observed performance, not injury-adjusted future strength.</p><p><strong>Lineup efficiency.</strong> Dynamic programming assigns each available player to at most one legal starting slot. Unknown eligibility or missing player points makes the optimum unavailable. No fabricated injury context or pregame judgment.</p><p><strong>Schedule multiverse.</strong> Original scores face the chosen manager’s historical weekly opponents. Self-matchups substitute the schedule donor. These are per-team thought experiments, not an alternate valid league schedule.</p><p><strong>Playoff model.</strong> Seeded empirical bootstrap from completed team scores, 3,000 paths, actual future matchups. Team scores sampled independently; no injury, projection, player correlation, or roster-strength adjustment. Standard wins/points seeding only. Equal points-for records use higher points against, then a reproducible lottery. Championship paths use the explicitly selected bracket assumptions; ties advance the higher seed. Locked winners modify sampled scores minimally to enforce the chosen winner.</p><p><strong>Privacy.</strong> League IDs, selected owner ID, and bookmarks stay in this browser. Read-only Sleeper access. No trades or roster changes can be submitted.</p><p><a href="https://docs.sleeper.com/" target="_blank" rel="noopener">Sleeper API documentation ↗</a></p>`,
   );
 }
 document.addEventListener("click", async (e) => {
@@ -716,11 +980,15 @@ document.addEventListener("click", async (e) => {
     $("#dialog").close();
     if (archives.has(d.season)) {
       const cached = archives.get(d.season);
-      if (!history.some(l => l.league_id === d.season)) {
+      if (!history.some((l) => l.league_id === d.season)) {
         busy = true;
-        try { history = await discoverHistory(cached.league); }
-        catch { history = [cached.league]; }
-        finally { busy = false; }
+        try {
+          history = await discoverHistory(cached.league);
+        } catch {
+          history = [cached.league];
+        } finally {
+          busy = false;
+        }
       }
       D = cached;
       asOf = completed(D);
@@ -768,6 +1036,18 @@ document.addEventListener("click", async (e) => {
         shell();
         break;
       case "simulate":
+        if (
+          Number(D.league.settings.playoff_week_start || 15) +
+            (D.league.settings.playoff_teams === 4 ? 2 : 3) +
+            playoffConfig.finalWeeks -
+            2 >
+          18
+        ) {
+          toast(
+            "This bracket would extend beyond NFL week 18. Choose a shorter championship.",
+          );
+          break;
+        }
         if (simulationBusy) break;
         simulationBusy = true;
         b.disabled = true;
@@ -779,7 +1059,8 @@ document.addEventListener("click", async (e) => {
           const runLeague = D.league.league_id,
             runWeek = asOf,
             runTeam = selected,
-            runLocks = JSON.stringify(locks);
+            runLocks = JSON.stringify(locks),
+            runPlayoff = JSON.stringify(playoffConfig);
           worker.onmessage = ({ data }) => {
             simulationBusy = false;
             worker.terminate();
@@ -792,7 +1073,8 @@ document.addEventListener("click", async (e) => {
               runLeague !== D.league.league_id ||
               runWeek !== asOf ||
               runTeam !== selected ||
-              runLocks !== JSON.stringify(locks)
+              runLocks !== JSON.stringify(locks) ||
+              runPlayoff !== JSON.stringify(playoffConfig)
             ) {
               shell();
               return;
@@ -813,6 +1095,7 @@ document.addEventListener("click", async (e) => {
             spots: D.league.settings.playoff_teams,
             locks,
             selected,
+            playoff: playoffConfig,
           });
         }
         break;
@@ -867,7 +1150,7 @@ document.addEventListener("click", async (e) => {
       case "quality":
         modal(
           "Data health & provenance",
-          `<p><strong>Source:</strong> Sleeper public API<br><strong>League:</strong> ${esc(D.league.league_id)}<br><strong>Retrieved:</strong> ${esc(new Date(D.fetchedAt).toLocaleString())}<br><strong>League status:</strong> ${esc(D.league.status)}<br><strong>Completed boundary:</strong> week ${completed(D)}<br><strong>Viewing:</strong> through week ${asOf}<br><strong>Imported:</strong> ${D.rosters.length} rosters · ${D.weeks.length} matchup weeks · ${D.transactions.length} transactions</p><p>${(D.issues || []).map(esc).join("<br>") || "All requested core endpoints responded at retrieval."}</p><p>The initial view is a timestamped real-data snapshot. Manual refresh fetches Sleeper again. Automatic refresh runs every five minutes while this page is visible. Failed refreshes retain the prior snapshot with its original timestamp.</p><p>Unavailable: reliable historical pregame projections, injury timing, NFL schedule feed, causal trade grades, exact playoff clinching, championship probabilities. No substitute values are generated.</p>`,
+          `<p><strong>Source:</strong> Sleeper public API<br><strong>League:</strong> ${esc(D.league.league_id)}<br><strong>Retrieved:</strong> ${esc(new Date(D.fetchedAt).toLocaleString())}<br><strong>League status:</strong> ${esc(D.league.status)}<br><strong>Completed boundary:</strong> week ${completed(D)}<br><strong>Viewing:</strong> through week ${asOf}<br><strong>Imported:</strong> ${D.rosters.length} rosters · ${D.weeks.length} matchup weeks · ${D.transactions.length} transactions</p><p>${(D.issues || []).map(esc).join("<br>") || "All requested core endpoints responded at retrieval."}</p><p>The initial view is a timestamped real-data snapshot. Manual refresh fetches Sleeper again. Automatic refresh runs every five minutes while this page is visible. Failed refreshes retain the prior snapshot with its original timestamp.</p><p>Unavailable: reliable historical pregame projections, injury timing, NFL schedule feed, causal trade attribution, exact playoff clinching. Trade replay and championship estimates are computed with visible assumptions; no unavailable inputs are fabricated.</p>`,
         );
         break;
       case "export":
@@ -982,7 +1265,7 @@ try {
   if (!r.ok) throw Error("Initial snapshot unavailable");
   D = await r.json();
   asOf = completed(D);
-  matchWeek = Math.min(17, Number(D.league.settings.leg) || asOf || 1);
+  matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
   archives.set(D.league.league_id, D);
   try {
     const index = await (await fetch("./data/history.json")).json();
@@ -1034,31 +1317,57 @@ function thresholdPanel() {
 }
 function rootingPanel() {
   if (!rooting.length) return "";
+  const keyA =
+      rootingGoal === "title"
+        ? "aTitle"
+        : rootingGoal === "bye"
+          ? "aBye"
+          : "aOdds",
+    keyB =
+      rootingGoal === "title"
+        ? "bTitle"
+        : rootingGoal === "bye"
+          ? "bBye"
+          : "bOdds";
   return (
-    '<h3 style="margin-top:28px">Your next-week rooting guide</h3><p style="font-size:11px">Personalized for ' +
+    '<h3 style="margin-top:28px">Your next-week rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="playoffs" ' +
+    (rootingGoal === "playoffs" ? "selected" : "") +
+    '>Make the playoffs</option><option value="bye" ' +
+    (rootingGoal === "bye" ? "selected" : "") +
+    '>Earn a bye</option><option value="title" ' +
+    (rootingGoal === "title" ? "selected" : "") +
+    '>Win the championship</option></select></label></div><p class="small-copy">Personalized for ' +
     esc(name(selected)) +
-    ". Paired 1,500-run interventions per matchup, without your manual locks. The two columns show your qualification chance when each side is forced to win. Differences under about 3 percentage points are weak evidence.</p>" +
+    ". Paired 1,500-path interventions, without your manual locks. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
     rooting
-      .map(
-        (r) =>
+      .map((r) => {
+        const a = r[keyA] || 0,
+          b = r[keyB] || 0,
+          delta = Math.abs(a - b),
+          different = r.aOdds > r.bOdds !== r.aTitle > r.bTitle;
+        return (
           '<div class="match"><div class="match-line"><strong>' +
-          esc(name(r.aOdds >= r.bOdds ? r.a : r.b)) +
-          '</strong><span class="lime">' +
-          f(Math.abs(r.aOdds - r.bOdds) * 100) +
-          ' pp swing</span></div><p style="font-size:11px;margin:0">' +
+          (delta < 0.03
+            ? "No strong preference"
+            : esc(name(a >= b ? r.a : r.b))) +
+          '</strong><span class="' +
+          (delta < 0.03 ? "muted" : "lime") +
+          '">' +
+          f(delta * 100) +
+          ' pp swing</span></div><p class="small-copy">' +
           esc(name(r.a)) +
           " wins: " +
-          pct(r.aOdds) +
+          pct(a) +
           " · " +
           esc(name(r.b)) +
           " wins: " +
-          pct(r.bOdds) +
-          "<br>Bye chance: " +
-          pct(r.aBye) +
-          " vs. " +
-          pct(r.bBye) +
-          "</p></div>",
-      )
+          pct(b) +
+          (different
+            ? '<br><span class="blue">The playoff and title objectives favor different outcomes in this sample.</span>'
+            : "") +
+          "</p></div>"
+        );
+      })
       .join("")
   );
 }
@@ -1099,7 +1408,7 @@ function archivePanel() {
     if (!data) continue;
     const end = Math.min(
       completed(data),
-      (l.settings.playoff_week_start || 18) - 1,
+      (l.settings.playoff_week_start || 19) - 1,
     );
     const rows = analyze(data.rosters, data.users, data.weeks.slice(0, end));
     const final = (data.bracket || []).find((m) => m.p === 1 && m.w != null);
@@ -1183,6 +1492,10 @@ function exchangeDialog() {
       options(other) +
       '</select></label></div><div id="exchange-assets"></div><button class="primary" data-action="calculate-exchange">Compare legal starting lineups ↗</button><div id="exchange-results"></div>',
   );
+  $("#exchange-assets").insertAdjacentHTML(
+    "beforebegin",
+    `<label>Evidence source<select id="exchange-source"><option value="observed">Last three recorded scores · descriptive</option>${projectionPack?.league === D.league.league_id && projectionPack?.season === D.league.season ? `<option value="projection">Imported W${projectionPack.week} projections · ${esc(projectionPack.source)}</option>` : ""}</select></label><p>Choosing projections changes this to a single-week estimate from your imported source. It is not a dynasty valuation or a prediction that either manager will accept.</p>`,
+  );
   exchangeAssets();
 }
 function exchangeAssets() {
@@ -1218,6 +1531,7 @@ function exchangeAssets() {
 }
 document.addEventListener("change", (e) => {
   if (["exchange-a", "exchange-b"].includes(e.target.id)) exchangeAssets();
+  if (e.target.id === "exchange-source") $("#exchange-results").innerHTML = "";
 });
 document.addEventListener("click", (e) => {
   const action = e.target.closest("button")?.dataset.action;
@@ -1237,9 +1551,19 @@ document.addEventListener("click", (e) => {
         ids(0),
         ids(1),
         Math.min(asOf, regularEnd()),
+        $("#exchange-source")?.value === "projection"
+          ? projectionPack.points
+          : null,
       );
       $("#exchange-results").innerHTML =
-        '<h3 style="margin-top:25px">Usable lineup production</h3>' +
+        '<h3 style="margin-top:25px">Usable lineup production</h3><p>' +
+        ($("#exchange-source")?.value === "projection"
+          ? "Imported projection estimate · " +
+            esc(projectionPack.source) +
+            " · W" +
+            projectionPack.week
+          : "Descriptive replay · last three recorded scores") +
+        "</p>" +
         ["a", "b"]
           .map((key, i) => {
             const v = r[key];
@@ -1281,3 +1605,450 @@ document.addEventListener("click", (e) => {
     }
   }
 });
+
+function tradeDialog(id) {
+  const t = D.transactions.find((t) => t.transaction_id === id);
+  if (!t) return;
+  const r = tradeReport(t);
+  modal(
+    "The trade, under the microscope.",
+    '<div class="eyebrow lime">WEEK ' +
+      r.leg +
+      " · " +
+      esc(D.league.season) +
+      '</div><h2 style="margin-top:16px">' +
+      esc(r.verdict) +
+      "</h2>" +
+      notice(r.method) +
+      '<div class="trade-detail-grid">' +
+      r.sides
+        .map((side) => {
+          const h = side.hindsight,
+            p = side.process;
+          return (
+            '<section class="panel"><div class="panel-head"><h2>' +
+            esc(name(side.id)) +
+            '</h2><span class="badge">' +
+            side.confidence +
+            ' coverage</span></div><div class="panel-body"><div class="asset"><strong>Received</strong><br>' +
+            side.incoming.map((id) => esc(player(id))).join("<br>") +
+            "<br><strong>Sent</strong><br>" +
+            side.outgoing.map((id) => esc(player(id))).join("<br>") +
+            (t.waiver_budget || [])
+              .filter((v) => v.receiver === side.id || v.sender === side.id)
+              .map(
+                (v) =>
+                  "<br>" +
+                  (v.receiver === side.id ? "Received" : "Sent") +
+                  " $" +
+                  v.amount +
+                  " FAAB",
+              )
+              .join("") +
+            (t.draft_picks || [])
+              .filter(
+                (v) =>
+                  v.owner_id === side.id || v.previous_owner_id === side.id,
+              )
+              .map(
+                (v) =>
+                  "<br>" +
+                  (v.owner_id === side.id ? "Received" : "Sent") +
+                  " " +
+                  esc(v.season) +
+                  " round " +
+                  v.round +
+                  " pick",
+              )
+              .join("") +
+            '</div><div class="analysis-chapter"><span class="eyebrow">01 / AT THE TIME</span><h3>' +
+            (p.available
+              ? esc(p.label) + " estimated lineup fit"
+              : "Decision quality is unverified") +
+            "</h3>" +
+            (p.available
+              ? '<strong class="trade-delta ' +
+                (p.delta >= 0 ? "lime" : "red") +
+                '">' +
+                sign(p.delta) +
+                "<small> / week</small></strong><p>From " +
+                f(p.before) +
+                " to " +
+                f(p.after) +
+                " usable points, using up to " +
+                p.sampleWeeks +
+                " completed weeks ending at week " +
+                p.cutoff +
+                ".</p><p>" +
+                (p.omitted.length
+                  ? "Partial roster coverage: " +
+                    p.omitted.map((id) => esc(player(id))).join(", ") +
+                    " excluded from both scenarios."
+                  : "Every roster player met the observation minimum.") +
+                '</p><div class="asset">One-starter-out resilience: ' +
+                (p.depthBefore && p.depthAfter
+                  ? p.depthBefore.covered +
+                    "/" +
+                    p.depthBefore.total +
+                    " starters replaceable before → " +
+                    p.depthAfter.covered +
+                    "/" +
+                    p.depthAfter.total +
+                    " after"
+                  : "Unavailable") +
+                "<br><small>Remove each optimal starter one at a time and check whether a full legal replacement lineup exists. This measures depth coverage, not injury probability.</small></div>"
+              : "") +
+            "<p>" +
+            esc(p.reason) +
+            '</p></div><div class="analysis-chapter"><span class="eyebrow">02 / LOOKING BACK</span><h3>' +
+            esc(side.verdict) +
+            '</h3><strong class="trade-delta ' +
+            (h.delta >= 0 ? "lime" : "red") +
+            '">' +
+            (h.available ? sign(h.delta) : "—") +
+            "</strong><p>" +
+            h.weeks.length +
+            " comparable weeks · " +
+            h.positiveWeeks +
+            " helped · " +
+            h.negativeWeeks +
+            " hurt. " +
+            h.acquiredStarts +
+            " observed acquired-player starts contributed " +
+            f(h.acquiredPoints) +
+            " actual points.</p><p>" +
+            (h.censoredAt !== null
+              ? "Replay stops before week " +
+                h.censoredAt +
+                " because an exchanged asset appears in another completed transaction."
+              : "No later exchanged-asset transaction was found in imported data.") +
+            '</p><div class="table-wrap"><table><thead><tr><th>Week</th><th>Actual</th><th>With trade</th><th>Without</th><th>Δ</th></tr></thead><tbody>' +
+            h.weeks
+              .map(
+                (w) =>
+                  '<tr><td><button class="text-button" data-trade-week="' +
+                  esc(id) +
+                  ":" +
+                  side.id +
+                  ":" +
+                  w.week +
+                  '">W' +
+                  w.week +
+                  " ↗</button></td><td>" +
+                  f(w.actual) +
+                  "</td><td>" +
+                  f(w.withTrade) +
+                  "</td><td>" +
+                  f(w.withoutTrade) +
+                  '</td><td class="' +
+                  (w.delta >= 0 ? "lime" : "red") +
+                  '">' +
+                  sign(w.delta) +
+                  "</td></tr>",
+              )
+              .join("") +
+            "</tbody></table></div>" +
+            (h.skipped.length
+              ? "<details><summary>" +
+                h.skipped.length +
+                " excluded weeks</summary><p>" +
+                h.skipped
+                  .map((w) => "Week " + w.week + ": " + esc(w.reason))
+                  .join("<br>") +
+                "</p></details>"
+              : "") +
+            "</div></div></section>"
+          );
+        })
+        .join("") +
+      "</div>" +
+      notice(
+        "Interpretation: a ±1 point per-week band is labeled “little change”; it is an explicit practical threshold, not a significance test. An observed benefit is not proof of a smart decision. We cannot attribute results to injury, luck, or manager intent without historical evidence. Draft picks prevent a whole-trade valuation.",
+      ),
+  );
+  $("#dialog").className = "wide";
+}
+function tradeWeekDialog(id, manager, week) {
+  const t = D.transactions.find((t) => t.transaction_id === id),
+    side = tradeReport(t).sides.find((s) => s.id === manager),
+    row = side.hindsight.weeks.find((w) => w.week === week);
+  modal(
+    "Week " + week + " · the lineup difference",
+    '<button class="text-button" data-trade="' +
+      esc(id) +
+      '">← Back to the trade story</button><p>Both lineups use the same week’s actual points and league roster slots. The no-trade lineup reverses only the exchanged players.</p><div class="split">' +
+      [
+        ["With trade", row.withLineup],
+        ["Without trade", row.withoutLineup],
+      ]
+        .map(
+          ([title, lineup]) =>
+            "<div><h3>" +
+            title +
+            "</h3>" +
+            [...lineup]
+              .sort((a, b) => a.index - b.index)
+              .map(
+                (p) =>
+                  '<div class="match-line"><span><small>' +
+                  esc(p.slot) +
+                  "</small> " +
+                  esc(player(p.id)) +
+                  "</span><strong>" +
+                  f(p.points) +
+                  "</strong></div>",
+              )
+              .join("") +
+            "</div>",
+        )
+        .join("") +
+      "</div>",
+  );
+}
+function powerPanel() {
+  if (!powerCache) powerCache = powerEvidence(T);
+  const rows = powerCache;
+  if (!rows.length) return "";
+  return panel(
+    "Power, with the uncertainty left in.",
+    '<div class="panel-body">' +
+      notice(
+        "OBSERVED STRENGTH · Rating is the share of opponents outscored in an average completed week, with half credit for ties. No blended weights. Recent form is displayed separately. The 80% rank band resamples entire league weeks 1,500 times; a wide band means the ranking is sensitive to which weeks you observe.",
+      ) +
+      '<div class="power-grid">' +
+      rows
+        .map(
+          (r) =>
+            '<button class="power-card" data-team="' +
+            r.id +
+            '"><div class="match-meta"><span>#' +
+            r.rank +
+            " · " +
+            esc(team(r.id).manager) +
+            '</span><span class="' +
+            (r.movement > 0 ? "lime" : r.movement < 0 ? "red" : "muted") +
+            '">' +
+            (r.movement > 0
+              ? "↑ " + r.movement
+              : r.movement < 0
+                ? "↓ " + Math.abs(r.movement)
+                : "—") +
+            "</span></div><h3>" +
+            esc(name(r.id)) +
+            '</h3><strong class="trade-delta">' +
+            f(r.rating) +
+            '</strong><small>of 100 · schedule-neutral performance</small><div class="rank-track"><span style="left:' +
+            ((r.rankLow - 1) / Math.max(1, T.length - 1)) * 100 +
+            "%;width:" +
+            Math.max(
+              2,
+              ((r.rankHigh - r.rankLow) / Math.max(1, T.length - 1)) * 100,
+            ) +
+            '%"></span></div><div class="chart-labels"><span>80% RESAMPLED RANK ' +
+            f(r.rankLow) +
+            "–" +
+            f(r.rankHigh) +
+            "</span><span>" +
+            pct(r.top) +
+            " OUTRIGHT #1</span></div><p>" +
+            r.eliteWeeks +
+            " top-quartile weeks · " +
+            r.hardLuck +
+            " high-score losses<br>Recent form " +
+            sign(r.recentDelta) +
+            ' percentile points vs. season</p><div class="power-range"><span>20th-percentile floor <b>' +
+            f(r.floor) +
+            "</b></span><span>80th-percentile ceiling <b>" +
+            f(r.ceiling) +
+            "</b></span></div></button>",
+        )
+        .join("") +
+      "</div></div>",
+    "",
+    "Ratings measure past performance, not injury-adjusted future roster strength. Rank-band resampling is a sensitivity measure, not a guarantee. Tied samples receive average ranks; “outright #1” excludes ties.",
+  );
+}
+function championshipPanel() {
+  if (!sim) return "";
+  const ranked = [...sim].sort((a, b) => b.champion - a.champion),
+    mine = sim.find((r) => r.id === selected);
+  return (
+    '<div class="championship-section"><div class="section-title"><div><div class="eyebrow lime">THE ROAD TO THE TROPHY</div><h2>Only one team gets the last word.</h2></div><span class="badge">3,000 COMPLETE SEASON PATHS</span></div><div class="championship-grid">' +
+    ranked
+      .map(
+        (r) =>
+          '<button class="title-card" data-title-team="' +
+          r.id +
+          '"><span class="eyebrow">' +
+          esc(team(r.id).manager) +
+          "</span><strong>" +
+          pct(r.champion / r.n) +
+          '</strong><small>championship chance</small><div class="bar-track"><div class="bar-fill" style="width:' +
+          (r.champion / r.n) * 100 +
+          '%"></div></div><p>' +
+          pct(r.finals / r.n) +
+          " final · " +
+          pct(r.semifinals / r.n) +
+          " semifinal</p></button>",
+      )
+      .join("") +
+    '</div><div class="split" style="margin-top:24px"><div><h3>' +
+    esc(name(selected)) +
+    " · the funnel</h3>" +
+    bar("Make playoffs", mine.odds * 100, 100, pct(mine.odds)) +
+    bar(
+      "Reach semifinal",
+      (mine.semifinals / mine.n) * 100,
+      100,
+      pct(mine.semifinals / mine.n),
+    ) +
+    bar(
+      "Reach final",
+      (mine.finals / mine.n) * 100,
+      100,
+      pct(mine.finals / mine.n),
+    ) +
+    bar(
+      "Win title",
+      (mine.champion / mine.n) * 100,
+      100,
+      pct(mine.champion / mine.n),
+    ) +
+    "</div><div><h3>Your possible final opponents</h3>" +
+    Object.entries(mine.finalOpponents)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([id, count]) =>
+        bar(
+          esc(team(Number(id)).manager),
+          (count / Math.max(mine.finals, 1)) * 100,
+          100,
+          pct(count / Math.max(mine.finals, 1)),
+        ),
+      )
+      .join("") +
+    '<p class="small-copy">Share of your sampled final appearances. Conditional on reaching the final, not the chance of that matchup occurring overall.</p></div></div>' +
+    (mine.titlePath
+      ? '<details class="sample-path"><summary>Explore one sampled championship path for ' +
+        esc(name(selected)) +
+        '</summary><p class="small-copy">One illustrative winning path, selected from the simulation. These scores and results are hypothetical, not a prediction or actual result.</p><div class="bracket-rounds">' +
+        mine.titlePath
+          .map(
+            (round, i) =>
+              '<section><span class="eyebrow">' +
+              (i === mine.titlePath.length - 1
+                ? "FINAL"
+                : i === mine.titlePath.length - 2
+                  ? "SEMIFINAL"
+                  : "OPENING ROUND") +
+              "</span>" +
+              round
+                .map(
+                  (g) =>
+                    '<div class="bracket-game"><div class="' +
+                    (g.winner === g.a ? "lime" : "") +
+                    '">#' +
+                    g.seedA +
+                    " " +
+                    esc(team(g.a).manager) +
+                    " <b>" +
+                    f(g.scoreA) +
+                    '</b></div><div class="' +
+                    (g.winner === g.b ? "lime" : "") +
+                    '">#' +
+                    g.seedB +
+                    " " +
+                    esc(team(g.b).manager) +
+                    " <b>" +
+                    f(g.scoreB) +
+                    "</b></div></div>",
+                )
+                .join("") +
+              "</section>",
+          )
+          .join("") +
+        "</div></details>"
+      : "<p>No winning path appeared for this team in this sample. That does not prove elimination.</p>") +
+    "</div>"
+  );
+}
+document.addEventListener("click", (e) => {
+  const d = e.target.closest("button")?.dataset;
+  if (!d) return;
+  if (d.trade) tradeDialog(d.trade);
+  if (d.tradeWeek) {
+    const [id, m, w] = d.tradeWeek.split(":");
+    tradeWeekDialog(id, Number(m), Number(w));
+  }
+  if (d.titleTeam) {
+    selected = Number(d.titleTeam);
+    rooting = [];
+    shell();
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "reseed" || e.target.id === "final-weeks") {
+    if (e.target.id === "reseed")
+      playoffConfig.reseed = e.target.value === "true";
+    else playoffConfig.finalWeeks = Number(e.target.value);
+    sim = null;
+    rooting = [];
+    shell();
+  }
+  if (e.target.id === "trade-filter") {
+    tradeFilter = e.target.value;
+    shell();
+  }
+});
+
+document.addEventListener("change", (e) => {
+  if (e.target.id === "rooting-goal") {
+    rootingGoal = e.target.value;
+    shell();
+  }
+});
+
+function managerInsights(t) {
+  const highLoss = t.games.filter((g) => g.expected >= 0.75 && g.result === 0),
+    thin = t.games.filter((g) => g.expected < 0.5 && g.result === 1),
+    close = t.games.filter(
+      (g) => g.against !== null && Math.abs(g.points - g.against) <= 5,
+    );
+  const consecutive = t.games.reduce(
+    (a, g) => {
+      a.current = g.expected >= 0.5 ? a.current + 1 : 0;
+      a.best = Math.max(a.best, a.current);
+      return a;
+    },
+    { current: 0, best: 0 },
+  );
+  return panel(
+    "The wins behind your record.",
+    '<div class="panel-body"><div class="metric-grid"><div class="metric"><span class="eyebrow">HIGH-SCORE HEARTBREAK</span><strong class="red">' +
+      highLoss.length +
+      '</strong><p class="small-copy">Losses despite outscoring at least 75% of the league.</p>' +
+      highLoss
+        .map(
+          (g) =>
+            '<button class="text-button" data-match="' +
+            g.week +
+            ":" +
+            g.raw.matchup_id +
+            '">Week ' +
+            g.week +
+            " receipts ↗</button>",
+        )
+        .join(" ") +
+      '</div><div class="metric"><span class="eyebrow">THIN-MARGIN RECORD</span><strong>' +
+      close.filter((g) => g.result === 1).length +
+      "–" +
+      close.filter((g) => g.result === 0).length +
+      '</strong><p class="small-copy">Games decided by five points or less. ' +
+      thin.length +
+      ' wins came while scoring below the league median.</p></div><div class="metric"><span class="eyebrow">SUSTAINED PRESSURE</span><strong class="lime">' +
+      consecutive.best +
+      ' weeks</strong><p class="small-copy">Longest stretch at or above the league’s middle scoring rank. A repeatability measure, not just a hot weekly ceiling.</p></div></div></div>',
+    "",
+    "Descriptive observations from the selected window. Close-game results and schedule luck overlap, so these are not added into a composite luck score.",
+  );
+}
