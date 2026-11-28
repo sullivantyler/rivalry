@@ -1,3 +1,4 @@
+import { conditionScores, learnScores } from "./adaptive.js";
 import { playBracket, seedStandings } from "./championship.js";
 export const score = (m) => Number(m.custom_points ?? m.points ?? 0);
 export const mean = (a) =>
@@ -147,6 +148,47 @@ export function simulate(
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     return state / 4294967296;
   };
+  const leagueScores = teams.flatMap((t) => t.games.map((g) => g.points));
+  const distributions = new Map(teams.map((t) => {
+    const sample = t.games.map((g) => g.points);
+    return [t.id, playoff?.adaptive ? learnScores(sample, leagueScores)?.draws ?? [0] : sample];
+  }));
+  const cutoff = {};
+  const draw = (id, quantile) => {
+    const sample = distributions.get(id);
+    return sample?.[Math.floor(quantile * sample.length)] ?? 0;
+  };
+  const schedule = future.map((week, wi) => {
+    const matches = new Map();
+    for (const row of week) {
+      if (row.matchup_id == null) continue;
+      if (!matches.has(row.matchup_id)) matches.set(row.matchup_id, []);
+      matches.get(row.matchup_id).push(row.roster_id);
+    }
+    return [...matches].filter(([, ids]) => ids.length === 2).map(([mid, [a, b]]) => {
+      const lock = locks[wi + ":" + mid];
+      const winner = typeof lock === "object" ? lock.winner : lock;
+      const exact = typeof lock === "object" ? lock.scores : null;
+      if (exact && (exact.length !== 2 || !exact.every(Number.isFinite) ||
+        (winner === a ? exact[0] <= exact[1] : exact[1] <= exact[0]))) {
+        throw Error("The locked scores must agree with the selected winner.");
+      }
+      const left = distributions.get(a) ?? [], right = distributions.get(b) ?? [];
+      const conditional = winner === a || winner === b
+        ? left.flatMap((x) => right.filter((y) => winner === a ? x > y : y > x).map((y) => [x, y]))
+        : [];
+      const pooled = leagueScores;
+      // Widen to the observed league scoring range if team score histories do not overlap.
+      if (winner && !exact && !conditional.length) {
+        const fallback = Array.from({ length: 32 }, (_, i) =>
+          conditionScores(pooled, pooled, winner === a, i / 32));
+        conditional.push(...fallback.filter(Boolean));
+      }
+      if (winner && !exact && !conditional.length)
+        throw Error("No eligible observed score pairs. Enter exact scores for this matchup.");
+      return { a, b, exact, conditional };
+    });
+  });
   const result = teams.map((t) => ({
     id: t.id,
     qualify: 0,
@@ -169,30 +211,12 @@ export function simulate(
       pa: t.pa || 0,
       lottery: rand(),
     }));
-    future.forEach((week, wi) => {
-      const sampled = new Map(
-        teams.map((t) => [
-          t.id,
-          t.games[Math.floor(rand() * t.games.length)]?.points ?? 0,
-        ]),
-      );
-      const pairs = new Map();
-      for (const m of week) {
-        if (m.matchup_id == null) continue;
-        const group = pairs.get(m.matchup_id) || [];
-        group.push(m);
-        pairs.set(m.matchup_id, group);
-      }
-      for (const [mid, pair] of pairs) {
-        if (pair.length !== 2) continue;
-        const [a, b] = pair;
-        let x = sampled.get(a.roster_id),
-          y = sampled.get(b.roster_id);
-        const lock = locks[`${wi}:${mid}`];
-        if (lock === a.roster_id) x = Math.max(x, y + 0.01);
-        if (lock === b.roster_id) y = Math.max(y, x + 0.01);
-        const ra = rows.find((r) => r.id === a.roster_id),
-          rb = rows.find((r) => r.id === b.roster_id);
+    for (const week of schedule) {
+      for (const { a, b, exact, conditional } of week) {
+        const q = rand(), r = rand();
+        const [x, y] = exact ?? conditional[Math.floor(q * conditional.length)] ??
+          [draw(a, q), draw(b, r)];
+        const ra = rows.find((row) => row.id === a), rb = rows.find((row) => row.id === b);
         if (!ra || !rb) continue;
         ra.w += outcome(x, y);
         rb.w += outcome(y, x);
@@ -201,8 +225,12 @@ export function simulate(
         ra.pa += y;
         rb.pa += x;
       }
-    });
+    }
     rows.splice(0, rows.length, ...seedStandings(rows));
+    if (rows[spots - 1]) {
+      const boundary = rows[spots - 1].w;
+      cutoff[boundary] = (cutoff[boundary] ?? 0) + 1;
+    }
     rows.forEach((r, rank) => {
       const o = result.find((x) => x.id === r.id);
       o.qualify += rank < spots ? 1 : 0;
@@ -219,8 +247,7 @@ export function simulate(
       const bracket = playBracket(
         rows.slice(0, spots),
         (id) => {
-          const t = teams.find((t) => t.id === id);
-          return t.games[Math.floor(rand() * t.games.length)].points;
+          return draw(id, rand());
         },
         playoff,
       );
@@ -242,6 +269,9 @@ export function simulate(
     n,
     odds: r.qualify / n,
     expectedWins: r.wins / n,
+    expectedSeed: r.seeds.reduce((sum, count, index) => sum + count * (index + 1), 0) / n,
+    cutoff,
+
   }));
 }
 

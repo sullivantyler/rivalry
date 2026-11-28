@@ -1,6 +1,6 @@
 import { optimal } from "./analytics.js";
-export function parseCSV(text) {
-  if (text.length > 2000000) throw Error("CSV must be smaller than 2 MB.");
+export function parseCSV(text, maxChars = 2000000) {
+  if (text.length > maxChars) throw Error(`CSV exceeds the ${maxChars.toLocaleString()} character limit.`);
   text = text.replace(/^\uFEFF/, "");
   let rows = [],
     row = [],

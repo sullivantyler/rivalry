@@ -1,0 +1,168 @@
+import { boomReport, draftReport, rosterReport } from './league-intelligence.js';
+import { fetchMarkets } from './markets.js';
+
+export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, options, getState, rerender, get }) {
+  let threshold = 30, bench = false, boomManager = 0, marketWeek = 0;
+  const drafts = new Map(), markets = new Map();
+  const table = (columns, rows) => '<div class="table-wrap"><table><thead><tr>' +
+    columns.map((column) => '<th scope="col">' + esc(column) + '</th>').join('') +
+    '</tr></thead><tbody>' + rows.map((row) => '<tr>' +
+      row.map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const playerLink = (id) => '<button class="text-button" data-player="' + esc(id) + '">' + esc(player(id)) + '</button>';
+  const managerLink = (id) => {
+    const { T } = getState();
+    const team = T.find((row) => row.id === id);
+    return team ? teamLink(team) : 'Roster ' + esc(id);
+  };
+  const select = (id, label, values, selected) => '<label>' + label + '<select id="' + id + '">' +
+    values.map(([value, title]) => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + esc(title) + '</option>').join('') + '</select></label>';
+  function boom() {
+    const { D, asOf, T, archives } = getState();
+    const rows = boomReport(D, asOf, threshold, bench);
+    const events = rows.filter((row) => !boomManager || row.id === boomManager)
+      .flatMap((row) => row.events.map((event) => ({ ...event, manager: row.id })))
+      .sort((a, b) => b.week - a.week || b.points - a.points);
+    const playerCounts = new Map();
+    events.forEach(({ id }) => playerCounts.set(id, (playerCounts.get(id) ?? 0) + 1));
+    const historical = [...archives.values()].filter((archive) => archive.league.league_id !== D.league.league_id)
+      .map((archive) => {
+        const end = Number(archive.league.settings.last_scored_leg ?? 0);
+        return { archive, end, rows: boomReport(archive, end, threshold, bench).filter((row) => row.games).slice(0, 3) };
+      });
+    return heading('Boom Tracker', 'Explore explosive performances under each season’s Sleeper scoring rules.', 'PERFORMANCE') +
+      '<div class="controls upgrade-controls"><label>Point threshold<input id="boom-threshold" type="number" step=".01" min="0" max="500" value="' + threshold + '"></label>' +
+      select('boom-source', 'Lineup', [[0, 'Starters'], [1, 'Bench']], Number(bench)) +
+      select('boom-manager', 'Game log perspective', [[0, 'All managers'], ...T.map((row) => [row.id, row.manager])], boomManager) + '</div>' +
+      panel('Manager leaderboard', table(['Manager', 'Performances', 'Boom weeks', 'Multi-boom weeks', 'Rate', 'Longest streak', 'Longest drought', 'Scoring coverage'],
+        rows.map((row) => [managerLink(row.id), row.events.length, row.boomWeeks, row.multi, row.rate == null ? '—' : pct(row.rate), row.longest, row.longestDrought, row.games + ' weeks'])),
+        '', 'A boom week counts once even when several players reach the threshold. Weeks with available player scores and starter lists form the denominator.') +
+      '<div class="split">' + panel('Game log', events.length ? table(['Week', 'Manager', 'Player', 'Points', 'Team total', 'Result', 'Boom points needed for win'],
+        events.map((row) => [row.week, managerLink(row.manager), playerLink(row.id), f(row.points, 2), f(row.teamPoints), row.result != null ? ['Loss', 'Tie', 'Win'][row.result * 2] : '—', row.decisive ? 'Yes, collectively' : '—'])) : '<p class="panel-body">No performances match these filters.</p>') +
+      panel('Player leaders', table(['Player', 'Performances'], [...playerCounts].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, count]) => [playerLink(id), count]))) + '</div>' +
+      panel('Season leaders', table(['Season', 'Manager', 'Performances', 'Boom weeks / covered'],
+        historical.flatMap(({ archive, rows }) => rows.map((row) => {
+          const owner = archive.rosters.find((r) => r.roster_id === row.id)?.owner_id;
+          const manager = archive.users.find((u) => u.user_id === owner)?.display_name;
+          return ['<button data-season="' + esc(archive.league.league_id) + '">' + esc(archive.league.season) + '</button>',
+            esc(manager ?? 'Roster ' + row.id), row.events.length, row.boomWeeks + ' / ' + row.games];
+        }))), '', 'Each archive uses its recorded league scoring. Raw counts depend on scoring format and weeks covered.');
+  }
+  function requestDraft(data) {
+    const key = data.league.league_id;
+    if (drafts.has(key)) return;
+    drafts.set(key, { loading: true });
+    Promise.resolve().then(async () => {
+      const found = data.drafts?.length ? data.drafts : await get('league/' + key + '/drafts');
+      const draft = [...found].filter((row) => row.status === 'complete')
+        .sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0))[0];
+      const picks = draft ? await get('draft/' + draft.draft_id + '/picks') : [];
+      drafts.set(key, { draft, picks: picks.map((pick) => ({
+        ...pick, roster_id: Number(pick.roster_id ?? draft.slot_to_roster_id?.[pick.draft_slot])
+      })).filter((pick) => pick.roster_id && pick.player_id && !pick.is_keeper && Number.isFinite(pick.pick_no)) });
+    }).catch((error) => drafts.set(key, { error: error.message }))
+      .finally(() => rerender(['draft', 'roster']));
+  }
+  function draft() {
+    const { D, T, asOf, selected } = getState();
+    requestDraft(D);
+    const entry = drafts.get(D.league.league_id);
+    const title = heading('Draft Intelligence', 'Compare draft capital, hindsight production, and the points each pick delivered in the drafting manager’s lineup.', 'DRAFT');
+    if (!entry.picks?.length) return title + panel('Draft records', '<p class="panel-body">' + esc(entry.loading ? 'Loading official Sleeper picks…' : entry.error ?? 'No completed draft picks are available.') + '</p>' +
+      (entry.error ? '<button data-action="retry-draft">Retry draft sync</button>' : ''));
+    const rows = draftReport(D, entry.picks, asOf);
+    const managers = T.map((team) => {
+      const picks = rows.filter((row) => row.pick.roster_id === team.id);
+      const measured = picks.filter((row) => row.surplus != null);
+      return { team, picks, measured, surplus: measured.length ? measured.reduce((sum, row) => sum + row.surplus, 0) : null,
+        realized: picks.reduce((sum, row) => sum + row.realized, 0) };
+    }).sort((a, b) => (b.surplus ?? -Infinity) - (a.surplus ?? -Infinity));
+    const pickTable = (picks) => table(['Pick', 'Manager', 'Player', 'Pos', 'Weeks observed', 'VORP', 'Pick surplus', 'Drafter starts', 'Best later same-position pick', 'Opportunity cost', 'Current roster'],
+      picks.map((row) => [row.pick.pick_no, managerLink(row.pick.roster_id), playerLink(row.id), esc(row.pos), row.observed,
+        f(row.vorp), f(row.surplus), row.startsForDrafter, row.best ? playerLink(row.best.id) : '—', f(row.opportunity), row.active ? 'Retained' : 'Elsewhere or dropped']));
+    return title + panel('Hindsight rankings', table(['Manager', 'Picks', 'Comparable picks', 'Total pick surplus', 'Actual starter points for drafter'],
+      managers.map((row) => [managerLink(row.team.id), row.picks.length, row.measured.length, f(row.surplus), f(row.realized)])),
+      '', 'Pick surplus compares observed positional VORP with nearby same-position selections within one round of draft capital. Coverage varies by pick and manager.') +
+      panel('Best hindsight values', pickTable(rows.filter((row) => row.surplus != null).sort((a, b) => b.surplus - a.surplus).slice(0, 6))) +
+      panel('Most costly in hindsight', pickTable(rows.filter((row) => row.opportunity != null).sort((a, b) => b.opportunity - a.opportunity).slice(0, 6))) +
+      panel('Pick-by-pick', '<div class="panel-body controls"><label>Focus manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
+        pickTable(rows.filter((row) => row.pick.roster_id === selected)) +
+        '<details class="panel-body"><summary>Show all draft selections</summary>' + pickTable(rows) + '</details>', '',
+        'VORP sums weekly points above the first player outside estimated positional demand. Observations come from players rostered in Sleeper that week. Missing weeks can reflect injury, bye, or missing coverage. Archived pre-draft projections and injury timelines are unavailable, so contemporaneous decision grades are unavailable.');
+  }
+  function roster() {
+    const { D, T, asOf, selected } = getState();
+    requestDraft(D);
+    const rows = rosterReport(D, asOf);
+    const ready = rows.filter((row) => row.lineup);
+    const average = ready.length ? ready.reduce((sum, row) => sum + row.lineup.score, 0) / ready.length : null;
+    const row = rows.find((candidate) => candidate.id === selected) ?? rows[0];
+    const picks = drafts.get(D.league.league_id)?.picks;
+    const original = picks?.filter((pick) => pick.roster_id === row.id).map((pick) => String(pick.player_id));
+    const originalRating = original?.length ? rosterReport(D, asOf, [{ roster_id: row.id, players: original }], false)[0] : null;
+    const current = new Set(row.players.map((p) => p.id));
+    const originalSet = new Set(original ?? []);
+    return heading('Current Teams', 'Rank the latest synced rosters by the production that fits into actual lineup slots.', 'ROSTERS') +
+      panel('Roster strength', table(['Manager', 'Legal lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
+        rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
+          f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)])),
+        '', 'The score indices sum player-level lower and upper estimates for the same legal lineup. They are not calibrated team percentiles. Current injury and reserve exclusions use the roster snapshot; historical scores stop at the selected week.') +
+      panel('Lineup and depth', '<div class="panel-body controls"><label>Manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
+        table(['Player', 'Position', 'Usage', 'Weekly estimate', 'VORP', 'Availability'], [...row.players].sort((a, b) => Number(b.starting) - Number(a.starting))
+          .map((p) => [playerLink(p.id), esc(p.pos), p.starting ? 'Starter' : 'Depth', f(p.points), f(p.vorp), esc(p.status ?? (p.unavailable ? 'Reserve / taxi' : '—'))]))) +
+      panel('Drafted roster vs current roster', original?.length ?
+        '<div class="panel-body"><p>' + original.filter((id) => current.has(id)).length + ' of ' + original.length +
+        ' picks retained. Drafted lineup replay ' + f(originalRating?.lineup?.score) + ' · Current lineup ' + f(row.lineup?.score) + '.</p>' +
+        '<h3>Drafted players no longer on roster</h3><p>' + (original.filter((id) => !current.has(id)).map(playerLink).join(' ') || 'None') + '</p>' +
+        '<h3>Added since the draft</h3><p>' + (row.players.filter((p) => !originalSet.has(p.id)).map((p) => playerLink(p.id)).join(' ') || 'None') + '</p></div>' :
+        '<p class="panel-body">Completed draft picks are required for this comparison.</p>',
+        '<button data-page="trades">Explore trade analysis</button>',
+        'Both lineups use the same scoring evidence to compare roster composition. The drafted lineup replay ignores current reserve designations.');
+  }
+  function requestMarket(season) {
+    markets.set(season, { loading: true });
+    fetchMarkets(season).then((games) => markets.set(season, { games, retrieved: new Date() }))
+      .catch((error) => markets.set(season, { error: error.message }))
+      .finally(() => rerender(['market']));
+  }
+  function market() {
+    const { D } = getState();
+    const season = D.league.season;
+    if (!markets.has(season)) requestMarket(season);
+    const state = markets.get(season);
+    const title = heading('NFL Market Intelligence', 'Compare archived game expectations with actual NFL scoring.', 'MARKETS');
+    if (!state.games?.length) return title + panel('Market availability', '<p class="panel-body">' +
+      esc(state.loading ? 'Loading the nflverse game archive…' : state.error ?? 'No games are available for this season.') + '</p>' +
+      (state.error ? '<button data-action="retry-market">Retry market sync</button>' : ''));
+    const weeks = [...new Set(state.games.map((g) => g.week))];
+    const games = state.games.filter((game) => !marketWeek || game.week === marketWeek);
+    const verified = games.filter((game) => game.actual != null && game.total != null);
+    const error = verified.length ? verified.reduce((sum, game) => sum + Math.abs(game.actual - game.total), 0) / verified.length : null;
+    return title + '<div class="controls upgrade-controls">' + select('market-week', 'NFL week', [[0, 'All weeks'], ...weeks.map((week) => [week, 'Week ' + week])], marketWeek) + '</div>' +
+      panel('Game environments', '<p class="panel-body">Game total MAE ' + f(error) + ' points across ' + verified.length + ' completed games with posted totals.</p>' +
+        table(['Week', 'Matchup', 'Market total', 'Away implied', 'Home implied', 'Home win (no vig)', 'Actual total'],
+          games.map((game) => [game.week, esc(game.away + ' at ' + game.home), f(game.total), f(game.awayTotal), f(game.homeTotal), game.homeWin == null ? '—' : pct(game.homeWin), f(game.actual)])),
+        '<a href="https://nflreadr.nflverse.com/articles/dictionary_schedules.html" target="_blank" rel="noopener">nflverse data dictionary</a>',
+        'Retrieved ' + state.retrieved.toLocaleString() + '. Implied team totals split the game total by the spread. Moneylines are normalized across both teams. Timestamped props and line movement are unavailable, and archived lines are excluded from fantasy backtests.');
+  }
+  function change(target) {
+    if (target.id === 'boom-threshold') {
+      if (!target.checkValidity() || target.value === '') return true;
+      threshold = +target.value;
+    } else if (target.id === 'boom-source') bench = target.value === '1';
+    else if (target.id === 'boom-manager') boomManager = +target.value;
+    else if (target.id === 'market-week') marketWeek = +target.value;
+    else return false;
+    rerender(['boom', 'market']);
+    return true;
+  }
+  function retry(action, data) {
+    if (action === 'retry-market') requestMarket(data.league.season);
+    if (action === 'retry-draft') {
+      drafts.delete(data.league.league_id);
+      requestDraft(data);
+    }
+    rerender(['draft', 'market']);
+  }
+  return { boom, draft, roster, market, change, retry };
+}
+

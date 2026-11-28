@@ -1,3 +1,4 @@
+import { learnScores } from "./adaptive.js";
 import { mean, outcome } from "./analytics.js";
 const valid = (r) => r && Number.isFinite(r.custom_points ?? r.points);
 const value = (r) => r.custom_points ?? r.points;
@@ -12,6 +13,15 @@ export function forecast(weeks, a, b, model = "empirical") {
   if (x.length < 4 || y.length < 4) return null;
   let left = x,
     right = y;
+  let aMean = mean(x), bMean = mean(y);
+  if (model === "adaptive") {
+    const pool = weeks.flatMap((week) => week.filter(valid).map(value));
+    const aFit = learnScores(x, pool), bFit = learnScores(y, pool);
+    left = aFit.draws;
+    right = bFit.draws;
+    aMean = aFit.expected;
+    bMean = bFit.expected;
+  }
   if (model === "pooled") {
     const ids = [...new Set(weeks.flatMap((w) => w.map((r) => r.roster_id)))];
     const residuals = ids.flatMap((id) => {
@@ -25,8 +35,8 @@ export function forecast(weeks, a, b, model = "empirical") {
   for (const l of left) for (const r of right) wins += outcome(l, r);
   return {
     p: wins / (left.length * right.length),
-    a: mean(x),
-    b: mean(y),
+    a: aMean,
+    b: bMean,
     n: Math.min(x.length, y.length),
     model,
   };
