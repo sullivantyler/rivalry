@@ -1,0 +1,30 @@
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import path from 'node:path';
+const root=new URL('./dist/',import.meta.url);
+const assets={};
+async function collect(dir,base='') {
+  for(const entry of await readdir(dir,{withFileTypes:true})) {
+    if(entry.name.startsWith('.') || ['client','server'].includes(entry.name)) continue;
+    const name=base+'/'+entry.name;
+    if(entry.isDirectory()) await collect(new URL(entry.name+'/',dir),name);
+    else if(['.json','.js','.html','.css','.svg','.txt'].includes(path.extname(name))) assets[name]=await readFile(new URL(entry.name,dir),'utf8');
+  }
+}
+await collect(root);
+const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/ledger.js'].map(f=>readFile(f,'utf8')));
+const bundle=modules.map(code=>code.replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
+const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
+`export default { async fetch(request,env) {
+  const pathname=new URL(request.url).pathname;
+  if(pathname.startsWith('/api/')) {
+    try {return await ledgerAPI(request,env,JSON.parse(assets['/data/forecast-seed.json']));}
+    catch {return reply({error:'The forecast archive is temporarily unavailable.'},503);}
+  }
+  const key=pathname==='/'?'/index.html':pathname;
+  const asset=Object.hasOwn(assets,key)?assets[key]:null;
+  if(asset==null)return new Response('Not found',{status:404});
+  return new Response(request.method==='HEAD'?null:asset,{headers:{'content-type':({'js':'text/javascript','html':'text/html','css':'text/css','json':'application/json','svg':'image/svg+xml'})[key.split('.').pop()]+'; charset=utf-8'}});
+}};`;
+await mkdir(new URL('server/',root),{recursive:true});
+await writeFile(new URL('server/index.js',root),worker);
+console.log('Bundled '+Object.keys(assets).length+' assets and forecast API.');

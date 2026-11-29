@@ -5,6 +5,7 @@ import { analyze, optimal } from "../dist/analytics.js";
 const d = JSON.parse(
   readFileSync(new URL("../dist/data/initial.json", import.meta.url)),
 );
+const completedLineups = d.rosters.length * d.league.settings.last_scored_leg;
 const t = analyze(
   d.rosters,
   d.users,
@@ -23,7 +24,7 @@ test("every real manager record and points reconciles to Sleeper", () => {
     );
   }
 });
-test("all 108 real lineups are legal and optimal score is no lower than starters", () => {
+test("all completed real lineups are legal and optimal score is no lower than starters", () => {
   let count = 0;
   for (const r of t)
     for (const g of r.games) {
@@ -45,7 +46,7 @@ test("all 108 real lineups are legal and optimal score is no lower than starters
       );
       count++;
     }
-  assert.equal(count, 108);
+  assert.equal(count, completedLineups);
 });
 test("expected win totals conserve completed head-to-head results", () =>
-  assert.ok(Math.abs(t.reduce((s, t) => s + t.expected, 0) - 54) < 1e-8));
+  assert.ok(Math.abs(t.reduce((s, t) => s + t.expected, 0) - completedLineups / 2) < 1e-8));

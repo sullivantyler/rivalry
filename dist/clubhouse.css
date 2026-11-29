@@ -74,3 +74,43 @@ tbody tr:hover { background: #f3f7fb; }
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 
+.mobile-route { display:none }
+body {background:#f6f7f9;color:#16191e}
+.sidebar {background:#fdfdfd;border-right:1px solid #d8dde4;color:#202933}
+.sidebar .brand,.sidebar .nav button,.sidebar .brand span,.sidebar .side-bottom,.sidebar .nav-section {color:#253345}
+.sidebar .league-box {background:#eef2f6;color:#1a293a;border:0}
+.sidebar .league-box small,.sidebar .league-box strong,.sidebar .league-box .eyebrow,.sidebar .side-bottom button {color:#293c52}
+.sidebar .nav button.active,.sidebar .nav button:hover {background:#e6edf6;color:#153962;box-shadow:none}
+.sidebar .nav .icon {color:#506b85}
+.scoreboard {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:1px;border:1px solid #dce2e9;border-radius:14px;overflow:hidden;background:#dce2e9;margin-bottom:18px}
+.scoreboard button {border:0;border-radius:0;padding:12px;text-align:left;min-width:0}
+.scoreboard small {font:650 .73rem system-ui;color:#53647a}
+.scoreboard span {display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:5px;font-size:.84rem}
+.scoreboard b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scoreboard strong {font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+.sidebar {display:none!important}
+.workspace {margin:0;width:100%;min-width:0}
+.topbar {display:flex;height:auto;position:relative;padding:12px 16px;gap:10px;background:#fff}
+.mobile-route {display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.mobile-route strong {letter-spacing:-.07em;font-size:1.35rem}
+.mobile-route select {min-height:44px;max-width:65%;background:#f0f3f7}
+.breadcrumbs {display:none}
+main {padding:20px 14px 28px;min-width:0}
+.scoreboard {grid-template-columns:repeat(2,minmax(0,1fr))}
+.top-actions {max-width:100%;flex-wrap:wrap}
+}
+.league-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
+.league-tools button {text-align:left;padding:16px;border:1px solid #d9e1e8;border-radius:12px;line-height:1.4}
+.league-tools small {display:block;color:#506278;font-size:.85rem;margin-top:3px}
+.nav-group {display:grid;gap:2px;margin-bottom:12px}
+.nav-group>span {padding:4px 10px;color:#626e7d;font-size:.76rem;font-weight:650}
+.sidebar .nav {display:block}
+.sidebar .nav button {min-height:36px;padding-block:6px}
+.sidebar .league-box {margin-block:16px 12px}
+.hero .hero-chart .eyebrow {color:#d7e5f0}
+.topbar {backdrop-filter:blur(12px);background:rgb(252 253 255 / .95)}
+.panel details>summary,.scenario-game summary {cursor:pointer;padding-block:.5rem}
+.table-wrap {max-width:100%;overscroll-behavior-x:contain}
+.panel .table-wrap td:first-child {font-weight:550}
+@media(min-width:1100px){.scoreboard {grid-template-columns:repeat(6,minmax(0,1fr))}}

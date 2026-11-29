@@ -1,3 +1,4 @@
+import { draftDayGrades } from './draft-day.js';
 import { boomReport, draftReport, rosterReport } from './league-intelligence.js';
 import { fetchMarkets } from './markets.js';
 
@@ -55,8 +56,16 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       const found = data.drafts?.length ? data.drafts : await get('league/' + key + '/drafts');
       const draft = [...found].filter((row) => row.status === 'complete')
         .sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0))[0];
-      const picks = draft ? await get('draft/' + draft.draft_id + '/picks') : [];
-      drafts.set(key, { draft, picks: picks.map((pick) => ({
+      let snapshot;
+      if (draft && ['1048236075115753472','1180222623565312001','1388739529317314560','936650177375449088'].includes(draft.draft_id)) {
+        try {
+          const response = await fetch('./data/draft-' + draft.draft_id + '.json');
+          if (response.ok) snapshot = await response.json();
+        } catch { /* The official pick feed remains available independently. */ }
+      }
+      const picks = snapshot?.picks ?? (draft ? await get('draft/' + draft.draft_id + '/picks') : []);
+      const grades = draft ? draftDayGrades(snapshot, draft, picks, data.rosters.length) : [];
+      drafts.set(key, { draft, snapshot, grades, picks: picks.map((pick) => ({
         ...pick, roster_id: Number(pick.roster_id ?? draft.slot_to_roster_id?.[pick.draft_slot])
       })).filter((pick) => pick.roster_id && pick.player_id && !pick.is_keeper && Number.isFinite(pick.pick_no)) });
     }).catch((error) => drafts.set(key, { error: error.message }))
@@ -79,7 +88,19 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const pickTable = (picks) => table(['Pick', 'Manager', 'Player', 'Pos', 'Weeks observed', 'VORP', 'Pick surplus', 'Drafter starts', 'Best later same-position pick', 'Opportunity cost', 'Current roster'],
       picks.map((row) => [row.pick.pick_no, managerLink(row.pick.roster_id), playerLink(row.id), esc(row.pos), row.observed,
         f(row.vorp), f(row.surplus), row.startsForDrafter, row.best ? playerLink(row.best.id) : '—', f(row.opportunity), row.active ? 'Retained' : 'Elsewhere or dropped']));
-    return title + panel('Hindsight rankings', table(['Manager', 'Picks', 'Comparable picks', 'Total pick surplus', 'Actual starter points for drafter'],
+    const alternative = p => p ? esc(p.name) + ' (#' + p.slot + ')' : '&mdash;';
+    const grades = entry.grades ?? [];
+    const gradeTable = list => table(['Pick', 'Manager', 'Player', 'Grade', 'Board rank', 'Pick minus rank', 'Best other available', 'Best same-position alternative'], list.map(g => [
+      g.pick.pick_no, managerLink(g.pick.roster_id), playerLink(g.pick.player_id), g.grade ?? 'Unranked', g.chosen?.slot ?? '&mdash;', g.cost ?? '&mdash;', alternative(g.best), alternative(g.same)
+    ]));
+    const preDraft = grades.length ? '<div class="panel-body"><p>' + grades.filter(g => g.grade).length + ' of ' + grades.length +
+      ' non-keeper selections matched the full-PPR consensus board archived ' + esc(entry.snapshot.published.slice(0, 10)) +
+      ' UTC. <a href="' + esc(entry.snapshot.source) + '">View archived FantasyPros rankings via DynastyProcess</a>.</p>' +
+      '<label>Manager <select id="draft-grade-manager">' + options(selected) + '</select></label></div>' +
+      gradeTable(grades.filter(g => g.pick.roster_id === selected)) +
+      '<details class="panel-body"><summary>All draft-day grades</summary>' + gradeTable(grades) + '</details>' :
+      '<p class="panel-body">No verified pre-draft ranking snapshot covers this draft.</p>';
+    return title + panel('Draft-day decision grades', preDraft, '', 'Pick minus board rank measures draft capital saved. The grade adds half the gap to the next available player at the same position when positive (up to half a round), and subtracts half the ranks passed over for the best available alternative. In rounds, A starts at +1, B at +0.25, C at -0.5, D at -1.5. Lower scores earn F. The generic PPR board omits individual defenders and custom scoring. Unmatched picks receive no grade.') + panel('Hindsight rankings', table(['Manager', 'Picks', 'Comparable picks', 'Total pick surplus', 'Actual starter points for drafter'],
       managers.map((row) => [managerLink(row.team.id), row.picks.length, row.measured.length, f(row.surplus), f(row.realized)])),
       '', 'Pick surplus compares observed positional VORP with nearby same-position selections within one round of draft capital. Coverage varies by pick and manager.') +
       panel('Best hindsight values', pickTable(rows.filter((row) => row.surplus != null).sort((a, b) => b.surplus - a.surplus).slice(0, 6))) +
@@ -87,7 +108,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       panel('Pick-by-pick', '<div class="panel-body controls"><label>Focus manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
         pickTable(rows.filter((row) => row.pick.roster_id === selected)) +
         '<details class="panel-body"><summary>Show all draft selections</summary>' + pickTable(rows) + '</details>', '',
-        'VORP sums weekly points above the first player outside estimated positional demand. Observations come from players rostered in Sleeper that week. Missing weeks can reflect injury, bye, or missing coverage. Archived pre-draft projections and injury timelines are unavailable, so contemporaneous decision grades are unavailable.');
+        'VORP sums weekly points above the first player outside estimated positional demand. Observations come from players rostered in Sleeper that week. Missing weeks can reflect injury, bye, or missing coverage.');
   }
   function roster() {
     const { D, T, asOf, selected } = getState();
@@ -129,7 +150,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
-    const title = heading('NFL Market Intelligence', 'Compare archived game expectations with actual NFL scoring.', 'MARKETS');
+    const title = heading('NFL Market Intelligence', 'Pregame player forecasts, league matchups, and NFL game expectations.', 'MARKETS') + '<market-forecast-ledger></market-forecast-ledger>';
     if (!state.games?.length) return title + panel('Market availability', '<p class="panel-body">' +
       esc(state.loading ? 'Loading the nflverse game archive…' : state.error ?? 'No games are available for this season.') + '</p>' +
       (state.error ? '<button data-action="retry-market">Retry market sync</button>' : ''));
@@ -142,7 +163,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         table(['Week', 'Matchup', 'Market total', 'Away implied', 'Home implied', 'Home win (no vig)', 'Actual total'],
           games.map((game) => [game.week, esc(game.away + ' at ' + game.home), f(game.total), f(game.awayTotal), f(game.homeTotal), game.homeWin == null ? '—' : pct(game.homeWin), f(game.actual)])),
         '<a href="https://nflreadr.nflverse.com/articles/dictionary_schedules.html" target="_blank" rel="noopener">nflverse data dictionary</a>',
-        'Retrieved ' + state.retrieved.toLocaleString() + '. Implied team totals split the game total by the spread. Moneylines are normalized across both teams. Timestamped props and line movement are unavailable, and archived lines are excluded from fantasy backtests.');
+        'Retrieved ' + state.retrieved.toLocaleString() + '. Implied team totals split the game total by the spread. Moneylines are normalized across both teams. Archived game lines are excluded from pregame fantasy backtests.');
   }
   function change(target) {
     if (target.id === 'boom-threshold') {

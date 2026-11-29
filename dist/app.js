@@ -1,3 +1,6 @@
+import { benchmark } from "./prop-benchmark.js";
+import { renderPlayoffLive } from "./playoff-live.js";
+import "./market-ledger-ui.js";
 import { makeUpgradeUI } from "./upgrade-ui.js";
 import { evaluateTrade } from "./trade-engine.js";
 import {
@@ -358,10 +361,27 @@ function recompute() {
   scenarioWorker = null;
   simulationBusy = false;
 }
+const sections = [
+  ["League", ["overview", "matchups", "standings", "managers", "rivalries"]],
+  ["Intelligence", ["lab", "market", "roster", "draft", "boom"]],
+  ["Archive", ["players", "trades", "history"]],
+];
+function navigation(compact = false) {
+  return sections.map(([section, ids]) => {
+    const links = ids.map(id => {
+      const [, icon, label] = pages.find(item => item[0] === id);
+      if (compact) return '<option value="' + id + '"' + (page === id ? ' selected' : '') + '>' + esc(label) + '</option>';
+      return '<button data-page="' + id + '"' + (page === id ? ' class="active" aria-current="page"' : '') +
+        '><span class="icon" aria-hidden="true">' + icon + '</span>' + esc(label) + '</button>';
+    }).join('');
+    return compact ? '<optgroup label="' + section + '">' + links + '</optgroup>' :
+      '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
+  }).join('');
+}
 function shell() {
   const oldFocus = document.activeElement?.id;
   $("#app").innerHTML =
-    `<aside class="sidebar"><div class="brand">RIVALRY<span> / INTELLIGENCE</span></div><div class="tagline">FANTASY FOOTBALL INTELLIGENCE</div><button class="league-box" data-action="import"><span class="eyebrow">YOUR LEAGUE <span style="float:right">⌄</span></span><strong>${esc(D.league.name)}</strong><small>${D.rosters.length} teams · ${D.league.scoring_settings.rec === 1 ? "PPR" : D.league.scoring_settings.rec === 0.5 ? "Half PPR" : "Custom scoring"}</small></button><div class="nav-section">THE LEAGUE</div><nav class="nav" aria-label="Main navigation">${pages.map(([id, icon, label]) => `<button data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""}><span class="icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</nav><div class="side-bottom"><span class="status-dot"></span>Powered by real Sleeper data<br><button data-action="method">The numbers, explained ↗</button></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumbs">${esc(D.league.name)} <span>/ ${pages.find((p) => p[0] === page)?.[2] || "Manager profile"}</span></div><div class="brand mobile-brand">RIVALRY</div><div class="top-actions"><span class="sync" title="${esc(D.fetchedAt)}">Snapshot · ${new Date(D.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><select id="asof" aria-label="View through completed week">${Array.from({ length: completed(D) }, (_, i) => `<option value="${i + 1}" ${asOf === i + 1 ? "selected" : ""}>Through W${i + 1}</option>`).join("") || '<option value="0">Preseason</option>'}</select><button data-action="refresh" ${busy ? "disabled" : ""}>${busy ? "Syncing…" : "↻ Refresh"}</button><button class="primary" data-action="myteam">My team ↗</button><button data-action="import" aria-label="Switch league">⌄</button></div></header><main id="main">${D.league.settings.league_average_match || D.league.settings.divisions ? notice("FORMAT NOTE · Records and standings here are head-to-head only, ordered by wins and points. Additional median games and division seeding are not represented as official league standings. Playoff modeling is disabled for these formats.") : ""}${render()}<footer class="footer"><span>RIVALRY &nbsp; / &nbsp; YOUR LEAGUE. EVERY ANGLE.</span><span>Source retrieved ${new Date(D.fetchedAt).toLocaleString()} · <button class="text-button" data-action="quality">Data health ↗</button></span></footer></main></div>`;
+    `<aside class="sidebar"><div class="brand">RIVALRY<span> / INTELLIGENCE</span></div><div class="tagline">FANTASY FOOTBALL INTELLIGENCE</div><button class="league-box" data-action="import"><span class="eyebrow">YOUR LEAGUE <span style="float:right">⌄</span></span><strong>${esc(D.league.name)}</strong><small>${D.rosters.length} teams · ${D.league.scoring_settings.rec === 1 ? "PPR" : D.league.scoring_settings.rec === 0.5 ? "Half PPR" : "Custom scoring"}</small></button><nav class="nav" aria-label="Main navigation">${navigation()}</nav><div class="side-bottom"><span class="status-dot"></span>Powered by real Sleeper data<br><button data-action="method">The numbers, explained ↗</button></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumbs">${esc(D.league.name)} <span>/ ${pages.find((p) => p[0] === page)?.[2] || "Manager profile"}</span></div><div class="mobile-route"><strong>RIVALRY</strong><select id="mobile-route" aria-label="Navigate to section">${page === "profile" ? "<option selected disabled>Manager profile</option>" : ""}${navigation(true)}</select></div><div class="top-actions"><span class="sync" title="${esc(D.fetchedAt)}">Snapshot · ${new Date(D.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><select id="asof" aria-label="View through completed week">${Array.from({ length: completed(D) }, (_, i) => `<option value="${i + 1}" ${asOf === i + 1 ? "selected" : ""}>Through W${i + 1}</option>`).join("") || '<option value="0">Preseason</option>'}</select><button data-action="refresh" ${busy ? "disabled" : ""}>${busy ? "Syncing…" : "↻ Refresh"}</button><button class="primary" data-action="myteam">My team ↗</button><button data-action="import" aria-label="Switch league">⌄</button></div></header><main id="main">${D.league.settings.league_average_match || D.league.settings.divisions ? notice("FORMAT NOTE · Records and standings here are head-to-head only, ordered by wins and points. Additional median games and division seeding are not represented as official league standings. Playoff modeling is disabled for these formats.") : ""}${render()}<footer class="footer"><span>RIVALRY &nbsp; / &nbsp; YOUR LEAGUE. EVERY ANGLE.</span><span>Source retrieved ${new Date(D.fetchedAt).toLocaleString()} · <button class="text-button" data-action="quality">Data health ↗</button></span></footer></main></div>`;
   if (oldFocus && $("#" + oldFocus)) $("#" + oldFocus).focus();
 }
 function render() {
@@ -380,8 +400,16 @@ function render() {
       history: timeMachine,
       players,
       ...upgrade,
+      market: () => upgrade.market() + marketBenchmark(),
     }[page]?.() || overview()
   );
+}
+function marketBenchmark() {
+  const rows = benchmark.stats.map(row => '<tr><td>' + esc(row.label) + '</td><td>' + row.n +
+    '</td><td>' + f(row.mae, 2) + '</td><td>' + sign(row.bias) + '</td></tr>').join('');
+  return panel('How close were the closing lines?', '<div class="table-wrap"><table><thead><tr><th>Player market</th><th>Graded player-games</th><th>Mean absolute error</th><th>Actual minus line</th></tr></thead><tbody>' +
+    rows + '</tbody></table></div>', '<a href="https://theoddsgap.com/data/answers/historical-player-prop-odds">The Odds Gap sample</a>',
+    'October 19?25, 2026. Each player and game counts once per market. Errors use the statistic?s own units. A single week gives limited evidence about long-term accuracy.');
 }
 function overview() {
   const leader = [...T].sort((a, b) => b.power - a.power)[0],
@@ -400,10 +428,14 @@ function overview() {
     : "A new season. A clean slate.";
   return (
     heading(
-      "Your league. Every angle.",
-      "The stories behind the standings. The edges hiding in plain sight.",
+      "League pulse",
+      `Week ${asOf} ? ${D.rosters.length} managers ? ${D.league.season} season`,
       `${esc(D.league.name.toUpperCase())} / THE WEEKLY BRIEF`,
     ) +
+    (paired.length ? '<section class="scoreboard" aria-label="Completed matchups">' + paired.map(([a,b]) =>
+      '<button data-match="' + Math.min(asOf, regularEnd()) + ':' + a.matchup_id + '"><small>W' + Math.min(asOf, regularEnd()) + ' ? FINAL</small>' +
+      [a,b].map((r) => '<span><b>' + esc(team(r.roster_id)?.manager) + '</b><strong>' + f(score(r), 2) + '</strong></span>').join('') + '</button>'
+    ).join('') + '</section>' : '') +
     `<section class="hero"><div class="hero-copy"><span class="eyebrow lime">◈ THE BIG PICTURE · OBSERVED PERFORMANCE</span><h2>${title}</h2><p>${asOf ? `A ${pct(leader.ap)} all-play win rate tells a deeper story than a ${record(leader)} record. Explore how scoring strength and the schedule shape this season.` : "Connect your roster, choose your manager, and return when the first matchups are complete."}</p><button class="primary" data-team="${leader.id}">Inside the numbers <span style="margin-left:20px">↗</span></button></div><div class="hero-chart"><div class="eyebrow">${esc(leader.manager)} / SCORING TRAJECTORY</div>${spark(leader.games.map((g) => g.points))}<div class="chart-labels"><span>WEEK 1</span><span>ACTUAL WEEKLY POINTS</span><span>WEEK ${leader.games.length}</span></div></div></section><div class="stats">${stat("League scoring", f(mean(T.map((t) => t.avg))), "Average points / team / completed week")}${stat("Performance leader", pct(leader.ap), esc(leader.manager) + " · all-play win rate", "lime")}${stat("Schedule swing", sign(lucky.luck), esc(lucky.manager) + " · wins above expectation")}${stat("Season high", top ? f(top.points) : "—", top ? esc(top.team.manager) + " · week " + top.week : "Awaiting completed scores")}</div><div class="grid"><div>${standingsPanel(true)}${panel(
       "Last completed matchups",
       paired
@@ -411,7 +443,7 @@ function overview() {
         .map((p) => matchCard(p, Math.min(asOf, regularEnd())))
         .join(""),
       '<button class="text-button" data-page="matchups">All matchups ↗</button>',
-    )}</div><div>${panel("Under the surface", `<article class="story"><span class="eyebrow lime">01 / SCHEDULE TAX</span><h3>${esc(unlucky.name)} has earned more than the record shows.</h3><p>${f(unlucky.expected)} expected wins against ${f(unlucky.wins + unlucky.ties * 0.5)} actual win-equivalents. Replay the season against another schedule.</p><button class="text-button" data-lab-team="${unlucky.id}">Enter the multiverse ↗</button></article><article class="story"><span class="eyebrow blue">02 / THE FINE MARGINS</span><h3>${close ? `${f(Math.abs(score(close[0]) - score(close[1])), 2)} points between two different stories.` : "Every result leaves a trail."}</h3><p>${close ? `${esc(name(close[0].roster_id))} and ${esc(name(close[1].roster_id))} delivered the closest matchup in week ${Math.min(asOf, regularEnd())}.` : "Completed results will reveal the turning points."}</p><button class="text-button" data-page="rivalries">Explore the rivalry atlas ↗</button></article><article class="story"><span class="eyebrow">03 / YOUR PERSONAL EDGE</span><h3>A league-wide view. A manager-sized focus.</h3><p>Choose your team for a personal scoring fingerprint, legal-lineup hindsight, and the opponents who shape your season.</p><button class="text-button" data-action="myteam">Find your manager DNA ↗</button></article>`)}${panel("The evidence standard", `<div class="panel-body"><p style="font-size:12px">Every story starts with a real result. Every model comes with its assumptions.</p><span class="badge">OBSERVED</span> <span class="badge">COUNTERFACTUAL</span> <span class="badge">ESTIMATE</span><p style="font-size:10px;margin:16px 0 0">Completed weeks only in rankings. Live scores stay in the matchup center.</p></div>`, '<button class="text-button" data-action="method">↗</button>')}</div></div><div class="section-title"><h2>Follow your curiosity</h2><span class="eyebrow">THERE’S MORE TO THE STORY</span></div><div class="feature-grid"><button class="feature" data-page="lab"><span class="symbol">⤨</span><h3>The schedule multiverse</h3><p>Your exact scores. Someone else’s road. Discover how much the draw matters.</p></button><button class="feature" data-page="rivalries"><span class="symbol">⇄</span><h3>Every rivalry has receipts</h3><p>Head-to-head history, close calls, and the matchups worth circling.</p></button><button class="feature" data-page="history"><span class="symbol">◷</span><h3>Rewind the league</h3><p>Follow the moments that made a season. Explore the history behind the names.</p></button></div>`
+    )}</div><div>${panel("Under the surface", `<article class="story"><span class="eyebrow lime">SCHEDULE STRENGTH</span><h3>${esc(unlucky.name)} has earned more than the record shows.</h3><p>${f(unlucky.expected)} expected wins against ${f(unlucky.wins + unlucky.ties * 0.5)} actual win-equivalents. Replay the season against another schedule.</p><button class="text-button" data-lab-team="${unlucky.id}">Enter the multiverse ↗</button></article><article class="story"><span class="eyebrow blue">CLOSEST MATCHUP</span><h3>${close ? `${f(Math.abs(score(close[0]) - score(close[1])), 2)} points between two different stories.` : "Every result leaves a trail."}</h3><p>${close ? `${esc(name(close[0].roster_id))} and ${esc(name(close[1].roster_id))} delivered the closest matchup in week ${Math.min(asOf, regularEnd())}.` : "Completed results will reveal the turning points."}</p><button class="text-button" data-page="rivalries">Explore the rivalry atlas ↗</button></article><article class="story"><span class="eyebrow">MANAGER PROFILE</span><h3>A league-wide view. A manager-sized focus.</h3><p>Choose your team for a personal scoring fingerprint, legal-lineup hindsight, and the opponents who shape your season.</p><button class="text-button" data-action="myteam">Find your manager DNA ↗</button></article>`)}</div></div><div class="section-title"><h2>Follow your curiosity</h2><span class="eyebrow">THERE’S MORE TO THE STORY</span></div><div class="feature-grid"><button class="feature" data-page="lab"><span class="symbol">⤨</span><h3>The schedule multiverse</h3><p>Your exact scores. Someone else’s road. Discover how much the draw matters.</p></button><button class="feature" data-page="rivalries"><span class="symbol">⇄</span><h3>Every rivalry has receipts</h3><p>Head-to-head history, close calls, and the matchups worth circling.</p></button><button class="feature" data-page="history"><span class="symbol">◷</span><h3>Rewind the league</h3><p>Follow the moments that made a season. Explore the history behind the names.</p></button></div>`
   );
 }
 function standingsPanel(compact = false) {
@@ -607,6 +639,7 @@ function lab() {
       "",
       "Three thousand reproducible model paths. Unlocked scores use adaptive historical distributions. A winner-only lock samples score pairs consistent with that winner. A narrow historical range can use the league scoring distribution. Bracket configuration is a model assumption.",
     ) +
+    renderPlayoffLive({ D, teams: T, selected, asOf, locks, esc }) +
     `<div class="controls"><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} `
   );
 }
@@ -1286,8 +1319,19 @@ document.addEventListener("click", async (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-playoff-match]")) {
+    const key = "bracket:" + e.target.dataset.playoffMatch;
+    if (e.target.value) locks[key] = Number(e.target.value);
+    else delete locks[key];
+    shell();
+    return;
+  }
+  if (e.target.id === "mobile-route") {
+    document.querySelector('.nav [data-page="' + e.target.value + '"]')?.click();
+    return;
+  }
   if (upgrade.change(e.target)) return;
-  if (e.target.id === "upgrade-manager") {
+  if (["upgrade-manager", "draft-grade-manager"].includes(e.target.id)) {
     selected = Number(e.target.value);
     shell();
   }
