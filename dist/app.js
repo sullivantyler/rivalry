@@ -409,7 +409,7 @@ function marketBenchmark() {
     '</td><td>' + f(row.mae, 2) + '</td><td>' + sign(row.bias) + '</td></tr>').join('');
   return panel('How close were the closing lines?', '<div class="table-wrap"><table><thead><tr><th>Player market</th><th>Graded player-games</th><th>Mean absolute error</th><th>Actual minus line</th></tr></thead><tbody>' +
     rows + '</tbody></table></div>', '<a href="https://theoddsgap.com/data/answers/historical-player-prop-odds">The Odds Gap sample</a>',
-    'October 19?25, 2026. Each player and game counts once per market. Errors use the statistic?s own units. A single week gives limited evidence about long-term accuracy.');
+    'October 19 to 25, 2026. Each player and game counts once per market. Errors use the units of the recorded statistic. A single week gives limited evidence about long-term accuracy.');
 }
 function overview() {
   const leader = [...T].sort((a, b) => b.power - a.power)[0],
@@ -429,11 +429,11 @@ function overview() {
   return (
     heading(
       "League pulse",
-      `Week ${asOf} ? ${D.rosters.length} managers ? ${D.league.season} season`,
+      `Week ${asOf} / ${D.rosters.length} managers / ${D.league.season} season`,
       `${esc(D.league.name.toUpperCase())} / THE WEEKLY BRIEF`,
     ) +
     (paired.length ? '<section class="scoreboard" aria-label="Completed matchups">' + paired.map(([a,b]) =>
-      '<button data-match="' + Math.min(asOf, regularEnd()) + ':' + a.matchup_id + '"><small>W' + Math.min(asOf, regularEnd()) + ' ? FINAL</small>' +
+      '<button data-match="' + Math.min(asOf, regularEnd()) + ':' + a.matchup_id + '"><small>W' + Math.min(asOf, regularEnd()) + ' / FINAL</small>' +
       [a,b].map((r) => '<span><b>' + esc(team(r.roster_id)?.manager) + '</b><strong>' + f(score(r), 2) + '</strong></span>').join('') + '</button>'
     ).join('') + '</section>' : '') +
     `<section class="hero"><div class="hero-copy"><span class="eyebrow lime">◈ THE BIG PICTURE · OBSERVED PERFORMANCE</span><h2>${title}</h2><p>${asOf ? `A ${pct(leader.ap)} all-play win rate tells a deeper story than a ${record(leader)} record. Explore how scoring strength and the schedule shape this season.` : "Connect your roster, choose your manager, and return when the first matchups are complete."}</p><button class="primary" data-team="${leader.id}">Inside the numbers <span style="margin-left:20px">↗</span></button></div><div class="hero-chart"><div class="eyebrow">${esc(leader.manager)} / SCORING TRAJECTORY</div>${spark(leader.games.map((g) => g.points))}<div class="chart-labels"><span>WEEK 1</span><span>ACTUAL WEEKLY POINTS</span><span>WEEK ${leader.games.length}</span></div></div></section><div class="stats">${stat("League scoring", f(mean(T.map((t) => t.avg))), "Average points / team / completed week")}${stat("Performance leader", pct(leader.ap), esc(leader.manager) + " · all-play win rate", "lime")}${stat("Schedule swing", sign(lucky.luck), esc(lucky.manager) + " · wins above expectation")}${stat("Season high", top ? f(top.points) : "—", top ? esc(top.team.manager) + " · week " + top.week : "Awaiting completed scores")}</div><div class="grid"><div>${standingsPanel(true)}${panel(
