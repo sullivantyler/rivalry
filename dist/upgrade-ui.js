@@ -204,20 +204,20 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
-    const title = heading('NFL Market Intelligence', 'Pregame player forecasts, league matchups, and NFL game expectations.', 'MARKETS') + marketDecisions() + '<market-forecast-ledger></market-forecast-ledger>';
-    if (!state.games?.length) return title + panel('Market availability', '<p class="panel-body">' +
-      esc(state.loading ? 'Loading the nflverse game archive…' : state.error ?? 'No games are available for this season.') + '</p>' +
-      (state.error ? '<button data-action="retry-market">Retry market sync</button>' : ''));
-    const weeks = [...new Set(state.games.map((g) => g.week))];
-    const games = state.games.filter((game) => !marketWeek || game.week === marketWeek);
-    const verified = games.filter((game) => game.actual != null && game.total != null);
-    const error = verified.length ? verified.reduce((sum, game) => sum + Math.abs(game.actual - game.total), 0) / verified.length : null;
-    return title + '<div class="controls upgrade-controls">' + select('market-week', 'NFL week', [[0, 'All weeks'], ...weeks.map((week) => [week, 'Week ' + week])], marketWeek) + '</div>' +
-      panel('Game environments', '<p class="panel-body">Game total MAE ' + f(error) + ' points across ' + verified.length + ' completed games with posted totals.</p>' +
-        table(['Week', 'Matchup', 'Market total', 'Away implied', 'Home implied', 'Home win (no vig)', 'Actual total'],
-          games.map((game) => [game.week, esc(game.away + ' at ' + game.home), f(game.total), f(game.awayTotal), f(game.homeTotal), game.homeWin == null ? '—' : pct(game.homeWin), f(game.actual)])),
-        '<a href="https://nflreadr.nflverse.com/articles/dictionary_schedules.html" target="_blank" rel="noopener">nflverse data dictionary</a>',
-        'Retrieved ' + state.retrieved.toLocaleString() + '. Implied team totals split the game total by the spread. Moneylines are normalized across both teams. Archived game lines are excluded from pregame fantasy backtests.');
+    const title = heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
+    const below = marketDecisions() + '<market-forecast-ledger></market-forecast-ledger>';
+    if (!state.games?.length) return title + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;
+    const weeks = [...new Set(state.games.map(g=>g.week))];
+    const week = weeks.includes(marketWeek)?marketWeek:weeks.includes(+D.state.week)?+D.state.week:weeks.at(-1);
+    const games = state.games.filter(g=>g.week===week).sort((a,b)=>(b.total??-1)-(a.total??-1));
+    const {T}=getState();
+    const starters=(D.weeks[week-1]??[]).flatMap(row=>(row.starters??[]).map(id=>({id,team:D.players[id]?.team,manager:T.find(t=>t.id===row.roster_id)?.manager})));
+    const value=n=>n==null?'Unavailable':f(n);
+    const gameRow=g=>{
+      const players=starters.filter(p=>[g.away,g.home].includes(p.team==='LAR'?'LA':p.team));
+      return '<details class="slate-game"><summary><small>'+esc(g.date)+'</small><strong>'+esc(g.away)+' <i>at</i> '+esc(g.home)+'</strong><span>'+value(g.total)+'<small>game total</small></span></summary><div class="slate-body"><p>Implied scoring · '+esc(g.away)+' '+value(g.awayTotal)+' / '+esc(g.home)+' '+value(g.homeTotal)+'</p><h3>League starters</h3>'+(players.length?players.map(p=>'<div class="slate-starter">'+playerLink(p.id)+'<span>'+esc(p.manager??'')+'</span></div>').join(''):'<p>No linked starters in this week’s lineups.</p>')+'</div></details>';
+    };
+    return title+'<div class="controls upgrade-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w]),week)+'</div>'+panel('Scoring environments',games.map(gameRow).join(''),'','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
   }
   function change(target) {
     if (target.id === 'draft-replay-pick') { replayPick = +target.value; rerender(['draft']); return true; }

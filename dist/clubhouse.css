@@ -120,3 +120,13 @@ main {padding:20px 14px 28px;min-width:0}
 .week-story p {color:#dae6ee;margin:8px 0 0;max-width:58ch}
 .week-links {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media(max-width:760px){.week-story{display:block}.week-links{margin-top:16px}}
+
+.slate-game{border-top:1px solid #bfc9d4;color:inherit}
+.slate-game summary{display:grid;grid-template-columns:minmax(6em,1fr) 2fr auto;align-items:center;gap:14px;padding:20px;cursor:pointer}
+.slate-game summary:hover,.slate-game[open] summary{background:#edf3f7;color:#142b40}
+.slate-game summary strong{font-size:clamp(18px,3vw,34px);letter-spacing:-.045em}
+.slate-game summary i{font:normal 14px system-ui;color:#52667a}
+.slate-game summary span{text-align:right;font-size:22px;font-weight:750}
+.slate-game small{display:block;font:600 12px system-ui}
+.slate-body{padding:4px 20px 20px}.slate-starter{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #cdd5dd}
+@media(max-width:550px){.slate-game summary{grid-template-columns:1fr auto;gap:4px;padding:14px}.slate-game summary>small{grid-column:1/-1}.slate-starter{flex-wrap:wrap}}
