@@ -1,6 +1,6 @@
 ﻿import { completed } from "./api.js";
 
-function schedule(weeks, teams, locks) {
+export function remainingGames(weeks, teams, locks) {
   const games = [];
   for (const [wi, rows] of weeks.entries()) {
     const groups = new Map(), seen = new Set();
@@ -182,7 +182,7 @@ export function renderPlayoffLive({D,teams,selected,asOf,locks={},esc}) {
   }
   if(s.divisions || s.league_average_match || teams.length>16 || !s.playoff_teams) return wrap("Exact clinching scenarios","<p>Record proofs support standard head-to-head leagues with up to 16 teams.</p>");
   const weeks=D.weeks.slice(asOf,end);
-  const games=weeks.length===end-asOf && schedule(weeks,teams,locks);
+  const games=weeks.length===end-asOf && remainingGames(weeks,teams,locks);
   if(!games) return wrap("Exact clinching scenarios","<p>A complete remaining head-to-head schedule is required.</p>");
   const next=games.find(g=>g.winner==null && (g.a===selected || g.b===selected));
   const status=qualification(teams,games,selected,s.playoff_teams);
@@ -197,3 +197,4 @@ export function renderPlayoffLive({D,teams,selected,asOf,locks={},esc}) {
   }
   return wrap("Exact clinching scenarios",body);
 }
+

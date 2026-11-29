@@ -23,3 +23,66 @@ export function draftDayGrades(snapshot, draft, picks, teams) {
   }
   return result;
 }
+
+export function draftReplay(entry, pickNo, teamCount) {
+  const picks = [...(entry.allPicks ?? entry.picks)].sort((a, b) => a.pick_no - b.pick_no);
+  const index = picks.findIndex(p => p.pick_no === pickNo);
+  if (index < 0) return null;
+  const pick = picks[index];
+  const earlier = picks.slice(0, index);
+  const committed = picks.filter(p => p.is_keeper);
+  const already = new Set([...earlier, ...committed].map(p => String(p.player_id)));
+  const roster = [...new Map([...earlier, ...committed].filter(p => p.roster_id === pick.roster_id)
+    .map(p => [String(p.player_id), p])).values()];
+  const board = entry.grades?.length ? entry.snapshot.board.map((p, i) => ({ ...p, slot: i + 1 })) : [];
+  const available = board.filter(p => p.id && !already.has(p.id));
+  const next = picks.slice(index + 1).find(p => p.roster_id === pick.roster_id && !p.is_keeper);
+  const laterPicks = new Map(picks.slice(index + 1).map(p => [String(p.player_id), p.pick_no]));
+  const grade = entry.grades?.find(g => g.pick.pick_no === pickNo);
+  const errors = (entry.grades ?? []).filter(g => g.pick.pick_no < pickNo && g.chosen).map(g => Math.abs(g.cost)).sort((a,b) => a-b);
+  const cushion = errors.length >= 8 ? Math.max(1, errors[Math.floor(errors.length * .75)]) : teamCount;
+  function availability(candidate) {
+    if (!candidate || !next) return 'No later turn';
+    if (candidate.slot < next.pick_no - cushion) return 'Likely gone';
+    if (candidate.slot > next.pick_no + cushion) return 'Likely available';
+    return 'Uncertain';
+  }
+  const alternatives = new Map();
+  for (const p of [grade?.best, grade?.same, ...available.filter(p => p.id !== String(pick.player_id) && p.slot <= pickNo + teamCount).slice(0, 3)]) {
+    if (p) alternatives.set(p.id, p);
+  }
+  return { pick, roster, available, next, grade, alternatives: [...alternatives.values()], availability, laterPicks, cushion };
+}
+
+export function draftAwards(rows, entry, teams) {
+  const selections = rows.filter(row => row.surplus != null).map(row => {
+    const replay = draftReplay(entry, row.pick.pick_no, teams);
+    const wait = replay.grade?.chosen && replay.availability(replay.grade.chosen) === 'Likely available';
+    return { ...row, score: row.surplus > 0 && wait ? row.surplus * .75 : row.surplus };
+  }).sort((a, b) => b.score - a.score);
+  const managers = new Map();
+  for (const row of rows) {
+    const id = row.pick.roster_id;
+    const m = managers.get(id) ?? {id, score: 0, realized: 0, graded: 0, observed: 0, picks: 0};
+    m.realized += row.realized;
+    if (row.observed) m.observed++;
+    m.picks++;
+    managers.set(id, m);
+  }
+  for (const row of selections) {
+    const m = managers.get(row.pick.roster_id);
+    m.score += row.score;
+    m.graded++;
+  }
+  const list = [...managers.values()];
+  return { selections, draft: list.filter(m => m.graded).sort((a,b) => b.score-a.score), realized: list.filter(m => m.observed).sort((a,b) => b.realized-a.realized) };
+}
+
+export function draftTendencies(seasons) {
+  return seasons.map(({ season, grades, rosterId, teamCount }) => {
+    const early = grades.filter(g => g.pick.roster_id === rosterId && g.pick.pick_no <= teamCount * 6 && g.chosen);
+    const reaches = early.filter(g => g.cost <= -teamCount).length;
+    const premium = early.filter(g => ['QB','TE'].includes(g.chosen.pos) && g.pick.pick_no <= teamCount * 3).length;
+    return { season, early: early.length, reaches, premium, repeated: early.length >= 4 && reaches >= 2 };
+  });
+}

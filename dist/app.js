@@ -1,3 +1,7 @@
+import { installLiveMatchups } from "./live-matchups.js";
+import { weeklyEdition } from "./weekly-edition.js";
+import {weeklyBoard, weeklyShare} from "./weekly-board.js";
+import { assetTrail, tradeFits } from "./trade-stories.js";
 import { benchmark } from "./prop-benchmark.js";
 import { renderPlayoffLive } from "./playoff-live.js";
 import "./market-ledger-ui.js";
@@ -84,7 +88,7 @@ let D,
   powerCache = null,
   playoffConfig = { reseed: false, finalWeeks: 1 },
   tradeFilter = "all",
-  rootingGoal = "playoffs",
+  rootingGoal = "auto",
   forecastModel = "adaptive",
   projectionPack = saved("rivalry-projections", null),
   projectionManager = 0,
@@ -423,20 +427,34 @@ function overview() {
     (a, b) =>
       Math.abs(score(a[0]) - score(a[1])) - Math.abs(score(b[0]) - score(b[1])),
   )[0];
+  const edition = weeklyEdition(D, asOf);
+  const board = pairs(edition.rows);
+  const own = team(selected);
+  const matchup = board.find(pair => pair.some(row => row.roster_id === selected));
+  const opponent = matchup?.find(row => row.roster_id !== selected);
   const title = asOf
     ? `${esc(leader.name)} sets the standard.`
     : "A new season. A clean slate.";
   return (
     heading(
       "League pulse",
-      `Week ${asOf} / ${D.rosters.length} managers / ${D.league.season} season`,
-      `${esc(D.league.name.toUpperCase())} / THE WEEKLY BRIEF`,
+      `Week ${edition.week} / ${D.rosters.length} managers / ${D.league.season} season`,
+      `${esc(D.league.name.toUpperCase())} / ${edition.active ? "SCOREBOARD" : "WEEK IN REVIEW"}`,
     ) +
-    (paired.length ? '<section class="scoreboard" aria-label="Completed matchups">' + paired.map(([a,b]) =>
-      '<button data-match="' + Math.min(asOf, regularEnd()) + ':' + a.matchup_id + '"><small>W' + Math.min(asOf, regularEnd()) + ' / FINAL</small>' +
+    (edition.active ? '<live-matchups></live-matchups>' : '') +
+    (!edition.active && board.length ? '<section class="scoreboard" aria-label="Weekly matchups">' + board.map(([a,b]) =>
+      '<button data-match="' + edition.week + ':' + a.matchup_id + '"><small>W' + edition.week + (edition.active ? ' / WEEK IN PROGRESS' : ' / FINAL') + '</small>' +
       [a,b].map((r) => '<span><b>' + esc(team(r.roster_id)?.manager) + '</b><strong>' + f(score(r), 2) + '</strong></span>').join('') + '</button>'
     ).join('') + '</section>' : '') +
-    `<section class="hero"><div class="hero-copy"><span class="eyebrow lime">◈ THE BIG PICTURE · OBSERVED PERFORMANCE</span><h2>${title}</h2><p>${asOf ? `A ${pct(leader.ap)} all-play win rate tells a deeper story than a ${record(leader)} record. Explore how scoring strength and the schedule shape this season.` : "Connect your roster, choose your manager, and return when the first matchups are complete."}</p><button class="primary" data-team="${leader.id}">Inside the numbers <span style="margin-left:20px">↗</span></button></div><div class="hero-chart"><div class="eyebrow">${esc(leader.manager)} / SCORING TRAJECTORY</div>${spark(leader.games.map((g) => g.points))}<div class="chart-labels"><span>WEEK 1</span><span>ACTUAL WEEKLY POINTS</span><span>WEEK ${leader.games.length}</span></div></div></section><div class="stats">${stat("League scoring", f(mean(T.map((t) => t.avg))), "Average points / team / completed week")}${stat("Performance leader", pct(leader.ap), esc(leader.manager) + " · all-play win rate", "lime")}${stat("Schedule swing", sign(lucky.luck), esc(lucky.manager) + " · wins above expectation")}${stat("Season high", top ? f(top.points) : "—", top ? esc(top.team.manager) + " · week " + top.week : "Awaiting completed scores")}</div><div class="grid"><div>${standingsPanel(true)}${panel(
+    '<div class="week-story"><div><small>' + (edition.active ? 'YOUR MATCHUP' : 'WEEKLY RESULT') + '</small><h2>' +
+    (edition.active && opponent ? esc(own.manager) + ' vs ' + esc(team(opponent.roster_id)?.manager) :
+      close ? esc(team(close[0].roster_id)?.manager) + ' and ' + esc(team(close[1].roster_id)?.manager) + ' finished ' +
+      f(Math.abs(score(close[0])-score(close[1])),2) + ' points apart' : 'League scoreboard') +
+    '</h2><p>' + (edition.active ? 'Scores through the latest Sleeper sync. Playoff scenarios use finalized weekly results.' :
+      'Open the closest matchup to see the starters and the points that decided it.') + '</p></div><div class="week-links">' +
+    ((edition.active ? matchup : close) ? '<button data-match="' + edition.week + ':' + (edition.active ? matchup : close)[0].matchup_id + '">Open box score</button>' : '') +
+    '<button class="primary" data-lab-team="' + selected + '">Playoff implications</button></div></div>' +
+    `<div class="stats">${stat("League scoring", f(mean(T.map((t) => t.avg))), "Average points / team / completed week")}${stat("Performance leader", pct(leader.ap), esc(leader.manager) + " · all-play win rate", "lime")}${stat("Schedule swing", sign(lucky.luck), esc(lucky.manager) + " · wins above expectation")}${stat("Season high", top ? f(top.points) : "—", top ? esc(top.team.manager) + " · week " + top.week : "Awaiting completed scores")}</div><div class="grid"><div>${standingsPanel(true)}${panel(
       "Last completed matchups",
       paired
         .slice(0, 3)
@@ -577,13 +595,14 @@ function matchCard(pair, w) {
   const final = w <= completed(D);
   return `<div class="match"><div class="match-meta"><span>WEEK ${w} · ${final ? "COMPLETED" : w === Number(D.league.settings.leg) ? "IN PROGRESS / UNVERIFIED" : "SCHEDULED"}</span><button class="text-button" data-match="${w}:${pair[0].matchup_id}">Box score ↗</button></div>${pair.map((m) => `<div class="match-line">${teamLink(team(m.roster_id))}<span class="match-score ${final && score(m) === Math.max(...pair.map(score)) ? "lime" : ""}">${f(score(m), 2)}</span></div>`).join("")}</div>`;
 }
+installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
 function matchups() {
   return (
     heading(
       "Where the week is decided.",
       "Open any matchup to trace the result to individual player contributions.",
     ) +
-    forecastView(D, Math.min(asOf, regularEnd()), forecastModel, esc, name) +
+    "<live-matchups></live-matchups>" + forecastView(D, Math.min(asOf, regularEnd()), forecastModel, esc, name) +
     `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
       D.weeks[matchWeek - 1] || [],
     )
@@ -631,6 +650,7 @@ function lab() {
       "Lock results across the schedule and compare the playoff race for every manager.",
       "PLAYOFF RACE",
     ) +
+    weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc) +
     panel(
       "Remaining schedule",
       '<div class="panel-body">' + scenarioControls(future, supported) +
@@ -710,6 +730,7 @@ function runScenario() {
     worker.postMessage({
       teams: T,
       future: scenarioFuture(),
+      week: scenarioWeek,
       spots: D.league.settings.playoff_teams,
       locks,
       selected,
@@ -844,33 +865,9 @@ function trades() {
     r.sides.every((s) => s.hindsight.available),
   ).length;
   return (
-    heading(
-      "Every deal has two stories.",
-      "What the evidence suggested then. What the usable points say now.",
-      "THE TRADE INTELLIGENCE DESK",
-    ) +
-    '<div class="stats">' +
-    stat("Completed deals", ledger.length, "Through the selected week") +
-    stat(
-      "Outcome coverage",
-      covered + " / " + reports.length,
-      "Both sides have a verified replay window",
-      "lime",
-    ) +
-    stat(
-      "The valuation unit",
-      "Legal lineups",
-      "Usable production, not summed asset points",
-    ) +
-    stat(
-      "FAAB grading value",
-      "$0",
-      "Actual cash transfers retained in receipts",
-    ) +
-    "</div>" +
-    notice(
-      "These are bounded roster experiments, not proof of causation. Pre-trade estimates use only earlier completed scores; retrospective results use optimized legal lineups. Historical projections, injury timing and draft-pick values are not invented. Every verdict names its evidence window.",
-    ) +
+    heading("Trade Intelligence","Follow the players, the lineup changes, and what each team gained.","ROSTER MANAGEMENT") +
+    '<div class="controls"><label>Explore a roster<select id="trade-manager">' + options(selected) + '</select></label><button class="primary" data-action="find-fit">Find two-sided trade fits</button><button data-action="roster-lab">Test an offer</button></div>' +
+    '<div class="section-title"><h2>Completed trades</h2></div>' +
     '<div class="controls"><input class="search" id="trade-search" value="' +
     esc(search) +
     '" placeholder="Search a manager or player…" aria-label="Search trades"><label>Evidence<select id="trade-filter"><option value="all" ' +
@@ -1078,7 +1075,7 @@ async function sync(id = D.league.league_id) {
       locks = priorLocks;
       scenarioWeek = priorWeek;
     }
-    if (page === "lab" && Object.keys(locks).length) runScenario();
+    if (page === "lab") runScenario();
     toast("League synchronized. All calculations rebuilt from Sleeper.");
   } catch (e) {
     D = previous;
@@ -1100,6 +1097,12 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  if (d.action === "share-weekly") {
+    const summary=weeklyShare(rooting,completed(D)+scenarioWeek+1,D.league.name,name);
+    try {await navigator.clipboard.writeText(summary); toast("Weekly rooting guide copied.");}
+    catch {modal("Group-chat summary", "<textarea readonly rows=14>"+esc(summary)+"</textarea>");}
+    return;
+  }
   if (d.page) {
     page = d.page;
     search = "";
@@ -1173,6 +1176,12 @@ document.addEventListener("click", async (e) => {
     shell();
   } else if (d.action) {
     switch (d.action) {
+      case "find-fit": {
+        const fits = tradeFits(D, asOf, selected);
+        modal("Trade fits for " + esc(name(selected)), '<p>Checks cross-position bench exchanges against both legal lineups. Estimated gains use recorded scoring through week ' + asOf + '.</p>' +
+          (fits.length ? fits.map(x => '<article class="story"><h3>' + esc(name(x.partner)) + '</h3><p>Send ' + esc(player(x.give.id)) + ' and receive ' + esc(player(x.get.id)) + '.</p><p>Your lineup gains ' + f(x.gainA) + ' points per week. Their lineup gains ' + f(x.gainB) + '. Remaining bench cover at the position each side gives up: ' + x.depthA + ' for you and ' + x.depthB + ' for them.</p></article>').join('') : '<p>No cross-position bench swap in this search improves both starting lineups. Test a starter or package in the offer builder.</p>') + '<button data-action="roster-lab">Test an offer</button>');
+        break;
+      }
       case "close":
         $("#dialog").close();
         break;
@@ -1326,6 +1335,7 @@ document.addEventListener("change", (e) => {
     shell();
     return;
   }
+  if (e.target.id === "trade-manager") { selected = Number(e.target.value); shell(); return; }
   if (e.target.id === "mobile-route") {
     document.querySelector('.nav [data-page="' + e.target.value + '"]')?.click();
     return;
@@ -1337,6 +1347,8 @@ document.addEventListener("change", (e) => {
   }
   if (e.target.id === "scenario-week") {
     scenarioWeek = Number(e.target.value);
+    rooting = [];
+    runScenario();
     shell();
   }
   if (e.target.id === "asof") {
@@ -1461,51 +1473,43 @@ function thresholdPanel() {
 }
 function rootingPanel() {
   if (!rooting.length) return "";
-  const keyA =
-      rootingGoal === "title"
-        ? "aTitle"
-        : rootingGoal === "bye"
-          ? "aBye"
-          : "aOdds",
-    keyB =
-      rootingGoal === "title"
-        ? "bTitle"
-        : rootingGoal === "bye"
-          ? "bBye"
-          : "bOdds";
+  const goal = rootingGoal==="auto" ? rooting[0].rows.find(r=>r.id===selected)?.goal || "playoffs" : rootingGoal;
+  const key=goal==="title"?"Title":goal==="bye"?"Bye":"Odds";
+  const keyA="a"+key, keyB="b"+key;
   return (
-    '<h3 style="margin-top:28px">Your next-week rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="playoffs" ' +
+    '<h3 style="margin-top:28px">Your weekly rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="auto" ' + (rootingGoal === "auto" ? "selected" : "") + '>Situation-based objective</option><option value="playoffs" ' +
     (rootingGoal === "playoffs" ? "selected" : "") +
-    '>Make the playoffs</option><option value="bye" ' +
+    '>Make the playoffs</option><option value="seed" ' + (rootingGoal === "seed" ? "selected" : "") + '>Improve final standing</option><option value="bye" ' +
     (rootingGoal === "bye" ? "selected" : "") +
     '>Earn a bye</option><option value="title" ' +
     (rootingGoal === "title" ? "selected" : "") +
     '>Win the championship</option></select></label></div><p class="small-copy">Personalized for ' +
     esc(name(selected)) +
-    ". Paired 1,500-path interventions, without your manual locks. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
+    (" ? " + ({seed:"Final standing",title:"Championship",bye:"First-round bye",playoffs:"Playoff berth"}[goal])) +". Paired 1,500-path interventions keep other manual locks fixed. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
     rooting
       .map((r) => {
-        const a = r[keyA] || 0,
-          b = r[keyB] || 0,
+        const focus=r.rows.find(row=>row.id===selected);
+        const a = goal==="seed"?-focus.a.seed:r[keyA] || 0,
+          b = goal==="seed"?-focus.b.seed:r[keyB] || 0,
           delta = Math.abs(a - b),
           different = r.aOdds > r.bOdds !== r.aTitle > r.bTitle;
         return (
           '<div class="match"><div class="match-line"><strong>' +
-          (delta < 0.03
+          (delta < (goal==="seed"?.1:.03)
             ? "No strong preference"
             : esc(name(a >= b ? r.a : r.b))) +
           '</strong><span class="' +
-          (delta < 0.03 ? "muted" : "lime") +
+          (delta < (goal==="seed"?.1:.03) ? "muted" : "lime") +
           '">' +
-          f(delta * 100) +
-          ' pp swing</span></div><p class="small-copy">' +
+          (goal==="seed"?f(delta):f(delta * 100)) +
+          (goal==="seed"?' places':' pp')+' swing</span></div><p class="small-copy">' +
           esc(name(r.a)) +
           " wins: " +
-          pct(a) +
+          (goal==="seed"?"seed "+f(-a):pct(a)) +
           " · " +
           esc(name(r.b)) +
           " wins: " +
-          pct(b) +
+          (goal==="seed"?"seed "+f(-b):pct(b)) +
           (different
             ? '<br><span class="blue">The playoff and title objectives favor different outcomes in this sample.</span>'
             : "") +
@@ -1763,6 +1767,13 @@ function tradeDialog(id) {
       '</div><h2 style="margin-top:16px">' +
       esc(r.verdict) +
       "</h2>" +
+      '<details class="panel-body"><summary>Follow the assets after this deal</summary>' + r.sides.map(side => {
+        const steps = assetTrail(D,t,side.id,asOf);
+        return '<h3>' + esc(name(side.id)) + '</h3>' + (steps.length ? steps.map(({tx,left,gained}) =>
+          '<div class="match-line"><span>Week ' + esc(tx.leg) + ' / ' + esc(tx.type) + '</span><span>' + left.map(id => esc(player(id))).join(', ') +
+          (gained.length ? ' exchanged in a package for ' + gained.map(id => esc(player(id))).join(', ') : ' left the roster') + '</span>' +
+          (tx.type === 'trade' ? '<button data-trade="' + esc(tx.transaction_id) + '">Open deal</button>' : '') + '</div>').join('') : '<p>No later departure recorded in this window.</p>');
+      }).join('') + '</details>' +
       notice(r.method) +
       '<div class="trade-detail-grid">' +
       r.sides

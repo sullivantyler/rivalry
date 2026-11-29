@@ -1,7 +1,7 @@
 import { learnScores } from '../dist/adaptive.js';
 
 const leagueId = '1388739529300529152';
-const sleeper = async path => {
+export const sleeper = async path => {
   const response = await fetch('https://api.sleeper.app/v1/' + path, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw Error('Sleeper is unavailable.');
   return response.json();
@@ -9,7 +9,7 @@ const sleeper = async path => {
 export async function leagueContext() {
   return sleeper('league/' + leagueId);
 }
-function easternUTC(date, time) {
+export function easternUTC(date, time) {
   const approximate = new Date(date + 'T' + time + ':00Z');
   const offset = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'shortOffset'})
     .formatToParts(approximate).find(p=>p.type==='timeZoneName').value;
@@ -62,3 +62,4 @@ export async function matchupForecasts(now = new Date()) {
   }
   return records;
 }
+

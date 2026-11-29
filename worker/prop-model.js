@@ -33,10 +33,14 @@ export function propForecasts(event, scoring, created) {
         if (over.name !== 'Over' || !over.description || !Number.isFinite(over.point) || over.point < 0) continue;
         const under = market.outcomes.find(o => o.name === 'Under' && o.description === over.description && o.point === over.point);
         if (!under || !(over.price > 1 && under.price > 1)) continue;
+        const count = !stat.endsWith('_yd');
+        if (count && (over.point>100 || over.point===0)) continue;
+        const fairOver = under.price/(over.price+under.price);
+        const expected = count ? expectedCount(over.point,fairOver) : over.point;
         const player = groups.get(over.description) ?? new Map();
         const quotes = player.get(stat) ?? new Map();
         quotes.set(book.key, { book: book.key, line: over.point, lastUpdate: market.last_update,
-          over: over.price, under: under.price, overProbability: under.price / (over.price + under.price) });
+          over: over.price, under: under.price, overProbability: fairOver, expected });
         player.set(stat, quotes);
         groups.set(over.description, player);
       }
@@ -54,7 +58,7 @@ export function propForecasts(event, scoring, created) {
       const expected = (estimated[mid] + estimated[Math.floor((estimated.length-1)/2)]) / 2;
       return { stat, line, expected, weight: Number(scoring[stat] ?? 0), quotes: [...quotes.values()] };
     });
-    return { kind:'player', model:'prop-consensus-v1', name, event: event.id,
+    return { kind:'player', model:'prop-consensus-v2', name, event: event.id,
       matchup: event.away_team + ' at ' + event.home_team, kickoff:event.commence_time, created,
       points: components.reduce((sum,c) => sum+c.expected*c.weight,0), components };
   });

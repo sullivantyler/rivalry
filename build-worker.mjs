@@ -11,11 +11,12 @@ async function collect(dir,base='') {
   }
 }
 await collect(root);
-const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/ledger.js'].map(f=>readFile(f,'utf8')));
+const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/ledger.js','worker/exchange.js'].map(f=>readFile(f,'utf8')));
 const bundle=modules.map(code=>code.replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env) {
   const pathname=new URL(request.url).pathname;
+  if(pathname==='/api/player-market-snapshot') {try{return await exchangeAPI(env);}catch{return reply({...JSON.parse(assets['/data/exchange.json']),cached:true});}}
   if(pathname.startsWith('/api/')) {
     try {return await ledgerAPI(request,env,JSON.parse(assets['/data/forecast-seed.json']));}
     catch {return reply({error:'The forecast archive is temporarily unavailable.'},503);}

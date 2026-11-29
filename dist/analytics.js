@@ -186,7 +186,7 @@ export function simulate(
       }
       if (winner && !exact && !conditional.length)
         throw Error("No eligible observed score pairs. Enter exact scores for this matchup.");
-      return { a, b, exact, conditional };
+      return { a, b, exact, conditional, live: wi === 0 ? playoff?.liveDraws : null };
     });
   });
   const result = teams.map((t) => ({
@@ -212,10 +212,10 @@ export function simulate(
       lottery: rand(),
     }));
     for (const week of schedule) {
-      for (const { a, b, exact, conditional } of week) {
+      for (const { a, b, exact, conditional, live } of week) {
         const q = rand(), r = rand();
         const [x, y] = exact ?? conditional[Math.floor(q * conditional.length)] ??
-          [draw(a, q), draw(b, r)];
+          (live ? [live[a][Math.floor(q * live[a].length)], live[b][Math.floor(r * live[b].length)]] : [draw(a, q), draw(b, r)]);
         const ra = rows.find((row) => row.id === a), rb = rows.find((row) => row.id === b);
         if (!ra || !rb) continue;
         ra.w += outcome(x, y);
