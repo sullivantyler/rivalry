@@ -436,11 +436,10 @@ function overview() {
     ? `${esc(leader.name)} sets the standard.`
     : "A new season. A clean slate.";
   return (
-    heading(
-      "League pulse",
-      `Week ${edition.week} / ${D.rosters.length} managers / ${D.league.season} season`,
-      `${esc(D.league.name.toUpperCase())} / ${edition.active ? "SCOREBOARD" : "WEEK IN REVIEW"}`,
-    ) +
+    '<section class="gameday"><header><span>'+esc(D.league.name)+'</span><span>'+esc(D.league.season)+' &middot; WEEK '+edition.week+'</span></header><h1>Game day</h1>'+
+    (matchup ? '<div class="marquee">'+matchup.map(r=>'<div><small>'+ (r.roster_id===selected?'Your team':'Opponent')+'</small><b>'+esc(team(r.roster_id)?.manager)+'</b><strong>'+f(score(r),2)+'</strong></div>').join('')+'</div>' : '<p>Awaiting weekly pairings</p>')+
+    '<footer><span>'+(edition.active?'Week in progress':'Weekly result')+'</span>'+ (matchup?'<button data-match="'+edition.week+':'+matchup[0].matchup_id+'">Box score &rarr;</button>':'')+'</footer></section>'+
+    '<nav class="gameday-nav" aria-label="Week coverage"><button data-page="market">NFL slate</button><button data-page="matchups">League matchups</button><button data-lab-team="'+selected+'">Playoff race</button></nav>'+
     (edition.active ? '<live-matchups></live-matchups>' : '') +
     (!edition.active && board.length ? '<section class="scoreboard" aria-label="Weekly matchups">' + board.map(([a,b]) =>
       '<button data-match="' + edition.week + ':' + a.matchup_id + '"><small>W' + edition.week + (edition.active ? ' / WEEK IN PROGRESS' : ' / FINAL') + '</small>' +

@@ -130,3 +130,12 @@ main {padding:20px 14px 28px;min-width:0}
 .slate-game small{display:block;font:600 12px system-ui}
 .slate-body{padding:4px 20px 20px}.slate-starter{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #cdd5dd}
 @media(max-width:550px){.slate-game summary{grid-template-columns:1fr auto;gap:4px;padding:14px}.slate-game summary>small{grid-column:1/-1}.slate-starter{flex-wrap:wrap}}
+
+.gameday{padding:clamp(20px,4vw,48px);border-radius:22px;background:linear-gradient(115deg,#082e2c,#104940 60%,#1d5b44);color:#fff;overflow:hidden}
+.gameday header,.gameday footer,.gameday-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gameday header,.gameday small,.gameday footer span{color:#d3eadc;font:650 12px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase}
+.gameday h1{font:800 clamp(42px,8vw,96px)/1 system-ui;color:white;letter-spacing:-.075em;margin:24px 0}
+.marquee{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid #739386;padding:16px 0;gap:16px}
+.marquee>div{display:grid;gap:4px;overflow-wrap:anywhere}.marquee b{font-size:clamp(16px,2vw,26px)}.marquee strong{font:650 clamp(36px,6vw,76px)/1.1 system-ui;letter-spacing:-.07em;font-variant-numeric:tabular-nums;color:#e3fba2}
+.gameday footer{margin-top:14px}.gameday footer button{background:#e3fba2;color:#12332a;padding:8px 16px;border:0;border-radius:20px}
+.gameday-nav{justify-content:flex-start;margin:12px 0 20px;gap:6px}.gameday-nav button{border-radius:20px;padding:8px 14px}
