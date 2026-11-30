@@ -139,3 +139,7 @@ main {padding:20px 14px 28px;min-width:0}
 .marquee>div{display:grid;gap:4px;overflow-wrap:anywhere}.marquee b{font-size:clamp(16px,2vw,26px)}.marquee strong{font:650 clamp(36px,6vw,76px)/1.1 system-ui;letter-spacing:-.07em;font-variant-numeric:tabular-nums;color:#e3fba2}
 .gameday footer{margin-top:14px}.gameday footer button{background:#e3fba2;color:#12332a;padding:8px 16px;border:0;border-radius:20px}
 .gameday-nav{justify-content:flex-start;margin:12px 0 20px;gap:6px}.gameday-nav button{border-radius:20px;padding:8px 14px}
+
+.environment-leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:1rem;margin:1rem 0 1.6rem}
+.environment-leads>div{display:grid;border-inline-start:3px solid #238a70;padding-inline-start:12px}
+.environment-leads small{font-size:.76rem}.environment-leads b{font-size:1.65rem;letter-spacing:-.05em}.environment-leads strong{font-variant-numeric:tabular-nums}

@@ -96,7 +96,7 @@ let D,
   projectionWorker = null,
   scenarioWorker = null;
 const pages = [
-  ["overview", "◈", "League pulse"],
+  ["overview", "◈", "Game day"],
   ["standings", "▤", "Standings"],
   ["managers", "◎", "Manager DNA"],
   ["matchups", "⚑", "Matchup center"],
@@ -366,9 +366,9 @@ function recompute() {
   simulationBusy = false;
 }
 const sections = [
-  ["League", ["overview", "matchups", "standings", "managers", "rivalries"]],
-  ["Intelligence", ["lab", "market", "roster", "draft", "boom"]],
-  ["Archive", ["players", "trades", "history"]],
+  ["Game week", ["overview", "matchups", "market", "lab"]],
+  ["Front office", ["roster", "trades", "draft", "players", "boom"]],
+  ["League", ["standings", "managers", "rivalries", "history"]],
 ];
 function navigation(compact = false) {
   return sections.map(([section, ids]) => {
@@ -1213,6 +1213,9 @@ document.addEventListener("click", async (e) => {
         break;
       case "simulate":
         runScenario();
+        break;
+      case "game-markets":
+        upgrade.focusGame(d.home,d.away);
         break;
       case "retry-draft":
       case "retry-market":

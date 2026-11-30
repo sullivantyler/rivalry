@@ -33,7 +33,7 @@ export async function ledgerAPI(request,env,seed) {
   if(!env.DB) return reply({error:'Forecast database is unavailable.'},503);
   if(path==='/api/forecast-ledger' && request.method==='GET') {
     await insertRows(env.DB,seed);
-    const {results}=await env.DB.prepare('SELECT payload FROM forecast_archive ORDER BY created DESC, id LIMIT 1000').all();
+    const {results}=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind IN ('matchup','player') ORDER BY created DESC, id LIMIT 1000").all();
     return reply({rows:results.map(r=>JSON.parse(r.payload))});
   }
   if (request.method!=='POST' || !['/api/capture-matchups','/api/capture-props'].includes(path)) return reply({error:'Unknown endpoint.'},404);
@@ -49,18 +49,16 @@ export async function ledgerAPI(request,env,seed) {
     }
     if(!request.headers.get('content-type')?.includes('application/json')) return reply({error:'JSON is required.'},415);
     const raw=await request.text();
-    if(raw.length>1500000) return reply({error:'Use a JSON export under 1.5 MB.'},413);
-    const body=JSON.parse(raw);
-    const direct=!body.events;
-    const key=body.apiKey || env.ODDS_API_KEY;
-    if(direct && !key) return reply({error:'Enter an Odds API key or select an event-odds export.'},400);
-    const events=direct ? await providerEvents(key) : body.events;
-    if(!Array.isArray(events) || events.length>20) throw Error('Import up to 20 events per capture.');
+    if(raw.length>128) return reply({error:'Provider configuration is managed by the site.'},400);
+    const body=JSON.parse(raw||'{}');
+    if(!body || typeof body!=='object' || Object.keys(body).length) return reply({error:'Provider credentials and uploads are not accepted.'},400);
+    if(!env.ODDS_API_KEY) return reply({error:'The optional bookmaker feed is unavailable. Public exchange markets remain available.'},503);
+    const events=await providerEvents(env.ODDS_API_KEY);
     events.forEach(validateEvent);
     const league=await leagueContext(),created=new Date().toISOString(),rows=[];
     for(const event of events) {
       for(const row of propForecasts(event,league.scoring_settings,created)) {
-        const source=direct?'The Odds API':'Uploaded event-odds JSON';
+        const source='The Odds API';
         const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([row.event,row.name,row.kickoff,row.components,source])));
         const id=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
         rows.push({...row,id,source,season:+league.season});

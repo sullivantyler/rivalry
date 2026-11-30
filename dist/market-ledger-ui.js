@@ -3,23 +3,8 @@ const at = date => new Date(date).toLocaleString();
 const fmt = v => Number(v).toFixed(1);
 export class MarketForecastLedger extends HTMLElement {
   connectedCallback() {
-    this.innerHTML = '<section class="panel"><div class="panel-body"><h2>2 in the Slot FFL ? Pregame forecast archive</h2><p>2 in the Slot FFL. Each record keeps the original projection, capture time and kickoff. The first matchup forecast for each week stays locked.</p><button type="button" data-capture>Capture upcoming matchups</button><details><summary>Capture player props</summary><p>Use a The Odds API key for the next three NFL events, or import its event-odds JSON export. Direct capture uses your provider quota. Imported records retain an upload label.</p><form><label>Provider key <input type="password" name="key" autocomplete="off" placeholder="The Odds API key"></label> <button>Fetch pregame props</button></form><label>Import event-odds JSON <input type="file" accept=".json,application/json"></label><p>Use decimal odds, with paired Over and Under outcomes and a market last_update within 24 hours. A single event or an array is accepted. <a href="https://the-odds-api.com/liveapi/guides/v4/#get-event-odds" target="_blank" rel="noopener">Provider format</a></p></details><p role="status" data-status></p><div data-rows>Loading captures…</div></div></section>';
-    const input = this.querySelector('input[type=file]');
+    this.innerHTML = '<section class="panel"><div class="panel-body"><h2>Pregame forecast log</h2><p>Original projections stay attached to their capture time and kickoff. League scoring and the available evidence determine which player stats are covered.</p><button type="button" data-capture>Capture upcoming matchups</button><p role="status" data-status></p><div data-rows>Loading captures…</div></div></section>';
     this.querySelector('[data-capture]').onclick = () => this.capture('/api/capture-matchups',{});
-    this.querySelector('form').onsubmit = e => {
-      e.preventDefault();
-      const key = e.currentTarget.elements.key; const apiKey = key.value.trim(); key.value='';
-      this.capture('/api/capture-props',{apiKey});
-    };
-    input.onchange = async () => {
-      try {
-        const file=input.files[0]; if(!file) return;
-        if(file.size>1500000) throw Error('Use an export under 1.5 MB.');
-        const data=JSON.parse(await file.text());
-        await this.capture('/api/capture-props',{events:Array.isArray(data)?data:[data]});
-      } catch(e) {this.status(e.message);}
-      input.value='';
-    };
     this.refresh();
   }
   status(message) {this.querySelector('[data-status]').textContent=message;}

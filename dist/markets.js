@@ -7,7 +7,7 @@ export function marketGame(row) {
   const total = number(row.total_line), spread = number(row.spread_line);
   const home = implied(number(row.home_moneyline)), away = implied(number(row.away_moneyline));
   return { home: row.home_team, away: row.away_team, week: +row.week, date: row.gameday,
-    total, spread, homeTotal: total != null && spread != null ? (total + spread) / 2 : null,
+    homeScore: number(row.home_score), awayScore: number(row.away_score), total, spread, homeTotal: total != null && spread != null ? (total + spread) / 2 : null,
     awayTotal: total != null && spread != null ? (total - spread) / 2 : null,
     homeWin: home != null && away != null ? home / (home + away) : null,
     awayWin: home != null && away != null ? away / (home + away) : null,
