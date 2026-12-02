@@ -1,3 +1,4 @@
+import {makeCourtside} from './courtside.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
 import {weeklyBoard, weeklyShare} from "./weekly-board.js";
@@ -315,7 +316,7 @@ document.addEventListener("click", (e) => {
   }
 });
 function teamLink(t) {
-  return `<button class="team-button" data-team="${t.id}">${avatar(t)}<span><span class="team-name">${esc(t.name)}</span><span class="team-sub">${esc(t.manager)}</span></span></button>`;
+  return `<button class="team-button" data-team="${t.id}">${avatar(t)}<span><span class="team-name">${esc(t.name)}</span>${t.manager!==t.name?`<span class="team-sub">${esc(t.manager)}</span>`:''}</span></button>`;
 }
 function options(id = selected) {
   return T.map(
@@ -382,20 +383,20 @@ function navigation(compact = false) {
       '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
   }).join('');
 }
-function shell() {
-  const oldFocus = document.activeElement?.id;
-  $("#app").innerHTML =
-    `<aside class="sidebar"><div class="brand">RIVALRY<span> / INTELLIGENCE</span></div><div class="tagline">FANTASY FOOTBALL INTELLIGENCE</div><button class="league-box" data-action="import"><span class="eyebrow">YOUR LEAGUE <span style="float:right">⌄</span></span><strong>${esc(D.league.name)}</strong><small>${D.rosters.length} teams · ${D.league.scoring_settings.rec === 1 ? "PPR" : D.league.scoring_settings.rec === 0.5 ? "Half PPR" : "Custom scoring"}</small></button><nav class="nav" aria-label="Main navigation">${navigation()}</nav><div class="side-bottom"><span class="status-dot"></span>Powered by real Sleeper data<br><button data-action="method">The numbers, explained ↗</button></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumbs">${esc(D.league.name)} <span>/ ${pages.find((p) => p[0] === page)?.[2] || "Manager profile"}</span></div><div class="mobile-route"><strong>RIVALRY</strong><select id="mobile-route" aria-label="Navigate to section">${page === "profile" ? "<option selected disabled>Manager profile</option>" : ""}${navigation(true)}</select></div><div class="top-actions"><span class="sync" title="${esc(D.fetchedAt)}">Snapshot · ${new Date(D.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><select id="asof" aria-label="View through completed week">${Array.from({ length: completed(D) }, (_, i) => `<option value="${i + 1}" ${asOf === i + 1 ? "selected" : ""}>Through W${i + 1}</option>`).join("") || '<option value="0">Preseason</option>'}</select><button data-action="refresh" ${busy ? "disabled" : ""}>${busy ? "Syncing…" : "↻ Refresh"}</button><button class="primary" data-action="myteam">My team ↗</button><button data-action="import" aria-label="Switch league">⌄</button></div></header><main id="main">${D.league.settings.league_average_match || D.league.settings.divisions ? notice("FORMAT NOTE · Records and standings here are head-to-head only, ordered by wins and points. Additional median games and division seeding are not represented as official league standings. Playoff modeling is disabled for these formats.") : ""}${render()}<footer class="footer"><span>RIVALRY &nbsp; / &nbsp; YOUR LEAGUE. EVERY ANGLE.</span><span>Source retrieved ${new Date(D.fetchedAt).toLocaleString()} · <button class="text-button" data-action="quality">Data health ↗</button></span></footer></main></div>`;
-  if (oldFocus && $("#" + oldFocus)) $("#" + oldFocus).focus();
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy})});
+function shell(){
+ const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
+ $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
+ if(oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
 }
 function render() {
   if (!T.length)
     return '<div class="empty"><h2>No rosters available</h2><p>Import a league with assigned rosters to explore its history.</p></div>';
   return (
     {
-      overview,
-      standings,
-      managers,
+      overview: court.home,
+      standings: court.standings,
+      managers: court.managers,
       profile,
       matchups,
       lab,
@@ -571,7 +572,7 @@ function profile() {
       .map((x) => ({ t: x, games: t.games.filter((g) => g.opponent === x.id) }))
       .filter((x) => x.games.length)
       .sort((a, b) => b.games.length - a.games.length);
-  return `<button class="text-button back" data-page="managers">All managers</button><div class="controls"><button data-page="roster">Current team</button><button data-page="draft">Draft history</button><button data-page="boom">Boom Tracker</button></div><div class="profile-head">${avatar(t, true)}<div><div class="eyebrow">MANAGER DNA / ${esc(t.manager)}</div><h1>${esc(t.name)}</h1><span class="muted">${record(t)} · ${esc(D.league.name)}</span></div></div><div class="stats">${stat("Scoring strength", pct(t.ap), "All-play win rate", "lime")}${stat("Expected wins", f(t.expected), `${f(t.wins + 0.5 * t.ties)} actual win-equivalents`)}${stat("Consistency", f(t.volatility), "Scoring standard deviation · lower is steadier")}${stat("Lineup efficiency", e.rate === null ? "Unavailable" : pct(e.rate), `${e.valid} verified weeks · hindsight only`)}</div><div class="split">${panel(
+  return `<button class="text-button back" data-page="managers">All managers</button><div class="profile-head">${avatar(t, true)}<div><div class="eyebrow">MANAGER DNA / ${esc(t.manager)}</div><h1>${esc(t.name)}</h1><span class="muted">${record(t)} · ${esc(D.league.name)}</span></div></div><div class="profile-actions"><div class="controls"><button data-page="roster">Current team</button><button data-page="draft">Draft history</button><button data-page="boom">Boom Tracker</button></div></div><div class="stats">${stat("Scoring strength", pct(t.ap), "All-play win rate", "lime")}${stat("Expected wins", f(t.expected), `${f(t.wins + 0.5 * t.ties)} actual win-equivalents`)}${stat("Consistency", f(t.volatility), "Scoring standard deviation · lower is steadier")}${stat("Lineup efficiency", e.rate === null ? "Unavailable" : pct(e.rate), `${e.valid} verified weeks · hindsight only`)}</div><div class="split">${panel(
     "A season in scores",
     `<div class="panel-body">${spark(
       t.games.map((g) => g.points),
@@ -649,7 +650,8 @@ function lab() {
       "Lock results across the schedule and compare the playoff race for every manager.",
       "PLAYOFF RACE",
     ) +
-    weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc) +
+    court.playoffSummary() +
+    (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':'') +
     panel(
       "Remaining schedule",
       '<div class="panel-body">' + scenarioControls(future, supported) +
@@ -758,7 +760,7 @@ function scenarioControls(future, supported) {
     return '<button type="button" data-lock="' + key + ':0">Remove W' + (first + Number(week)) +
       ' · ' + esc(name(lock.winner ?? lock)) + '</button>';
   }).join('');
-  return '<div class="controls upgrade-controls"><label>Perspective<select id="lab-team">' + options() + '</select></label><label>Week<select id="scenario-week">' +
+  return '<div id="scenario-controls" class="controls upgrade-controls"><label>Perspective<select id="lab-team">' + options() + '</select></label><label>Week<select id="scenario-week">' +
     future.map((_, i) => '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>Week ' + (first + i) + '</option>').join('') +
     '</select></label><label>Bracket<select id="reseed"><option value="false">Fixed bracket</option><option value="true"' +
     (playoffConfig.reseed ? ' selected' : '') + '>Reseed each round</option></select></label><label>Final<select id="final-weeks"><option value="1">One week</option><option value="2"' +
@@ -1096,6 +1098,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  if(d.uiTarget){document.getElementById(d.uiTarget)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});return;}
   if (d.action === "share-weekly") {
     const summary=weeklyShare(rooting,completed(D)+scenarioWeek+1,D.league.name,name);
     try {await navigator.clipboard.writeText(summary); toast("Weekly rooting guide copied.");}
@@ -1104,6 +1107,7 @@ document.addEventListener("click", async (e) => {
   }
   if (d.page) {
     page = d.page;
+    if(d.view) view=d.view;
     search = "";
     shell();
     window.scrollTo(0, 0);
