@@ -14,13 +14,13 @@ await collect(root);
 const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/ledger.js','worker/exchange.js','worker/game-history.js'].map(f=>readFile(f,'utf8')));
 const bundle=modules.map(code=>code.replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
-`export default { async fetch(request,env) {
+`export default { async fetch(request,env,ctx) {
   const pathname=new URL(request.url).pathname;
   if(pathname==='/api/game-lines' && request.method==='GET') {try{return await gameHistoryAPI(request,env);}catch{return reply({error:'Game line history is temporarily unavailable.'},503);}}
   if(pathname==='/api/market-history') {try{return await marketHistory(request,env,JSON.parse(assets['/data/exchange.json']));}catch{return reply({error:'Market history is temporarily unavailable.'},503);}}
   if(pathname==='/api/player-market-snapshot') {try{return await exchangeAPI(env);}catch{return reply({...JSON.parse(assets['/data/exchange.json']),cached:true});}}
   if(pathname.startsWith('/api/')) {
-    try {return await ledgerAPI(request,env,JSON.parse(assets['/data/forecast-seed.json']));}
+    try {return await ledgerAPI(request,env,JSON.parse(assets['/data/forecast-seed.json']),ctx);}
     catch {return reply({error:'The forecast archive is temporarily unavailable.'},503);}
   }
   const key=pathname==='/'?'/index.html':pathname;

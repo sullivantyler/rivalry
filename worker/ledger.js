@@ -28,7 +28,7 @@ function validateEvent(e) {
     !Number.isFinite(Date.parse(e.commence_time)) || !Array.isArray(e.bookmakers) ||
     typeof e.away_team!=='string' || typeof e.home_team!=='string') throw Error('Expected an NFL event-odds JSON export with decimal prices and market timestamps.');
 }
-export async function ledgerAPI(request,env,seed) {
+export async function ledgerAPI(request,env,seed,ctx) {
   const path=new URL(request.url).pathname;
   if(!env.DB) return reply({error:'Forecast database is unavailable.'},503);
   if(path==='/api/forecast-ledger' && request.method==='GET') {
@@ -39,8 +39,9 @@ export async function ledgerAPI(request,env,seed) {
   if (request.method!=='POST' || !['/api/capture-matchups','/api/capture-props'].includes(path)) return reply({error:'Unknown endpoint.'},404);
   const origin=request.headers.get('origin');
   if(origin && origin!==new URL(request.url).origin) return reply({error:'Same-origin request required.'},403);
-  if(!request.headers.get('oai-authenticated-user-id') && !request.headers.get('oai-service-principal-id'))
-    return reply({error:'Sign in to capture forecasts.'},403);
+  // Cloudflare supplies this authenticated context; request headers cannot grant access.
+  if(!env.CAPTURE_ACCESS_AUD || ctx?.access?.aud!==env.CAPTURE_ACCESS_AUD)
+    return reply({error:'Sign in through the forecast capture access policy.'},403);
   try {
     if(path==='/api/capture-matchups') {
       const rows=await matchupForecasts();

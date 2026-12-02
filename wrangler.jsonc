@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rivalry",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": true,
+  "build": { "command": "node build-worker.mjs" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rivalry-db",
+      // Replace only after the owner approves creation. No remote database exists yet.
+      "database_id": "REPLACE_AFTER_RESOURCE_APPROVAL",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
