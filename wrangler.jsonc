@@ -9,8 +9,7 @@
     {
       "binding": "DB",
       "database_name": "rivalry-db",
-      // Replace only after the owner approves creation. No remote database exists yet.
-      "database_id": "REPLACE_AFTER_RESOURCE_APPROVAL",
+      "database_id": "8a6245be-4066-4251-8fb3-268555b49521",
       "migrations_dir": "drizzle"
     }
   ]
