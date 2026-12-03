@@ -1,4 +1,5 @@
 import {makeCourtside} from './courtside.js';
+import {enhancePageJumps,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
 import {weeklyBoard, weeklyShare} from "./weekly-board.js";
@@ -384,10 +385,16 @@ function navigation(compact = false) {
   }).join('');
 }
 const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy})});
+let renderedPage = null;
 function shell(){
+ const pageChanged = renderedPage !== page;
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
- if(oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
+ enhancePageJumps(document.querySelector('#main'),page);
+ revealCurrentRoute(document.querySelector('.section-nav'));
+ renderedPage = page;
+ if(pageChanged) window.scrollTo({top:0,left:0,behavior:'instant'});
+ if(!pageChanged&&oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
 }
 function render() {
   if (!T.length)

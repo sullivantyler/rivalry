@@ -1,0 +1,137 @@
+/* Navigation and presentation refinements shared by the existing screens. */
+.page-jumps {
+  position: sticky;
+  top: 76px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  margin: 0 0 24px;
+  padding: 9px 12px 9px 17px;
+  border: 1px solid #413b50;
+  border-radius: 13px;
+  background: rgba(23, 24, 34, .94);
+  box-shadow: 0 10px 26px #0003, inset 0 1px #ffffff0d;
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.page-jumps-label {
+  flex: none;
+  color: #aaa4b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.page-jumps-track {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.page-jumps-track::-webkit-scrollbar { display: none; }
+.page-jumps a {
+  flex: none;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #ded9e8;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+.page-jumps a:hover,
+.page-jumps a:focus-visible {
+  border-color: #7e619f;
+  background: #443251;
+  color: #fff;
+}
+.screen [id^="section-"] { scroll-margin-top: 145px; }
+.screen [id^="section-"]:focus { outline: none; }
+.screen [id^="section-"]:focus-visible { outline: 2px solid #b98efa; outline-offset: 3px; }
+.screen .table-wrap { overscroll-behavior-inline: contain; }
+.screen table { font-variant-numeric: tabular-nums; }
+.screen .table-wrap tbody tr:hover { background: #30283c; }
+
+@media (max-width: 760px) {
+  .mast {
+    background: rgba(15, 15, 23, .88);
+    border-bottom-color: #ffffff1c;
+    backdrop-filter: blur(18px) saturate(1.3);
+  }
+  .league-context { padding-bottom: 7px; }
+  .section-nav {
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 17px;
+  }
+  .section-nav button { flex: none; scroll-snap-align: start; }
+  .screen { padding-top: 18px; padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
+  .page-jumps {
+    top: 59px;
+    gap: 9px;
+    margin: 0 0 21px;
+    padding: 6px 8px 6px 11px;
+    border-radius: 15px;
+    background: rgba(27, 27, 39, .86);
+    backdrop-filter: blur(18px) saturate(1.35);
+  }
+  .page-jumps-label { font-size: 10px; letter-spacing: .03em; }
+  .page-jumps a { min-height: 36px; padding: 9px 11px; border-radius: 10px; font-size: 12px; }
+  .screen [id^="section-"] { scroll-margin-top: 125px; }
+  .mobile-dock {
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 4px;
+    border: 1px solid #ffffff3b;
+    border-radius: 27px;
+    background: rgba(42, 40, 54, .82);
+    box-shadow: 0 16px 46px #000a, inset 0 1px #ffffff31;
+    backdrop-filter: blur(22px) saturate(1.45);
+  }
+  .mobile-dock button {
+    min-height: 56px;
+    gap: 2px;
+    border-radius: 22px;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+  .mobile-dock button[aria-current] {
+    color: #f6e9ff;
+    background: linear-gradient(150deg, #ffffff2e, #9c61d833);
+    box-shadow: inset 0 0 0 1px #ffffff48;
+  }
+  .mobile-dock button span { height: 20px; }
+  .mobile-dock svg { width: 19px; height: 19px; }
+  .screen .table-wrap { scrollbar-color: #665576 transparent; }
+  .screen .table-wrap :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    max-width: 155px;
+    background: #1b1d27;
+    box-shadow: 1px 0 #ffffff17, 8px 0 15px #08091135;
+  }
+  .screen .table-wrap th:first-child { z-index: 3; }
+  .screen .table-wrap tbody tr:hover td:first-child { background: #30283c; }
+  .screen-boom .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .screen-boom .controls label:last-child:nth-child(3) { grid-column: 1 / -1; }
+  .screen-boom .controls :is(input, select) { width: 100%; }
+  .panel-body p { line-height: 1.56; }
+}
+
+@media (max-width: 390px) {
+  .mobile-dock { left: 9px; right: 9px; }
+  .mobile-dock button { font-size: 9px; }
+  .page-jumps-label { display: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mobile-dock, .page-jumps, .mast { background: #20212d; backdrop-filter: none; }
+}

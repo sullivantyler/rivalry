@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jumpItems, jumpSelector, revealCurrentRoute } from '../dist/page-jumps.js';
+
+test('long analytics pages receive stable, readable subsection links', () => {
+  const items = jumpItems('roster', ['Roster strength', 'Lineup and depth', 'Drafted roster vs current roster']);
+  assert.deepEqual(items, [
+    { id: 'section-roster-1', label: 'Roster strength' },
+    { id: 'section-roster-2', label: 'Lineup and depth' },
+    { id: 'section-roster-3', label: 'Drafted vs current' },
+  ]);
+  assert.match(jumpSelector('roster'), /panel-head/);
+});
+
+test('short pages and repeated trade cards do not acquire noisy jump navigation', () => {
+  assert.deepEqual(jumpItems('overview', ['Your team', 'This week', 'League standings']), []);
+  assert.deepEqual(jumpItems('trades', Array(12).fill('Trade evidence')), []);
+  assert.deepEqual(jumpItems('draft', ['Draft honors']), []);
+});
+
+test('two substantial player tools can be reached without scrolling through the table', () => {
+  assert.deepEqual(jumpItems('players', ['The lineup desk', 'The player room']), [
+    { id: 'section-players-1', label: 'Lineup desk' },
+    { id: 'section-players-2', label: 'Player room' },
+  ]);
+});
+
+test('selected mobile route is brought into the visible tab strip', () => {
+  const active = { clientWidth: 90, getBoundingClientRect: () => ({ left: 310 }) };
+  const nav = { clientWidth: 300, scrollWidth: 510, scrollLeft: 0,
+    getBoundingClientRect: () => ({ left: 0 }), querySelector: () => active };
+  revealCurrentRoute(nav);
+  assert.equal(nav.scrollLeft, 205);
+});
