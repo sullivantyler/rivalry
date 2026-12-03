@@ -1,0 +1,140 @@
+import {propMarkets} from './prop-model.js';
+
+const maxAge=15*60_000;
+const countStats=new Set(['pass_td','rush_td','rec_td','rec','pass_int']);
+const validTime=value=>Number.isFinite(Date.parse(value))?Date.parse(value):null;
+const median=values=>{
+  const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+  return sorted.length?(sorted[mid]+sorted[Math.floor((sorted.length-1)/2)])/2:null;
+};
+export function fairOver(over,under) {
+  if(!(Number.isFinite(over)&&over>1&&Number.isFinite(under)&&under>1))return null;
+  const a=1/over,b=1/under;
+  return a/(a+b);
+}
+function normalCdf(z) {
+  const t=1/(1+.2316419*Math.abs(z));
+  const tail=.3989422804014327*Math.exp(-z*z/2)*t*(.319381530+t*(-.356563782+t*(1.781477937+t*(-1.821255978+1.330274429*t))));
+  return z>=0?1-tail:tail;
+}
+function normalQuantile(p) {
+  let low=-8,high=8;
+  for(let i=0;i<55;i++){const mid=(low+high)/2;if(normalCdf(mid)<p)low=mid;else high=mid;}
+  return (low+high)/2;
+}
+function poissonOver(lambda,line) {
+  const k=Math.floor(line);
+  let term=Math.exp(-lambda),cdf=term,at=term;
+  for(let n=1;n<=k;n++){term*=lambda/n;cdf+=term;at=term;}
+  const over=1-cdf;
+  return Number.isInteger(line)?over/(1-at):over;
+}
+function fit(thresholds,stat) {
+  // A single threshold identifies only a tail probability. Integer lines have a
+  // push-conditioned probability, so they are retained for display but not fitted.
+  const usable=thresholds.filter(t=>!Number.isInteger(t.line)&&t.fairOver>.01&&t.fairOver<.99);
+  if(usable.length<2)return null;
+  const first=usable[0],last=usable.at(-1);
+  if(first.line>=last.line||first.fairOver<=last.fairOver)return null;
+  if(countStats.has(stat)) {
+    let low=.00001,high=100;
+    for(let i=0;i<70;i++){const mid=(low+high)/2;if(poissonOver(mid,first.line)<first.fairOver)low=mid;else high=mid;}
+    const mean=(low+high)/2;
+    if(usable.some(t=>Math.abs(poissonOver(mean,t.line)-t.fairOver)>.06))return null;
+    return {distribution:'poisson',expected:mean,estimatedUncertainty:Math.sqrt(mean)};
+  }
+  const z1=normalQuantile(1-first.fairOver),z2=normalQuantile(1-last.fairOver);
+  const sd=(last.line-first.line)/(z2-z1),mean=first.line-z1*sd;
+  if(!(sd>0&&sd<500&&mean>=0&&Number.isFinite(mean)))return null;
+  if(usable.some(t=>Math.abs(1-normalCdf((t.line-mean)/sd)-t.fairOver)>.06))return null;
+  return {distribution:'normal',expected:mean,estimatedUncertainty:sd};
+}
+const keyOf=q=>JSON.stringify([q.eventId,q.kickoff,q.home,q.away,q.player?.trim().toLowerCase(),q.marketType]);
+export function consensus(quotes,{asOf=Date.now()}={}) {
+  const time=typeof asOf==='number'?asOf:validTime(asOf);
+  if(time===null||!Number.isFinite(time))return [];
+  const groups=new Map();
+  for(const q of quotes??[]) {
+    if(!propMarkets[q.marketType]||!q.eventId||!q.player?.trim()||!q.home||!q.away||
+      !Number.isFinite(q.line)||q.line<0)continue;
+    const kickoff=validTime(q.kickoff),captured=validTime(q.capturedAt),updated=validTime(q.sourceUpdatedAt);
+    if(kickoff===null||captured===null||updated===null||captured>time||updated>time||
+      updated>captured||updated>=kickoff)continue;
+    const key=keyOf(q);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(q);
+  }
+  return [...groups.values()].map(rows=>{
+    const sample=rows[0],stat=propMarkets[sample.marketType],candidates=new Map();
+    for(const q of rows) {
+      if(q.sourceType!=='bookmaker'||q.suspended||q.status==='suspended'||
+        !q.bookmaker||!['Over','Under'].includes(q.selection)||
+        !(Number.isFinite(q.priceDecimal)&&q.priceDecimal>1))continue;
+      const updated=validTime(q.sourceUpdatedAt);
+      if(time-updated>maxAge)continue;
+      const k=JSON.stringify([q.provider,q.bookmaker,q.line,q.sourceUpdatedAt]);
+      if(!candidates.has(k))candidates.set(k,{});
+      const side=candidates.get(k);
+      if(!side[q.selection]||validTime(q.capturedAt)>validTime(side[q.selection].capturedAt))
+        side[q.selection]=q;
+    }
+    const latest=new Map();
+    for(const sides of candidates.values()) {
+      const over=sides.Over,under=sides.Under;
+      if(!over||!under||over.capturedAt!==under.capturedAt)continue;
+      const probability=fairOver(over.priceDecimal,under.priceDecimal);
+      if(probability===null)continue;
+      const k=JSON.stringify([over.bookmaker,over.line]);
+      if(!latest.has(k)||validTime(over.sourceUpdatedAt)>validTime(latest.get(k).sourceUpdatedAt))
+        latest.set(k,{provider:over.provider,bookmaker:over.bookmaker,bookmakerName:over.bookmakerName,
+          line:over.line,over:over.priceDecimal,under:under.priceDecimal,
+          fairOver:probability,sourceUpdatedAt:over.sourceUpdatedAt,capturedAt:over.capturedAt});
+    }
+    const selected=[...latest.values()].sort((a,b)=>a.line-b.line||a.bookmaker.localeCompare(b.bookmaker));
+    const byLine=new Map();
+    for(const q of selected){if(!byLine.has(q.line))byLine.set(q.line,[]);byLine.get(q.line).push(q);}
+    const thresholds=[...byLine].sort((a,b)=>a[0]-b[0]).map(([line,items])=>({
+      line,pushRule:Number.isInteger(line)?'push-at-line':'no-push',
+      fairOver:median(items.map(q=>q.fairOver)),bookmakerCount:items.length,
+      disagreement:items.length>1?Math.max(...items.map(q=>q.fairOver))-Math.min(...items.map(q=>q.fairOver)):null}));
+    const books=new Set(selected.map(q=>q.bookmaker));
+    const maxBooks=Math.max(0,...thresholds.map(t=>t.bookmakerCount));
+    const preferred=thresholds.filter(t=>t.bookmakerCount===maxBooks);
+    const line=preferred[Math.floor((preferred.length-1)/2)]?.line??null;
+    const primary=thresholds.find(t=>t.line===line);
+    const model=fit(thresholds,stat);
+    return {eventId:sample.eventId,home:sample.home,away:sample.away,kickoff:sample.kickoff,
+      player:sample.player,marketType:sample.marketType,stat,asOf:new Date(time).toISOString(),
+      status:!selected.length?'unavailable':model?'available':'partial',
+      consensusLine:line,noVigOverProbability:primary?.fairOver??null,
+      marketDisagreement:primary?.disagreement??null,
+      lowestLine:thresholds[0]?.line??null,highestLine:thresholds.at(-1)?.line??null,
+      bookmakerCount:books.size,thresholds,quotes:selected,
+      distribution:model?.distribution??null,expected:model?.expected??null,
+      estimatedUncertainty:model?.estimatedUncertainty??null,
+      uncertaintyMeaning:model?model.distribution==='normal'?'modeled standard deviation':'modeled standard deviation':null,
+      freshness:selected.length?'current':rows.some(q=>q.sourceType==='bookmaker')?'stale':'unavailable',
+      coverage:selected.length?`${books.size} bookmaker${books.size===1?'':'s'}, ${thresholds.length} threshold${thresholds.length===1?'':'s'}`:'No valid paired quotes'};
+  }).sort((a,b)=>a.eventId.localeCompare(b.eventId)||a.player.localeCompare(b.player)||a.stat.localeCompare(b.stat));
+}
+
+export async function marketConsensusAPI(request,env) {
+  if(!env.DB)return Response.json({status:'unavailable',markets:[],reason:'Market database unavailable.'},{status:503});
+  const url=new URL(request.url),asOf=url.searchParams.get('asOf')??new Date().toISOString();
+  const time=validTime(asOf);
+  if(time===null)return Response.json({error:'Invalid asOf timestamp.'},{status:400});
+  const eventId=url.searchParams.get('eventId');
+  if(eventId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(eventId))
+    return Response.json({error:'Invalid event ID.'},{status:400});
+  const cutoff=new Date(time).toISOString();
+  const sql="SELECT payload FROM forecast_archive WHERE kind='market-quote' AND created<=?"+
+    (eventId?' AND json_extract(payload,\'$.eventId\')=?':' AND kickoff>?')+
+    ' ORDER BY created DESC,id LIMIT 5001';
+  const args=eventId?[cutoff,eventId]:[cutoff,cutoff];
+  const {results}=await env.DB.prepare(sql).bind(...args).all();
+  const truncated=results.length>5000;
+  const markets=consensus(results.slice(0,5000).map(r=>JSON.parse(r.payload)),{asOf:time});
+  return Response.json({status:truncated?'partial':markets.some(m=>m.status!=='unavailable')?'available':'unavailable',
+    asOf:cutoff,eventId:eventId??null,truncated,markets},
+    {headers:{'cache-control':'public, max-age=60'}});
+}
