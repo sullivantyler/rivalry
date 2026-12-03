@@ -1,0 +1,158 @@
+import { propMarkets } from './prop-model.js';
+
+const base = 'https://api.the-odds-api.com/v4/sports/americanfootball_nfl';
+const playerMarkets = Object.keys(propMarkets);
+const gameMarkets = ['h2h', 'spreads', 'totals'];
+const exchangeBooks = new Set(['matchbook','smarkets','kalshi','polymarket']);
+const quoteAge = 15 * 60_000;
+const captureInterval = 24 * 60 * 60_000;
+const retryInterval = 15 * 60_000;
+const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
+
+export function upcomingSlate(events, now = Date.now()) {
+  const upcoming = (Array.isArray(events) ? events : []).filter(event =>
+    event?.sport_key === 'americanfootball_nfl' && iso(event.commence_time) &&
+    typeof event.home_team==='string' && event.home_team.trim() &&
+    typeof event.away_team==='string' && event.away_team.trim() &&
+    Date.parse(event.commence_time) > now).sort((a,b) =>
+    Date.parse(a.commence_time) - Date.parse(b.commence_time));
+  if (!upcoming.length) return [];
+  // The next NFL slate can span Thursday through Monday. Do not cap it at three games.
+  const end = Date.parse(upcoming[0].commence_time) + 8 * 86_400_000;
+  return upcoming.filter(event => Date.parse(event.commence_time) < end);
+}
+
+export function normalizeBookmakers(events, capturedAt) {
+  const captured = Date.parse(capturedAt), rows = [];
+  if (!Number.isFinite(captured)) return rows;
+  for (const event of events) {
+    const kickoff = iso(event?.commence_time);
+    if (event?.sport_key !== 'americanfootball_nfl' || !event.id || !kickoff || Date.parse(kickoff) <= captured ||
+      typeof event.home_team!=='string' || typeof event.away_team!=='string' ||
+      !event.home_team.trim() || !event.away_team.trim() || event.home_team===event.away_team) continue;
+    for (const book of event.bookmakers ?? []) {
+      const bookmaker = String(book.key ?? '').toLowerCase();
+      if (!/^[a-z0-9_]{2,50}$/.test(bookmaker)) continue;
+      for (const market of book.markets ?? []) {
+        if (![...gameMarkets, ...playerMarkets].includes(market.key)) continue;
+        const sourceUpdatedAt = iso(market.last_update);
+        if (!sourceUpdatedAt || Date.parse(sourceUpdatedAt) > captured) continue;
+        for (const outcome of market.outcomes ?? []) {
+          const priceDecimal = Number(outcome.price);
+          const line = outcome.point == null ? null : Number(outcome.point);
+          const player = playerMarkets.includes(market.key) ? String(outcome.description ?? '').trim() : null;
+          if (!(priceDecimal > 1) || !Number.isFinite(priceDecimal) ||
+            (line !== null && !Number.isFinite(line)) || (player !== null && !player) || !outcome.name) continue;
+          const year = new Date(kickoff).getUTCFullYear();
+          rows.push({kind:'market-quote',provider:'The Odds API',
+            sourceType:exchangeBooks.has(bookmaker)||bookmaker.includes('_ex_')?'exchange':'bookmaker',
+            bookmaker,bookmakerName:String(book.title || book.key),eventId:String(event.id),
+            away:String(event.away_team ?? ''),home:String(event.home_team ?? ''),
+            season:new Date(kickoff).getUTCMonth()<3 ? year-1 : year,
+            kickoff,marketType:market.key,player,selection:String(outcome.name),line,
+            priceDecimal,sourceUpdatedAt,capturedAt});
+        }
+      }
+    }
+  }
+  return rows;
+}
+
+export async function fetchOddsSlate(key, {fetcher=fetch, now=Date.now()} = {}) {
+  if (!key) return {events:[],quotes:[],coverage:{available:0,checked:0,partial:true},error:'Odds API secret unavailable.'};
+  const started=Date.now();
+  let remaining = null;
+  const query = async (path, params={}) => {
+    const url = new URL(base + path);
+    for (const [name,value] of Object.entries({...params,apiKey:key})) url.searchParams.set(name,value);
+    const response = await fetcher(url,{signal:AbortSignal.timeout(12000)});
+    const quota = Number(response.headers.get('x-requests-remaining'));
+    if (Number.isFinite(quota) && response.headers.has('x-requests-remaining')) remaining=quota;
+    if (!response.ok) throw Error(`Odds API HTTP ${response.status}${response.status===429?' (rate limited)':''}`);
+    return response.json();
+  };
+  const listed = upcomingSlate(await query('/events'),now);
+  const ids = new Set(listed.map(event=>event.id));
+  const capturedAt = new Date(now).toISOString();
+  const events = [], failures = [];
+  let gameOdds = [];
+  if (listed.length && (remaining == null || remaining >= gameMarkets.length)) {
+    try {gameOdds = (await query('/odds',{regions:'us',markets:gameMarkets.join(','),oddsFormat:'decimal'})).filter(e=>ids.has(e.id));}
+    catch(error) {failures.push('Game lines: '+error.message);}
+  }
+  for (const event of listed) {
+    if (Date.now()-started>45_000) {
+      failures.push('Capture time budget reached; remaining games were not checked.'); break;
+    }
+    if (remaining !== null && remaining < playerMarkets.length) {
+      failures.push('Stopped before exhausting provider quota.'); break;
+    }
+    try {
+      const odds = await query('/events/'+encodeURIComponent(event.id)+'/odds',
+        {regions:'us',markets:playerMarkets.join(','),oddsFormat:'decimal'});
+      if (odds?.id === event.id) events.push(odds);
+      else failures.push('Provider event mismatch for '+event.id);
+    } catch(error) {
+      failures.push(event.id+': '+error.message);
+      if (/429|401|402|403/.test(error.message)) break;
+    }
+  }
+  return {events,quotes:normalizeBookmakers([...gameOdds,...events],capturedAt),capturedAt,
+    coverage:{available:listed.length,checked:events.length,partial:events.length<listed.length||failures.length>0},
+    quotaRemaining:remaining,failures};
+}
+
+const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+  new TextEncoder().encode(JSON.stringify(value)))),byte=>byte.toString(16).padStart(2,'0')).join('');
+export async function persistMarketQuotes(db, capture) {
+  const rows = [];
+  for (const quote of capture.quotes) {
+    const id='market-quote-v1/'+await digest([quote.provider,quote.eventId,quote.bookmaker,
+      quote.marketType,quote.player,quote.selection,quote.line,quote.priceDecimal,quote.sourceUpdatedAt]);
+    rows.push({...quote,id,created:quote.capturedAt});
+  }
+  for(let i=0;i<rows.length;i+=50) await db.batch(rows.slice(i,i+50).map(row=>
+    db.prepare('INSERT OR IGNORE INTO forecast_archive (id,season,kind,created,kickoff,payload) VALUES (?,?,?,?,?,?)')
+      .bind(row.id,row.season,row.kind,row.created,row.kickoff,JSON.stringify(row))));
+  return rows.length;
+}
+
+export async function captureMarketQuotes(env,{now=Date.now(),fetcher=fetch}={}) {
+  if (!env.DB) return {status:'unavailable',reason:'Market database unavailable.'};
+  if (!env.ODDS_API_KEY) return {status:'unavailable',reason:'Odds API secret unavailable.'};
+  const latest=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' ORDER BY created DESC LIMIT 1").first();
+  const previous=latest ? JSON.parse(latest.payload) : null;
+  if (previous && now-Date.parse(previous.attemptedAt)<(previous.status==='ok'?captureInterval:retryInterval))
+    return {...previous,cacheHit:true,live:false};
+  let capture, status='ok', reason=null;
+  try {
+    capture=await fetchOddsSlate(env.ODDS_API_KEY,{fetcher,now});
+    await persistMarketQuotes(env.DB,capture);
+    if (capture.coverage.partial) status='partial';
+    else if (!capture.quotes.length) status='no-markets';
+  } catch(error) {status='failed';reason=error.message;}
+  const state={kind:'market-capture-state',status,reason,attemptedAt:new Date(now).toISOString(),
+    capturedAt:capture?.capturedAt??null,coverage:capture?.coverage??null,
+    quotaRemaining:capture?.quotaRemaining??null,failures:capture?.failures??[],live:false};
+  await env.DB.prepare('INSERT OR IGNORE INTO forecast_archive (id,season,kind,created,kickoff,payload) VALUES (?,?,?,?,?,?)')
+    .bind('market-state-v1/'+Math.floor(now/60_000),new Date(now).getUTCFullYear(),
+      state.kind,state.attemptedAt,state.attemptedAt,JSON.stringify(state)).run();
+  return state;
+}
+
+export async function marketQuotesAPI(env,now=Date.now(),offset=0) {
+  if (!env.DB) return Response.json({status:'unavailable',quotes:[]},{status:503});
+  const pageSize=1000;
+  offset=Number.isInteger(offset)&&offset>=0&&offset<=1_000_000 ? offset : 0;
+  const stateRow=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' ORDER BY created DESC LIMIT 1").first();
+  const state=stateRow ? JSON.parse(stateRow.payload) : null;
+  const {results}=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-quote' AND kickoff>? ORDER BY created DESC,id LIMIT ? OFFSET ?")
+    .bind(new Date(now).toISOString(),pageSize+1,offset).all();
+  const quotes=results.slice(0,pageSize).map(({payload})=>JSON.parse(payload)).map(row=>({
+    ...row,freshness:now-Date.parse(row.sourceUpdatedAt)<=quoteAge && now>=Date.parse(row.sourceUpdatedAt)?'current':'stale'
+  }));
+  return Response.json({status:state?.status??'unavailable',lastAttempt:state?.attemptedAt??null,
+    coverage:state?.coverage??null,quotaRemaining:state?.quotaRemaining??null,quotes,
+    nextOffset:results.length>pageSize?offset+pageSize:null},
+    {headers:{'cache-control':'public, max-age=60'}});
+}

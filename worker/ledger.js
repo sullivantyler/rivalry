@@ -1,5 +1,6 @@
-import { propMarkets, propForecasts } from './prop-model.js';
+import { propForecasts } from './prop-model.js';
 import { matchupForecasts, leagueContext } from './matchups.js';
+import { fetchOddsSlate, persistMarketQuotes } from './market-data.js';
 
 const reply = (value,status=200) => Response.json(value,{status,headers:{'cache-control':'no-store'}});
 async function insertRows(db, rows) {
@@ -7,21 +8,6 @@ async function insertRows(db, rows) {
     await db.batch(rows.slice(i,i+50).map(r=>db.prepare('INSERT OR IGNORE INTO forecast_archive (id,season,kind,created,kickoff,payload) VALUES (?,?,?,?,?,?)')
       .bind(r.id,r.season,r.kind,r.created,r.kickoff,JSON.stringify(r))));
   }
-}
-async function providerEvents(key) {
-  const base='https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events';
-  async function query(path,params) {
-    const url=new URL(base+path);
-    for(const [k,v] of Object.entries({...params,apiKey:key})) url.searchParams.set(k,v);
-    const res=await fetch(url,{signal:AbortSignal.timeout(12000)});
-    if(!res.ok) throw Error('Odds provider returned HTTP '+res.status+'. Verify the key, quota and market access.');
-    return res.json();
-  }
-  const now=Date.now();
-  const upcoming=(await query('',{})).filter(e=>Date.parse(e.commence_time)>now)
-    .sort((a,b)=>Date.parse(a.commence_time)-Date.parse(b.commence_time)).slice(0,3);
-  return Promise.all(upcoming.map(e=>query('/'+encodeURIComponent(e.id)+'/odds',
-    {markets:Object.keys(propMarkets).join(','),regions:'us',oddsFormat:'decimal'})));
 }
 function validateEvent(e) {
   if (!e || typeof e.id!=='string' || e.id.length>160 || e.sport_key!=='americanfootball_nfl' ||
@@ -54,8 +40,18 @@ export async function ledgerAPI(request,env,seed,ctx) {
     const body=JSON.parse(raw||'{}');
     if(!body || typeof body!=='object' || Object.keys(body).length) return reply({error:'Provider credentials and uploads are not accepted.'},400);
     if(!env.ODDS_API_KEY) return reply({error:'The optional bookmaker feed is unavailable. Public exchange markets remain available.'},503);
-    const events=await providerEvents(env.ODDS_API_KEY);
+    const recent=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' ORDER BY created DESC LIMIT 1").first();
+    if(recent && Date.now()-Date.parse(JSON.parse(recent.payload).attemptedAt)<15*60_000)
+      return reply({error:'A provider capture was attempted recently. Retry after 15 minutes.'},429);
+    const capture=await fetchOddsSlate(env.ODDS_API_KEY);
+    const events=capture.events;
     events.forEach(validateEvent);
+    await persistMarketQuotes(env.DB,capture);
+    const state={kind:'market-capture-state',status:capture.coverage.partial?'partial':capture.quotes.length?'ok':'no-markets',
+      attemptedAt:capture.capturedAt,capturedAt:capture.capturedAt,coverage:capture.coverage,
+      quotaRemaining:capture.quotaRemaining,failures:capture.failures,live:false};
+    await insertRows(env.DB,[{...state,id:'market-state-manual-v1/'+Math.floor(Date.parse(capture.capturedAt)/60_000),
+      season:new Date(capture.capturedAt).getUTCFullYear(),created:capture.capturedAt,kickoff:capture.capturedAt}]);
     const league=await leagueContext(),created=new Date().toISOString(),rows=[];
     for(const event of events) {
       for(const row of propForecasts(event,league.scoring_settings,created)) {
@@ -66,7 +62,7 @@ export async function ledgerAPI(request,env,seed,ctx) {
       }
     }
     await insertRows(env.DB,rows);
-    return reply({message:rows.length ? rows.length+' player projections checked. Identical quotes keep their original capture.' : 'No paired, timestamped pregame quotes in the 24-hour freshness window.'});
+    return reply({message:rows.length ? rows.length+' player projections checked. Identical quotes keep their original capture.' : 'No paired, timestamped pregame quotes in the 24-hour freshness window.',coverage:capture.coverage,quotaRemaining:capture.quotaRemaining});
   } catch(error) {
     return reply({error:error.message || 'Capture failed.'},400);
   }

@@ -127,7 +127,7 @@ export async function exchangeAPI(env) {
   if(!latestExchange || Date.now()-Date.parse(latestExchange.created)>900000) {
     if(!exchangePending) exchangePending=enrichLive().finally(()=>{exchangePending=null;});
     try {latestExchange=await exchangePending;}
-    catch {return reply({...JSON.parse(assets['/data/exchange-latest.json']),cached:true});}
+    catch {return reply({...((latestExchange ?? JSON.parse(assets['/data/exchange-latest.json']))),cached:true,stale:true});}
   }
   async function enrichLive(){return enrichExchange(await liveExchange());}
   if(env.DB && archivedCapture!==latestExchange.created) {
@@ -135,9 +135,9 @@ export async function exchangeAPI(env) {
       await seedExchange(env.DB,seed);
       await insertRows(env.DB,exchangeRecords(latestExchange));
       archivedCapture=latestExchange.created;
-    } catch { return reply({...latestExchange,archiveUnavailable:true}); }
+    } catch { return reply({...latestExchange,archiveUnavailable:true,cached:false}); }
   }
-  return reply(latestExchange);
+  return reply({...latestExchange,cached:false,stale:false});
 }
 
 // Active-list status alone cannot establish an actual zero for an unused player.
