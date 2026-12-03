@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildPlayerProfiles,headshotUrl,scoreMarketStats} from '../dist/player-market-projection.js';
+
+const now=Date.parse('2026-12-03T12:00:00Z');
+const kickoff='2026-12-06T18:00:00Z';
+const game={week:13,home:'BUF',away:'MIA',date:'2026-12-06'};
+const players={'101':{full_name:'Alex Runner',position:'RB',team:'BUF'},
+  '102':{full_name:'Alex Runner',position:'RB',team:'MIA'},
+  '103':{full_name:'Taylor Receiver',position:'WR',team:'MIA'}};
+const market=(player,stat,expected,extra={})=>({eventId:'event-1',player,home:'Buffalo Bills',away:'Miami Dolphins',kickoff,
+  stat,marketType:'player_'+stat,status:'available',freshness:'current',expected,
+  consensusLine:expected-.5,bookmakerCount:2,thresholds:[{line:expected-.5,fairOver:.5}],quotes:[{provider:'The Odds API',bookmaker:'fanduel',sourceUpdatedAt:'2026-12-03T11:55:00Z'}],
+  distribution:stat.endsWith('_yd')?'normal':'poisson',estimatedUncertainty:10,...extra});
+
+test('headshots use verified numeric Sleeper IDs and allow a fallback',()=>{
+  assert.equal(headshotUrl('421'),'https://sleepercdn.com/content/nfl/players/thumb/421.jpg');
+  assert.equal(headshotUrl('unknown'),null);
+});
+
+test('same-name players on opposing teams are not merged without a verified identity',()=>{
+  const data=buildPlayerProfiles({markets:[market('Alex Runner','rush_yd',80)],players,scoring:{rush_yd:.1},
+    games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles.length,1);
+  assert.equal(data.profiles[0].playerId,null);
+  assert.equal(data.profiles[0].projectionStatus,'unavailable');
+});
+
+test('verified player groups all sportsbook statistics and Kalshi thresholds into one profile',()=>{
+  const exchange=[{playerId:'103',name:'Taylor Receiver',position:'WR',season:2026,week:13,
+    home:'BUF',away:'MIA',kickoff,created:'2026-12-03T11:57:00Z',stat:'rec_yd',estimate:74,
+    thresholds:[{line:70,bid:.6,ask:.7,at:'2026-12-03T11:54:00Z'}]}];
+  const data=buildPlayerProfiles({markets:[market('Taylor Receiver','rec_yd',78),market('Taylor Receiver','rec',6)],
+    exchangeRows:exchange,players,scoring:{rec_yd:.1,rec:1,rec_td:6},games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles.length,1);
+  assert.equal(data.profiles[0].playerId,'103');
+  assert.equal(data.profiles[0].sportsbook.length,2);
+  assert.equal(data.profiles[0].exchange.length,1);
+  assert.equal(data.profiles[0].partialPoints,13.8);
+  assert.equal(data.profiles[0].projectionStatus,'partial');
+});
+
+test('repeated Kalshi captures remain one stat with an auditable movement trail',()=>{
+  const row={playerId:'103',name:'Taylor Receiver',position:'WR',season:2026,week:13,
+    home:'BUF',away:'MIA',kickoff,created:'2026-12-03T11:40:00Z',stat:'rec_yd',estimate:71,
+    thresholds:[{line:70,bid:.6,ask:.7,at:'2026-12-03T11:39:00Z'}]};
+  const data=buildPlayerProfiles({exchangeRows:[row,{...row,created:'2026-12-03T11:55:00Z',estimate:74}],
+    players,scoring:{rec_yd:.1},games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles.length,1);
+  assert.equal(data.profiles[0].exchange.length,1);
+  assert.equal(data.profiles[0].exchange[0].estimate,74);
+  assert.equal(data.profiles[0].exchange[0].observations.length,2);
+});
+
+test('a median threshold never becomes fantasy points and stale quotes cannot contribute',()=>{
+  const data=buildPlayerProfiles({markets:[market('Taylor Receiver','rec_yd',null,{status:'partial',consensusLine:74.5}),
+    market('Taylor Receiver','rec',6,{freshness:'stale'})],players,scoring:{rec_yd:.1,rec:1},
+    games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles[0].partialPoints,null);
+  assert.equal(data.profiles[0].projectionStatus,'unavailable');
+  assert.equal(data.profiles[0].sportsbook.length,2);
+});
+
+test('custom Sleeper scoring and supported yardage bonuses use fitted distributions',()=>{
+  const stats=[market('Taylor Receiver','rec_yd',100,{estimatedUncertainty:20}),
+    market('Taylor Receiver','rec',5),market('Taylor Receiver','rec_td',1)];
+  const scored=scoreMarketStats(stats,{rec_yd:.1,rec:0.5,rec_td:6,bonus_rec_yd_100:2},'WR');
+  assert.ok(Math.abs(scored.partialPoints-19.5)<.02); // 10 + 2.5 + 6 + P(Y>=100)*2
+  assert.equal(scored.projectionStatus,'complete');
+  assert.deepEqual(scored.missingStats,[]);
+});
+
+test('unsupported scoring bonuses and missing props prevent a complete fantasy ranking',()=>{
+  const scored=scoreMarketStats([market('Taylor Receiver','rec_yd',80)],
+    {rec_yd:.1,rec:1,rec_td:6,rec_td_40p:2},'WR');
+  assert.equal(scored.projectionStatus,'partial');
+  assert.deepEqual(scored.missingStats,['rec_td','rec']);
+  assert.ok(scored.unsupportedScoring.includes('rec_td_40p'));
+  assert.equal(scored.partialPoints,8);
+});
+
+test('complete projections sort above partial browsing and league scoring changes stay independent',()=>{
+  const all=['rec_yd','rec_td','rec'].map((stat,i)=>market('Taylor Receiver',stat,[100,1,5][i]));
+  const data=buildPlayerProfiles({markets:[...all,market('Alex Runner','rush_yd',200)],players,
+    scoring:{rec_yd:.1,rec_td:6,rec:1},games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles[0].playerId,'103');
+  assert.equal(data.profiles[0].projectedPoints,21);
+  assert.equal(data.profiles[1].projectedPoints,null);
+  const other=scoreMarketStats(all,{rec_yd:.1,rec_td:6,rec:0},'WR');
+  assert.equal(other.partialPoints,16);
+});
+
+test('wrong week, different game, and expired kickoff do not contaminate profiles',()=>{
+  const rows=[market('Taylor Receiver','rec_yd',80),
+    market('Taylor Receiver','rec',5,{eventId:'other',home:'New York Jets'}),
+    market('Taylor Receiver','rec_td',1,{kickoff:'2026-12-02T18:00:00Z'})];
+  const data=buildPlayerProfiles({markets:rows,players,scoring:{rec_yd:.1},
+    games:[game],season:2026,week:13,now});
+  assert.equal(data.profiles.length,1);
+  assert.equal(data.profiles[0].sportsbook.length,1);
+});
+test('team defenses are excluded from individual player profiles',()=>{
+  const data=buildPlayerProfiles({touchdowns:[{season:2026,week:13,home:'BUF',away:'MIA',kickoff,
+    name:'BUF Bills D/ST',ticker:'defense'},{season:2026,week:13,home:'BUF',away:'MIA',kickoff,
+    name:'Taylor Receiver',ticker:'receiver'}],players,scoring:{rec_td:6},games:[game],season:2026,week:13,now});
+  assert.deepEqual(data.profiles.map(p=>p.name),['Taylor Receiver']);
+});

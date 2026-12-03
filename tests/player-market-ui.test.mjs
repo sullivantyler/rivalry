@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderPlayerMarketProfiles} from '../dist/player-market-ui.js';
+
+const base={playerId:'421',name:'Matthew Stafford',position:'QB',team:'LA',home:'LA',away:'SF',
+  kickoff:'2026-12-06T18:00:00Z',sportsbook:[],exchange:[],touchdowns:[],marketCount:2,
+  projectedPoints:null,partialPoints:null,projectionStatus:'unavailable',includedStats:[],missingStats:[],unsupportedScoring:[],bonuses:[]};
+const esc=s=>String(s);
+test('player card shows verified headshot, fallback, opponent, and one grouped profile',()=>{
+  const p={...base,sportsbook:[{stat:'pass_yd',status:'partial',consensusLine:249.5,expected:null,bookmakerCount:1,quotes:[],thresholds:[],freshness:'current'},
+    {stat:'pass_td',status:'partial',consensusLine:1.5,expected:null,bookmakerCount:1,quotes:[],thresholds:[],freshness:'current'}]};
+  const html=renderPlayerMarketProfiles({profiles:[p],rankedCount:0},esc);
+  assert.equal((html.match(/data-player-profile/g)??[]).length,1);
+  assert.match(html,/sleepercdn\.com\/content\/nfl\/players\/thumb\/421\.jpg/);
+  assert.match(html,/San Francisco 49ers/);
+  assert.match(html,/249\.5/);
+  assert.match(html,/1\.5/);
+  assert.match(html,/No complete fantasy projections/);
+  assert.doesNotMatch(html,/249\.5 fantasy points/);
+});
+test('complete rankings precede separate partial market browsing',()=>{
+  const complete={...base,playerId:'1',name:'Projected QB',projectedPoints:25,partialPoints:25,
+    projectionStatus:'complete',includedStats:['pass_yd'],marketCount:1};
+  const partial={...base,playerId:'2',name:'Observed QB',partialPoints:8,projectionStatus:'partial',marketCount:1};
+  const html=renderPlayerMarketProfiles({profiles:[complete,partial],rankedCount:1},esc);
+  assert.ok(html.indexOf('Projected QB')<html.indexOf('Observed QB'));
+  assert.match(html,/Ranked projections/);
+  assert.match(html,/Market observations/);
+  assert.match(html,/25\.0 pts/);
+  assert.match(html,/8\.0 covered pts/);
+});
+test('Sleeper Rams alias resolves the actual opponent instead of the Rams',()=>{
+  const html=renderPlayerMarketProfiles({profiles:[{...base,team:'LAR',home:'KC',away:'LA'}]},esc);
+  assert.match(html,/Los Angeles Rams<\/span> · vs Kansas City Chiefs/);
+  assert.doesNotMatch(html,/vs Los Angeles Rams/);
+});

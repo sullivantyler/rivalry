@@ -1,4 +1,6 @@
 import {renderMarketProfiles} from './market-profiles.js';
+import {buildPlayerProfiles} from './player-market-projection.js';
+import {renderPlayerMarketProfiles} from './player-market-ui.js';
 import {weeklyEnvironments} from './week-environments.js';
 import { draftDayGrades } from './draft-day.js';
 import { renderDraftReview } from './draft-review-ui.js';
@@ -170,6 +172,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   }
   let marketTab = "slate", history = [], historyError = false;
   let exchange = null, exchangeLoad = null, exchangeAt = 0;
+  let sportsbook={markets:[],status:'unavailable'},sportsbookLoad=null,sportsbookAt=0;
   const lineWeeks=new Map();
   let gameFocus=null;
   async function readMarketHistory(){
@@ -241,14 +244,27 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const currentWeek=nflWeek(D);
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
-    const tabs=[['slate','NFL slate'],['players','Player profiles & movement'],['accuracy','Forecast accuracy'],['manager','My matchup'],['archive','Forecast log']];
+    const tabs=[['slate','NFL slate'],['players','Player profiles'],['accuracy','Forecast accuracy'],['manager','My matchup'],['archive','Forecast log']];
     const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
     const head=title+controls;
     if(marketTab==='manager')return head+decision;
     if(marketTab==='archive')return head+(String(D.league.league_id)===String(archiveLeague)?'<market-forecast-ledger season="'+esc(season)+'"></market-forecast-ledger>':'<p class="panel-body">This permanent matchup log covers the connected production league.</p>');
-    const td=(exchange?.touchdowns??[]).filter(r=>r.season==season && r.week===week && (!gameFocus || (gameFocus.home===r.home&&gameFocus.away===r.away))).sort((a,b)=>b.probability-a.probability);
-    const touchdownView=marketTab==='players'?panel('Anytime touchdown outlook',td.length?'<details class="panel-body"><summary>'+td.length+' observed touchdown markets</summary>'+table(['Player','Game','Chance of scoring','Bid–ask','Quote time'],td.map(r=>[esc(r.name),esc(r.away+' at '+r.home),pct(r.probability),pct(r.bid)+' – '+pct(r.ask),esc(new Date(r.at).toLocaleString())]))+'</details>':'<p class="panel-body">No qualifying pregame touchdown quotes for this selection.</p>','','Kalshi midpoint for scoring at least once. This probability excludes passing touchdowns and does not estimate total touchdowns.'):'';
-    if(marketTab==='players'||marketTab==='accuracy')return head+(historyError?'<p role="status">Archived observations are temporarily unavailable.</p>':'')+renderMarketProfiles({rows:exchange?.rows??[],history,D,week,esc,playerLink,game:gameFocus,mode:marketTab})+touchdownView;
+    if(marketTab==='players'){
+      if(!sportsbookLoad&&Date.now()-sportsbookAt>300000){
+        sportsbookLoad=fetch('/api/market-consensus',{signal:AbortSignal.timeout(15000)})
+          .then(async res=>res.ok?res.json():Promise.reject()).then(data=>{sportsbook=data;})
+          .catch(()=>{sportsbook={markets:[],status:'unavailable'};})
+          .finally(()=>{sportsbookAt=Date.now();sportsbookLoad=null;rerender(['market']);});
+      }
+      const games=(state.games??[]).filter(g=>g.week===week&&(!gameFocus||(g.home===gameFocus.home&&g.away===gameFocus.away)));
+      const profiles=buildPlayerProfiles({markets:sportsbook.markets??[],exchangeRows:[...(exchange?.rows??[]),...history],
+        touchdowns:exchange?.touchdowns??[],players:D.players,scoring:D.league.scoring_settings,
+        games,season,week});
+      return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
+        renderPlayerMarketProfiles(profiles,esc)+
+        '<p class="panel-body">Sportsbook source: The Odds API snapshots; currently '+esc(sportsbook.status??'unavailable')+'. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
+    }
+    if(marketTab==='accuracy')return head+(historyError?'<p role="status">Archived observations are temporarily unavailable.</p>':'')+renderMarketProfiles({rows:exchange?.rows??[],history,D,week,esc,playerLink,game:gameFocus,mode:marketTab});
     const below = '';
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;
     const lines=loadLines(season,week);
@@ -297,7 +313,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   }
   function focusGame(home,away){gameFocus={home,away};marketTab='players';rerender(['market']);}
   function currentWeek(){marketWeek=0;gameFocus=null;rerender(['market']);}
-  function resetLeague(){marketWeek=0;marketTab='slate';gameFocus=null;exchange=null;exchangeAt=0;}
-  return { focusGame, currentWeek, resetLeague, boom, draft, roster, market, change, retry };
+  function refreshWeek(){exchangeAt=0;sportsbookAt=0;}
+  function resetLeague(){marketWeek=0;marketTab='slate';gameFocus=null;exchange=null;history=[];refreshWeek();}
+  return { focusGame, currentWeek, refreshWeek, resetLeague, boom, draft, roster, market, change, retry };
 }
 

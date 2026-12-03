@@ -1145,6 +1145,7 @@ async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={})
     historyFailures.clear();
     if (changedLeague) archives.clear();
     if(changedLeague)upgrade.resetLeague();
+    else if(nflWeek(next)!==nflWeek(previous))upgrade.refreshWeek();
     primaryLeagueId = next.league.league_id;
     history = linked;
     D = next;
