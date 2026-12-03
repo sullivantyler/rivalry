@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jumpItems, jumpSelector, revealCurrentRoute } from '../dist/page-jumps.js';
+import { activeJumpIndex, jumpItems, jumpPageFromHash, jumpSelector, revealCurrentRoute, tableScrollHint } from '../dist/page-jumps.js';
 
 test('long analytics pages receive stable, readable subsection links', () => {
   const items = jumpItems('roster', ['Roster strength', 'Lineup and depth', 'Drafted roster vs current roster']);
@@ -31,4 +31,23 @@ test('selected mobile route is brought into the visible tab strip', () => {
     getBoundingClientRect: () => ({ left: 0 }), querySelector: () => active };
   revealCurrentRoute(nav);
   assert.equal(nav.scrollLeft, 205);
+});
+
+test('visible subsection follows the last heading above the sticky navigation', () => {
+  assert.equal(activeJumpIndex([100, 650, 1300], 120), 0);
+  assert.equal(activeJumpIndex([-400, 95, 740], 120), 1);
+  assert.equal(activeJumpIndex([-1100, -300, 75], 120), 2);
+});
+
+test('direct section links identify only supported pages', () => {
+  assert.equal(jumpPageFromHash('#section-draft-3'), 'draft');
+  assert.equal(jumpPageFromHash('#section-players-2'), 'players');
+  assert.equal(jumpPageFromHash('#section-trades-3'), null);
+  assert.equal(jumpPageFromHash('#section-draft-0'), null);
+});
+
+test('table hint requires actual remaining horizontal overflow', () => {
+  assert.equal(tableScrollHint(600, 620, 0), false);
+  assert.equal(tableScrollHint(800, 620, 0), true);
+  assert.equal(tableScrollHint(800, 620, 40), false);
 });

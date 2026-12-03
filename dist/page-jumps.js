@@ -25,6 +25,21 @@ export function jumpSelector(page) {
   return sections[page]?.selector ?? null;
 }
 
+export function jumpPageFromHash(hash) {
+  const match = /^#section-([a-z]+)-([1-9]\d*)$/.exec(hash);
+  return match && sections[match[1]] ? match[1] : null;
+}
+
+export function activeJumpIndex(tops, offset) {
+  let active = 0;
+  tops.forEach((top, index) => { if (top <= offset) active = index; });
+  return active;
+}
+
+export function tableScrollHint(scrollWidth, clientWidth, scrollLeft) {
+  return scrollWidth > clientWidth + 2 && scrollLeft < 2;
+}
+
 export function jumpItems(page, titles) {
   const config = sections[page];
   if (!config || titles.length < config.minimum) return [];
@@ -64,6 +79,44 @@ export function enhancePageJumps(root, page) {
   const intro = root.querySelector('.page-head, .profile-head');
   if (intro) intro.after(nav);
   else root.prepend(nav);
+
+  const links = [...track.querySelectorAll('a')];
+  const targets = items.map((item) => doc.getElementById(item.id));
+  const update = () => {
+    const offset = nav.getBoundingClientRect().bottom + 12;
+    const active = activeJumpIndex(targets.map((target) => target.getBoundingClientRect().top), offset);
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    const chosen = links[active];
+    if (chosen && chosen.offsetLeft < track.scrollLeft) track.scrollLeft = chosen.offsetLeft;
+    else if (chosen && chosen.offsetLeft + chosen.offsetWidth > track.scrollLeft + track.clientWidth)
+      track.scrollLeft = chosen.offsetLeft + chosen.offsetWidth - track.clientWidth;
+  };
+  update();
+  return update;
+}
+
+export function installPageUsability(root, page, win = window) {
+  const updateJumps = enhancePageJumps(root, page);
+  const wraps = [...root.querySelectorAll('.table-wrap')];
+  const updateTables = () => wraps.forEach((wrap) => {
+    const overflowing = wrap.scrollWidth > wrap.clientWidth + 2;
+    wrap.tabIndex = overflowing ? 0 : -1;
+    wrap.classList.toggle('show-scroll-hint', tableScrollHint(wrap.scrollWidth, wrap.clientWidth, wrap.scrollLeft));
+  });
+  const update = () => { updateJumps?.(); updateTables(); };
+  const onScroll = () => updateJumps?.();
+  win.addEventListener('scroll', onScroll, { passive: true });
+  win.addEventListener('resize', update);
+  wraps.forEach((wrap) => wrap.addEventListener('scroll', updateTables, { passive: true }));
+  win.requestAnimationFrame(update);
+  return () => {
+    win.removeEventListener('scroll', onScroll);
+    win.removeEventListener('resize', update);
+    wraps.forEach((wrap) => wrap.removeEventListener('scroll', updateTables));
+  };
 }
 
 export function revealCurrentRoute(nav) {

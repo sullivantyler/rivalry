@@ -1,5 +1,5 @@
 import {makeCourtside} from './courtside.js';
-import {enhancePageJumps,revealCurrentRoute} from './page-jumps.js';
+import {installPageUsability,jumpPageFromHash,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
 import {weeklyBoard, weeklyShare} from "./weekly-board.js";
@@ -67,7 +67,7 @@ const saved = (k, fallback) => {
   };
 let D,
   T = [],
-  page = "overview",
+  page = jumpPageFromHash(location.hash) || "overview",
   view = "actual",
   selected = 0,
   other = 0,
@@ -386,16 +386,32 @@ function navigation(compact = false) {
 }
 const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy})});
 let renderedPage = null;
+let removePageUsability = null;
+let handledSectionHash = null;
 function shell(){
  const pageChanged = renderedPage !== page;
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
+ removePageUsability?.();
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
- enhancePageJumps(document.querySelector('#main'),page);
+ removePageUsability=installPageUsability(document.querySelector('#main'),page);
  revealCurrentRoute(document.querySelector('.section-nav'));
  renderedPage = page;
- if(pageChanged) window.scrollTo({top:0,left:0,behavior:'instant'});
+ const sectionPage=jumpPageFromHash(location.hash);
+ if(pageChanged && sectionPage && sectionPage!==page) history.replaceState(null,'',location.pathname+location.search);
+ if(pageChanged && sectionPage!==page) window.scrollTo({top:0,left:0,behavior:'instant'});
+ if(sectionPage===page && handledSectionHash!==location.hash){
+   const hash=location.hash;
+   handledSectionHash=hash;
+   requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'}));
+ }
  if(!pageChanged&&oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
 }
+window.addEventListener('hashchange',()=>{
+ const linkedPage=jumpPageFromHash(location.hash);
+ if(!linkedPage) return;
+ if(linkedPage!==page){page=linkedPage;handledSectionHash=null;shell();}
+ else handledSectionHash=location.hash;
+});
 function render() {
   if (!T.length)
     return '<div class="empty"><h2>No rosters available</h2><p>Import a league with assigned rosters to explore its history.</p></div>';
