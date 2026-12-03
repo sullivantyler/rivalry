@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
-import {exchangeRecords,settledYards} from './exchange.js';
+import {exchangeRecords,exchangeStale,settledYards} from './exchange.js';
+
+test('Kalshi freshness reflects the underlying quote timestamps',()=>{
+  const now=Date.parse('2026-12-03T12:00:00Z');
+  assert.equal(exchangeStale({rows:[{thresholds:[{at:'2026-12-03T11:55:00Z'}]}]},now),false);
+  assert.equal(exchangeStale({rows:[{thresholds:[{at:'2026-12-03T11:40:00Z'}]}]},now),true);
+  assert.equal(exchangeStale({rows:[]},now),true);
+});
 import worker from '../dist/server/index.js';
 
 test('exchange records lock observations within an interval and reject post-kickoff inputs',()=>{

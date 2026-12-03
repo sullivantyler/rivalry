@@ -116,6 +116,12 @@ export function exchangeRecords(snapshot) {
     });
 }
 let latestExchange=null,exchangePending=null,archivedCapture='';
+export function exchangeStale(snapshot,now=Date.now()) {
+  const times=[...(snapshot.rows??[]).flatMap(r=>(r.thresholds??[]).map(q=>q.at)),
+    ...(snapshot.touchdowns??[]).map(r=>r.at)];
+  return !times.length || times.some(at=>!Number.isFinite(Date.parse(at)) ||
+    Date.parse(at)>now || now-Date.parse(at)>15*60_000);
+}
 let seededArchive=false;
 async function seedExchange(db,seed) {
   if(seededArchive) return;
@@ -135,9 +141,9 @@ export async function exchangeAPI(env) {
       await seedExchange(env.DB,seed);
       await insertRows(env.DB,exchangeRecords(latestExchange));
       archivedCapture=latestExchange.created;
-    } catch { return reply({...latestExchange,archiveUnavailable:true,cached:false}); }
+    } catch { return reply({...latestExchange,archiveUnavailable:true,cached:false,stale:exchangeStale(latestExchange)}); }
   }
-  return reply({...latestExchange,cached:false,stale:false});
+  return reply({...latestExchange,cached:false,stale:exchangeStale(latestExchange)});
 }
 
 // Active-list status alone cannot establish an actual zero for an unused player.
