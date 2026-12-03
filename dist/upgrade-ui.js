@@ -132,7 +132,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   function roster() {
     const { D, T, asOf, selected } = getState();
     requestDraft(D);
-    const rows = rosterReport(D, asOf);
+    const week=Math.min(18,Number(D.league.settings.last_scored_leg??asOf)+1);
+    const rows = rosterReport(D, asOf, D.rosters, true, week);
     const ready = rows.filter((row) => row.lineup);
     const average = ready.length ? ready.reduce((sum, row) => sum + row.lineup.score, 0) / ready.length : null;
     const row = rows.find((candidate) => candidate.id === selected) ?? rows[0];
@@ -141,14 +142,14 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const originalRating = original?.length ? rosterReport(D, asOf, [{ roster_id: row.id, players: original }], false)[0] : null;
     const current = new Set(row.players.map((p) => p.id));
     const originalSet = new Set(original ?? []);
-    return heading('Current Teams', 'Rank the latest synced rosters by the production that fits into actual lineup slots.', 'ROSTERS') +
-      panel('Roster strength', table(['Manager', 'Legal lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
+    return heading('Current Teams', 'Current roster and Week '+week+' availability, with recent observed scoring for context.', 'ROSTERS') +
+      panel('Roster strength', table(['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
         rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
           f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)])),
-        '', 'The score indices sum player-level lower and upper estimates for the same legal lineup. They are not calibrated team percentiles. Current injury and reserve exclusions use the roster snapshot; historical scores stop at the selected week.') +
+        '', 'Week '+week+' availability uses the NFL schedule and current Sleeper injury labels. Values summarize at least three recorded scores, including one in the past four weeks; they are not weekly player projections. Missing schedule, eligibility or scoring leaves the lineup unavailable. The score indices are not calibrated percentiles.') +
       panel('Lineup and depth', '<div class="panel-body controls"><label>Manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
-        table(['Player', 'Position', 'Usage', 'Weekly estimate', 'VORP', 'Availability'], [...row.players].sort((a, b) => Number(b.starting) - Number(a.starting))
-          .map((p) => [playerLink(p.id), esc(p.pos), p.starting ? 'Starter' : 'Depth', f(p.points), f(p.vorp), esc(p.status ?? (p.unavailable ? 'Reserve / taxi' : '—'))]))) +
+        table(['Player', 'Position', 'Usage', 'Recent-score estimate', 'VORP', 'Week '+week+' availability'], [...row.players].sort((a, b) => Number(b.starting) - Number(a.starting))
+          .map((p) => [playerLink(p.id), esc(p.pos), p.starting ? 'Starter' : 'Depth', p.points==null?'Unavailable':f(p.points), f(p.vorp), esc(p.status ?? (p.unavailable ? 'Reserve / taxi' : 'Available'))]))) +
       panel('Drafted roster vs current roster', original?.length ?
         '<div class="panel-body"><p>' + original.filter((id) => current.has(id)).length + ' of ' + original.length +
         ' picks retained. Drafted lineup replay ' + f(originalRating?.lineup?.score) + ' · Current lineup ' + f(row.lineup?.score) + '.</p>' +

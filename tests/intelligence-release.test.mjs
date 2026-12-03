@@ -18,7 +18,8 @@ test('boom performances and distinct weeks have different denominators', () => {
   assert.equal(boomReport(data, 2, 30, true)[0].events[0].id, 'c');
 });
 test('current roster production respects legal starter slots', () => {
-  assert.equal(rosterReport(data, 2)[0].lineup.lineup.length, 1);
+  const covered = {...data, rosters:[{roster_id:1,players:['a']}], weeks:[...data.weeks,[{roster_id:1,starters:['a'],players_points:{a:12}}]]};
+  assert.equal(rosterReport(covered, 3)[0].lineup.lineup.length, 1);
 });
 test('draft hindsight identifies roster attribution and signed opportunity cost', () => {
   const picks = [{ player_id: 'a', pick_no: 1, roster_id: 1 }, { player_id: 'b', pick_no: 2, roster_id: 2 }];

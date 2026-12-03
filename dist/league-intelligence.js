@@ -1,5 +1,6 @@
 import { mean, optimal, outcome, score } from './analytics.js';
 import { learnScores } from './adaptive.js';
+import {weeklyAvailability} from './availability.js';
 
 function observations(data, through) {
   return data.weeks.slice(0, through).map((week) => week ?? []);
@@ -80,12 +81,13 @@ function replacement(data, values) {
   }));
 }
 
-export function rosterReport(data, through, rosters = data.rosters, current = true) {
+export function rosterReport(data, through, rosters = data.rosters, current = true, targetWeek = null) {
   const history = playerHistory(data, through);
   const points = {};
   const ranges = {};
   const values = new Map();
   for (const [id, records] of history) {
+    if (records.length < 3 || records.at(-1).week < through - 3) continue;
     const samples = records.map((row) => row.points);
     const estimate = learnScores(samples, samples);
     if (!estimate) continue;
@@ -99,16 +101,21 @@ export function rosterReport(data, through, rosters = data.rosters, current = tr
   return rosters.map((roster) => {
     const unavailable = new Set(current ? [...(roster.reserve ?? []), ...(roster.taxi ?? [])] : []);
     const rosterIds = roster.players ?? [];
-    const ids = rosterIds.filter((id) => !unavailable.has(id) && !(current && ['Out', 'IR', 'PUP', 'Suspended', 'Doubtful'].includes(data.players[id]?.injury_status)));
+    const states=Object.fromEntries(rosterIds.map(id=>{
+      if(!current)return [id,'available'];
+      const state=weeklyAvailability(data.players[id],targetWeek?data.nflSchedule:null,targetWeek);
+      return [id,!targetWeek&&state==='unknown'?'available':state];
+    }));
+    const ids = rosterIds.filter((id) => !unavailable.has(id) && states[id]==='available');
     const known = ids.filter((id) => Number.isFinite(points[id]) && data.players[id]);
-    const lineup = optimal(slots, known, points, data.players);
+    const lineup = known.length === ids.length ? optimal(slots, known, points, data.players) : null;
     const starters = new Set(lineup?.lineup.map((row) => row.id));
     const players = rosterIds.map((id) => {
       const pos = position(data, id);
       const baseline = replacements.get(pos);
-      return { id, pos, points: points[id], starting: starters.has(id),
-        status: current ? data.players[id]?.injury_status : null, unavailable: !ids.includes(id),
-        vorp: baseline != null && points[id] != null ? points[id] - baseline : null };
+      return { id, pos, points: ['bye','out'].includes(states[id])?0:states[id]==='unknown'?null:points[id], starting: starters.has(id),
+        status: current ? (states[id]==='bye'?'Bye':states[id]==='out'?'Out':states[id]==='unknown'?'Schedule unavailable':data.players[id]?.injury_status) : null, unavailable: !ids.includes(id),
+        vorp: states[id]==='available' && baseline != null && points[id] != null ? points[id] - baseline : null };
     });
     return { id: roster.roster_id, lineup, players,
       unobserved: ids.length - known.length,

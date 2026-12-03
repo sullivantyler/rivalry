@@ -31,13 +31,16 @@ export function projectionView(data, pack, manager, esc, name, player) {
   const valid =
     pack &&
     pack.league === data.league.league_id &&
-    pack.season === data.league.season;
+    pack.season === data.league.season &&
+    Number(pack.week) === Number(data.league.settings?.last_scored_leg ?? 0) + 1;
   return `<section class="projection-desk"><div class="section-title"><div><span class="eyebrow">DECIDE / YOUR ROSTER</span><h2>The lineup desk</h2></div><button class="primary" data-action="projection-import">Import projections</button></div><p>Bring a weekly projection file you have permission to use. RIVALRY applies your league's legal lineup slots and evaluates available add/drop options. Sleeper results are synced automatically; imports are only for extra projection data.</p>${valid ? `<div class="source-strip"><span><strong>${esc(pack.source)}</strong> · ${esc(pack.season)} W${pack.week} · ${Object.keys(pack.points).length} players · imported ${esc(new Date(pack.at).toLocaleDateString())}</span><button data-action="projection-export">Export CSV</button><button data-action="projection-clear">Remove</button></div><p>Current roster snapshot, not historical ownership. Confirm the source uses this league's scoring. Imported projections are user estimates, not RIVALRY forecasts.</p><label>Manager<select id="projection-manager">${data.rosters.map((r) => `<option value="${r.roster_id}" ${Number(manager) === r.roster_id ? "selected" : ""}>${esc(name(r.roster_id))}</option>`).join("")}</select></label><button data-action="projection-run">Analyze lineup & available upgrades</button><div id="projection-result" aria-live="polite"></div>` : `<div class="empty-desk"><strong>Your inputs. A transparent decision.</strong><p>CSV columns: Sleeper player ID, projected fantasy points, NFL week. You map your own column names before validation. All data stays in this browser; there is no subscription or external AI request.</p><button data-action="projection-template">Download CSV template ↓</button></div>`}</section>`;
 }
 export function projectionResult(r, esc, player) {
+  const inactive=(r.unavailable??[]).map(id=>[id,r.availability[id]]);
+  const note=inactive.length ? `<p>${inactive.length} roster player${inactive.length===1?'':'s'} unavailable this week: ${inactive.map(([id,state])=>`${esc(player(id))} (${state==='bye'?'bye':'out'}, 0 projected points)`).join(', ')}.</p>` : '';
   if (!r.lineup)
-    return `<div class="notice">No complete comparison is available. Missing projections or player eligibility: ${r.missing.map((id) => esc(player(id))).join(", ") || "a legal starter cannot be filled"}. Unknown players are never assumed to score zero.</div>`;
-  return `<div class="lineup-result"><div><span class="eyebrow">OPTIMAL PROJECTED LINEUP</span><h2>${num(r.lineup.score)} <small>points</small></h2>${r.lineup.lineup
+    return `<div class="notice">No complete comparison is available. Missing projections or player eligibility: ${r.missing.map((id) => esc(player(id))).join(", ") || "a legal starter cannot be filled"}. Missing values are not assumed to score zero.${note}</div>`;
+  return `${note}<div class="lineup-result"><div><span class="eyebrow">OPTIMAL IMPORTED-PROJECTION LINEUP</span><h2>${num(r.lineup.score)} <small>points</small></h2>${r.lineup.lineup
     .sort((a, b) => a.index - b.index)
     .map(
       (p) =>

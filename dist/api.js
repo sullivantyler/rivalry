@@ -1,4 +1,15 @@
 const BASE = "https://api.sleeper.app/v1/";
+import {parseNflSchedule} from './availability.js';
+const scheduleCache = new Map();
+async function nflSchedule(season) {
+  const cached=scheduleCache.get(season);
+  if(cached && Date.now()-cached.at<3600000)return cached.value;
+  const response=await fetch('https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv',{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('NFL schedule returned '+response.status);
+  const value=parseNflSchedule(await response.text(),season);
+  scheduleCache.set(season,{value,at:Date.now()});
+  return value;
+}
 export async function get(path) {
   let error;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -64,6 +75,14 @@ export async function loadLeague(id, progress = () => {}) {
   } catch {
     issues.push("Player identities unavailable; lineup optimization disabled.");
   }
+  let nflScheduleData=null;
+  try {
+    nflScheduleData=await nflSchedule(league.season);
+    if((nflScheduleData.weeks[Math.min(18,completed({league})+1)]?.length??0)<13)throw Error('Incomplete current-week NFL schedule');
+  } catch {
+    nflScheduleData=null;
+    issues.push('NFL schedule unavailable; weekly lineup estimates disabled.');
+  }
   const [bracket, drafts] = await Promise.all(
     ["winners_bracket", "drafts"].map(async (p) => {
       try {
@@ -82,6 +101,7 @@ export async function loadLeague(id, progress = () => {}) {
     weeks,
     transactions,
     players,
+    nflSchedule:nflScheduleData,
     bracket,
     drafts,
     issues,

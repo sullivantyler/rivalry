@@ -34,5 +34,6 @@ export function renderDraftReview({rows, entry, teams, seasons, replayPick, sele
     repeats === 1 ? 'One season featured two early reaches. Treat this as a season observation.' : 'No repeated early-reach pattern in the covered seasons.') +
     (premium >= 2 ? ' In ' + premium + ' seasons this manager took a QB or TE in the first three rounds. Review the available RB and WR alternatives on those turns.' : '') +
     '</p></div>' + table(['Season','Ranked picks in first six rounds','One-round reaches','QB or TE picks in first three rounds'],patterns.map(p => [p.season,p.early,p.reaches,p.premium])), '', 'History follows the same Sleeper owner ID. Each reach uses that season’s league size and pre-draft board.');
-  return honors + replaySection + tendencies;
+  // The replay and tendency panels remain implemented for later validation.
+  return honors;
 }

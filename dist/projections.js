@@ -1,4 +1,5 @@
 import { optimal } from "./analytics.js";
+import {weeklyAvailability} from './availability.js';
 export function parseCSV(text, maxChars = 2000000) {
   if (text.length > maxChars) throw Error(`CSV exceeds the ${maxChars.toLocaleString()} character limit.`);
   text = text.replace(/^\uFEFF/, "");
@@ -77,30 +78,36 @@ export function importProjections(text, mapping, players, week, season) {
   });
   return result;
 }
-export function projectionPlan(data, id, points) {
+export function projectionPlan(data, id, points, week) {
   const roster = data.rosters.find((r) => r.roster_id === Number(id));
   if (!roster) return { lineup: null, moves: [], missing: [] };
   const inactive = new Set([...(roster.reserve || []), ...(roster.taxi || [])]);
+  const candidates=[...new Set([...Object.keys(points),...(roster.players??[])])];
+  const availability = Object.fromEntries(candidates.map(id=>[id,week?weeklyAvailability(data.players[id],data.nflSchedule,week):'available']));
   const ids = (roster.players || []).filter(
       (id) => id !== "0" && !inactive.has(id),
     ),
-    missing = ids.filter((id) => points[id] == null || !data.players[id]);
+    missing = ids.filter((id) => availability[id]==='unknown'||(availability[id]==='available'&&(!Number.isFinite(points[id])||!data.players[id])));
+  const unavailable=ids.filter(id=>['bye','out'].includes(availability[id]));
+  const eligibleIds=ids.filter(id=>availability[id]==='available');
+  const safePoints=Object.fromEntries(candidates.map(id=>[id,['bye','out'].includes(availability[id])?0:points[id]]));
+  const effectivePoints=Object.fromEntries(candidates.map(id=>[id,availability[id]==='unknown'||safePoints[id]==null?null:safePoints[id]]));
   const lineup = optimal(
     data.league.roster_positions,
-    ids,
-    points,
+    eligibleIds,
+    safePoints,
     data.players,
   );
-  if (!lineup) return { lineup: null, moves: [], missing };
+  if (!lineup || missing.length) return { lineup: null, moves: [], missing, unavailable, availability, effectivePoints };
   const owned = new Set(data.rosters.flatMap((r) => r.players || [])),
     moves = [];
-  for (const add of Object.keys(points).filter((id) => !owned.has(id))) {
+  for (const add of Object.keys(points).filter((id) => !owned.has(id) && availability[id]==='available')) {
     let best = null;
     for (const drop of ids) {
       const after = optimal(
         data.league.roster_positions,
-        [...ids.filter((id) => id !== drop), add],
-        points,
+        [...eligibleIds.filter((id) => id !== drop), add],
+        safePoints,
         data.players,
       );
       if (after && (!best || after.score > best.after.score))
@@ -111,6 +118,9 @@ export function projectionPlan(data, id, points) {
   return {
     lineup,
     missing,
+    unavailable,
+    availability,
+    effectivePoints,
     moves: moves.sort((a, b) => b.gain - a.gain).slice(0, 8),
   };
 }

@@ -221,11 +221,10 @@ document.addEventListener("click", (e) => {
         !source ||
         season !== String(D.league.season) ||
         !Number.isInteger(week) ||
-        week < 1 ||
-        week > 18
+        week !== Math.min(18, completed(D) + 1)
       )
         throw Error(
-          "Provide a source, the active season and an NFL week from 1 to 18.",
+          "Provide a source, the active season and the upcoming NFL week.",
         );
       const points = importProjections(
         projectionCSV,
@@ -312,6 +311,7 @@ document.addEventListener("click", (e) => {
       data: D,
       id: projectionManager || selected,
       points: pack.points,
+      week: pack.week,
     });
   }
 });
@@ -867,7 +867,6 @@ function trades() {
   ).length;
   return (
     heading("Trade Intelligence","Follow the players, the lineup changes, and what each team gained.","ROSTER MANAGEMENT") +
-    '<div class="controls"><label>Explore a roster<select id="trade-manager">' + options(selected) + '</select></label><button class="primary" data-action="find-fit">Find two-sided trade fits</button><button data-action="roster-lab">Test an offer</button></div>' +
     '<div class="section-title"><h2>Completed trades</h2></div>' +
     '<div class="controls"><input class="search" id="trade-search" value="' +
     esc(search) +
@@ -877,7 +876,7 @@ function trades() {
     (tradeFilter === "covered" ? "selected" : "") +
     '>With outcome evidence</option><option value="limited" ' +
     (tradeFilter === "limited" ? "selected" : "") +
-    '>Missing evidence</option></select></label><button class="primary" data-action="roster-lab">Build a hypothetical exchange ↗</button></div><div class="trade-grid">' +
+    '>Missing evidence</option></select></label></div><div class="trade-grid">' +
     reports
       .map(
         ({ t, r }) =>
@@ -893,7 +892,7 @@ function trades() {
             ? "OBSERVED REPLAY"
             : "PARTIAL EVIDENCE") +
           "</span></div><h2>" +
-          esc(r.verdict) +
+          'Trade evidence' +
           '</h2><div class="trade-sides">' +
           r.sides
             .map(
@@ -1182,7 +1181,7 @@ document.addEventListener("click", async (e) => {
       case "find-fit": {
         const fits = tradeFits(D, asOf, selected);
         modal("Trade fits for " + esc(name(selected)), '<p>Checks cross-position bench exchanges against both legal lineups. Estimated gains use recorded scoring through week ' + asOf + '.</p>' +
-          (fits.length ? fits.map(x => '<article class="story"><h3>' + esc(name(x.partner)) + '</h3><p>Send ' + esc(player(x.give.id)) + ' and receive ' + esc(player(x.get.id)) + '.</p><p>Your lineup gains ' + f(x.gainA) + ' points per week. Their lineup gains ' + f(x.gainB) + '. Remaining bench cover at the position each side gives up: ' + x.depthA + ' for you and ' + x.depthB + ' for them.</p></article>').join('') : '<p>No cross-position bench swap in this search improves both starting lineups. Test a starter or package in the offer builder.</p>') + '<button data-action="roster-lab">Test an offer</button>');
+          (fits.length ? fits.map(x => '<article class="story"><h3>' + esc(name(x.partner)) + '</h3><p>Send ' + esc(player(x.give.id)) + ' and receive ' + esc(player(x.get.id)) + '.</p><p>Your lineup gains ' + f(x.gainA) + ' points per week. Their lineup gains ' + f(x.gainB) + '. Remaining bench cover at the position each side gives up: ' + x.depthA + ' for you and ' + x.depthB + ' for them.</p></article>').join('') : '<p>No cross-position bench swap in this search improves both starting lineups.</p>'));
         break;
       }
       case "close":
@@ -1771,7 +1770,7 @@ function tradeDialog(id) {
       " · " +
       esc(D.league.season) +
       '</div><h2 style="margin-top:16px">' +
-      esc(r.verdict) +
+      'Trade evidence' +
       "</h2>" +
       '<details class="panel-body"><summary>Follow the assets after this deal</summary>' + r.sides.map(side => {
         const steps = assetTrail(D,t,side.id,asOf);
@@ -1790,8 +1789,8 @@ function tradeDialog(id) {
             '<section class="panel"><div class="panel-head"><h2>' +
             esc(name(side.id)) +
             '</h2><span class="badge">' +
-            side.confidence +
-            ' coverage</span></div><div class="panel-body"><div class="asset"><strong>Received</strong><br>' +
+            side.hindsight.weeks.length +
+            ' verified weeks</span></div><div class="panel-body"><div class="asset"><strong>Received</strong><br>' +
             side.incoming.map((id) => esc(player(id))).join("<br>") +
             "<br><strong>Sent</strong><br>" +
             side.outgoing.map((id) => esc(player(id))).join("<br>") +
@@ -1824,8 +1823,8 @@ function tradeDialog(id) {
               .join("") +
             '</div><div class="analysis-chapter"><span class="eyebrow">01 / AT THE TIME</span><h3>' +
             (p.available
-              ? esc(p.label) + " estimated lineup fit"
-              : "Decision quality is unverified") +
+              ? "Recorded-score lineup comparison"
+              : "Comparison unavailable") +
             "</h3>" +
             (p.available
               ? '<strong class="trade-delta ' +
@@ -1862,7 +1861,7 @@ function tradeDialog(id) {
             "<p>" +
             esc(p.reason) +
             '</p></div><div class="analysis-chapter"><span class="eyebrow">02 / LOOKING BACK</span><h3>' +
-            esc(side.verdict) +
+            'Observed lineup evidence' +
             '</h3><strong class="trade-delta ' +
             (h.delta >= 0 ? "lime" : "red") +
             '">' +
