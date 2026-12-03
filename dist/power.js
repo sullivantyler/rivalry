@@ -8,8 +8,12 @@ export const quantile = (a, q) => {
 };
 /** Paired week bootstrap preserves league-wide scoring conditions within each sample. */
 export function powerEvidence(teams, n = 1500) {
-  const count = Math.min(...teams.map((t) => t.games.length));
-  if (!Number.isFinite(count) || count < 1) return [];
+  const count = teams[0]?.games.length ?? 0;
+  if (teams.length < 2 || count < 1 || !Number.isInteger(n) || n < 1 || teams.some(t =>
+    t.games.length !== count || t.games.some((g,i) =>
+      !Number.isInteger(g.week) || g.week !== teams[0].games[i].week ||
+      !Number.isFinite(g.points) || !Number.isFinite(g.expected) ||
+      g.expected < 0 || g.expected > 1))) return [];
   let state = 619;
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -21,6 +25,7 @@ export function powerEvidence(teams, n = 1500) {
   );
   const priorRating=t=>mean(t.games.slice(0,-1).map(g=>g.expected));
   const ranks = new Map(teams.map((t) => [t.id, []]));
+  const outright = new Map(teams.map((t) => [t.id, 0]));
   for (let k = 0; k < n; k++) {
     const indices = Array.from({ length: count }, () =>
       Math.floor(random() * count),
@@ -30,12 +35,13 @@ export function powerEvidence(teams, n = 1500) {
       rating: mean(indices.map((i) => t.games[i].expected)),
     }));
     sample.sort((a, b) => b.rating - a.rating || a.id - b.id);
+    if (sample.filter(t=>Math.abs(t.rating-sample[0].rating)<1e-10).length===1)
+      outright.set(sample[0].id,outright.get(sample[0].id)+1);
     sample.forEach((t, i) => {
-      const tied = sample.filter((x) => Math.abs(x.rating - t.rating) < 1e-10);
       const start = sample.findIndex(
         (x) => Math.abs(x.rating - t.rating) < 1e-10,
       );
-      ranks.get(t.id).push(start + (tied.length + 1) / 2);
+      ranks.get(t.id).push(start + 1);
     });
   }
   return ranked.map((t, i) => {
@@ -52,12 +58,13 @@ export function powerEvidence(teams, n = 1500) {
         count > 1 ? teams.filter(x=>priorRating(x)>priorRating(t)+1e-10).length+1-actualRank : 0,
       rankLow: quantile(distribution, 0.1),
       rankHigh: quantile(distribution, 0.9),
-      top: mean(distribution.map((r) => (r === 1 ? 1 : 0))),
+      top: outright.get(t.id) / n,
       floor: quantile(scores, 0.2),
       ceiling: quantile(scores, 0.8),
-      recent: mean(t.games.slice(-3).map((g) => g.expected)) * 100,
-      recentDelta:
-        (mean(t.games.slice(-3).map((g) => g.expected)) - rating(t)) * 100,
+      recent: mean(t.games.slice(-3).map((g) => g.points)),
+      earlier: count >= 6 ? mean(t.games.slice(0,-3).map((g) => g.points)) : null,
+      recentDelta: count >= 6 ? mean(t.games.slice(-3).map((g) => g.points)) -
+        mean(t.games.slice(0,-3).map((g) => g.points)) : null,
       hardLuck: t.games.filter((g) => g.expected >= 0.75 && g.result === 0)
         .length,
       thinWins: t.games.filter((g) => g.expected < 0.5 && g.result === 1)

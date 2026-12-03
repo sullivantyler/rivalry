@@ -2036,12 +2036,12 @@ function tradeWeekDialog(id, manager, week) {
 function powerPanel() {
   if (!powerCache) powerCache = powerEvidence(T);
   const rows = powerCache;
-  if (!rows.length) return "";
+  if (!rows.length) return panel('Season performance unavailable', '<p class="panel-body">Complete, aligned weekly scores for every team are required before a league-wide ranking can be shown.</p>');
   return panel(
-    "Power, with the uncertainty left in.",
+    "Season performance, with uncertainty.",
     '<div class="panel-body">' +
       notice(
-        "OBSERVED STRENGTH · Rating is the share of opponents outscored in an average completed week, with half credit for ties. No blended weights. Recent form is displayed separately. The 80% rank band resamples entire league weeks 1,500 times; a wide band means the ranking is sensitive to which weeks you observe.",
+        "SEASON PERFORMANCE · Rank follows all-play rate across completed weeks: each weekly score is compared with every other team that week, with half credit for ties. Current form compares the last three scores with earlier scores. Neither is a future-strength forecast. The 80% rank band resamples entire league weeks 1,500 times.",
       ) +
       '<div class="power-grid">' +
       rows
@@ -2073,18 +2073,18 @@ function powerPanel() {
               ((r.rankHigh - r.rankLow) / Math.max(1, T.length - 1)) * 100,
             ) +
             '%"></span></div><div class="chart-labels"><span>80% RESAMPLED RANK ' +
-            f(r.rankLow) +
+            Math.floor(r.rankLow) +
             "–" +
-            f(r.rankHigh) +
+            Math.ceil(r.rankHigh) +
             "</span><span>" +
             pct(r.top) +
             " OUTRIGHT #1</span></div><p>" +
             r.eliteWeeks +
-            " top-quartile weeks · " +
-            r.hardLuck +
-            " high-score losses<br>Recent form " +
-            sign(r.recentDelta) +
-            ' percentile points vs. season</p><div class="power-range"><span>20th-percentile floor <b>' +
+            ' top-quartile weeks<br>Current form: ' +
+            f(r.recent) + ' pts/week (last 3)' +
+            (r.earlier === null ? '; earlier comparison unavailable' :
+              ' vs. ' + f(r.earlier) + ' earlier · ' + sign(r.recentDelta) + ' pts/week') +
+            '<br>Scoring deviation ' + f(team(r.id).volatility) + ' pts</p><div class="power-range"><span>20th-percentile floor <b>' +
             f(r.floor) +
             "</b></span><span>80th-percentile ceiling <b>" +
             f(r.ceiling) +
@@ -2093,7 +2093,7 @@ function powerPanel() {
         .join("") +
       "</div></div>",
     "",
-    "Ratings measure past performance, not injury-adjusted future roster strength. Rank-band resampling is a sensitivity measure, not a guarantee. Tied samples receive average ranks; “outright #1” excludes ties.",
+    "Ratings measure past performance, not injury-adjusted future roster strength. Schedule luck is separate. Rank-band resampling is a sensitivity measure, not a guarantee. Tied teams share a competition rank; “outright #1” excludes ties.",
   );
 }
 function championshipPanel() {
