@@ -1,4 +1,5 @@
 import {makeCourtside} from './courtside.js';
+import {nflWeek,retainWeekSelections,needsLeagueRefresh} from './week-refresh.js';
 import {installPageUsability,jumpPageFromHash,publicPage,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
@@ -75,6 +76,7 @@ let D,
   other = 0,
   asOf = 0,
   matchWeek = 1,
+  matchWeekPinned = false,
   locks = {},
   sim = null,
   baseline = null,
@@ -108,6 +110,7 @@ let D,
   projectionCSV = "",
   projectionWorker = null,
   scenarioWorker = null;
+let lastSyncAt=0,lastWeekCheck=0,weekCheckPending=null;
 const pages = [
   ["overview", "◈", "Game day"],
   ["standings", "▤", "Standings"],
@@ -405,10 +408,12 @@ let handledSectionHash = null;
 function shell(){
  page=publicPage(page);
  const pageChanged = renderedPage !== page;
+ const openGames=page==='market'?[...document.querySelectorAll('.market-game[open]')].map(node=>node.dataset.gameKey):[];
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
+ for(const key of openGames)for(const node of document.querySelectorAll('.market-game'))if(node.dataset.gameKey===key)node.open=true;
  removePageUsability=installPageUsability(document.querySelector('#main'),page);
  revealCurrentRoute(document.querySelector('.section-nav'));
  renderedPage = page;
@@ -643,7 +648,7 @@ function matchups() {
       "Open any matchup to trace the result to individual player contributions.",
     ) +
     "<live-matchups></live-matchups>" + forecastView(D, Math.min(asOf, regularEnd()), forecastModel, esc, name) +
-    `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
+    `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${matchWeek!==nflWeek(D)?'<button data-action="current-week">Return to current week ↗</button>':''}${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
       D.weeks[matchWeek - 1] || [],
     )
       .map((p) => panel("Matchup " + p[0].matchup_id, matchCard(p, matchWeek)))
@@ -1110,13 +1115,13 @@ async function ensureHistoricalSeasons(retry = false) {
     }
   }
 }
-async function sync(id = primaryLeagueId || D.league.league_id) {
+async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={}) {
   if (busy) return;
   busy = true;
   const previous = D;
   shell();
   try {
-    const next = await loadLeague(id, (text) => { if(onboarding){selectorMessage=text;const status=$('#selector-status');if(status)status.textContent=text;}else toast(text); });
+    const next = await loadLeague(id, (text) => { if(onboarding){selectorMessage=text;const status=$('#selector-status');if(status)status.textContent=text;}else if(!quiet) toast(text); });
     let linked;
     try {
       linked = await discoverHistory(next.league);
@@ -1125,25 +1130,28 @@ async function sync(id = primaryLeagueId || D.league.league_id) {
       next.issues.push("Historical season discovery unavailable.");
     }
     const sameWindow = next.league.league_id === previous.league.league_id &&
-      completed(next) === completed(previous);
+      completed(next) === completed(previous) && nflWeek(next)===nflWeek(previous);
     const unchangedSchedule = sameWindow && next.weeks.every((week, index) =>
       JSON.stringify(pairs(week ?? []).map((pair) => pair.map((row) =>
         [row.matchup_id, row.roster_id]))) ===
       JSON.stringify(pairs(previous.weeks[index] ?? []).map((pair) => pair.map((row) =>
         [row.matchup_id, row.roster_id]))));
     const priorLocks = locks, priorWeek = scenarioWeek;
+    const weekSelection=retainWeekSelections({previous,next,asOf,matchWeek,matchPinned:matchWeekPinned});
     const changedLeague = next.league.league_id !== primaryLeagueId;
     const changedView = next.league.league_id !== previous.league.league_id;
     historyGeneration++;
     historyLoading = false;
     historyFailures.clear();
     if (changedLeague) archives.clear();
+    if(changedLeague)upgrade.resetLeague();
     primaryLeagueId = next.league.league_id;
     history = linked;
     D = next;
     archives.set(D.league.league_id, D);
-    asOf = completed(D);
-    matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
+    asOf = weekSelection.asOf;
+    matchWeek = weekSelection.matchWeek;
+    if(changedLeague)matchWeekPinned=false;
     if(changedView){
       selected=0;other=0;page='overview';view='actual';search='';
       myOwner=saved('rivalry-manager:'+id,null);
@@ -1159,16 +1167,30 @@ async function sync(id = primaryLeagueId || D.league.league_id) {
       scenarioWeek = priorWeek;
     }
     onboarding=false;hasActiveLeague=true;selectorMessage='';lookupResults=[];
+    lastSyncAt=Date.now();
     if (page === "lab") runScenario();
-    toast("League synchronized. All calculations rebuilt from Sleeper.");
+    if(!quiet)toast("League synchronized. All calculations rebuilt from Sleeper.");
   } catch (e) {
     D = previous;
     if(onboarding)selectorMessage=`Import failed: ${e.message}`;
-    else toast(`Sync failed: ${e.message}. The timestamped snapshot remains visible.`);
+    else if(!quiet)toast(`Sync failed: ${e.message}. The timestamped snapshot remains visible.`);
   } finally {
     busy = false;
     shell();
   }
+}
+async function checkWeek() {
+  if(document.hidden||onboarding||!hasActiveLeague||busy||weekCheckPending||
+    $('#dialog').open||D.league.league_id!==primaryLeagueId||Date.now()-lastWeekCheck<60000)return;
+  lastWeekCheck=Date.now();
+  weekCheckPending=(async()=>{
+    try {
+      const state=await get('state/nfl');
+      if(needsLeagueRefresh(D,state,lastSyncAt,Date.now(),asOf===completed(D)))
+        await sync(primaryLeagueId,{quiet:true});
+    } catch { /* Preserve the timestamped league snapshot when Sleeper is unavailable. */ }
+  })().finally(()=>{weekCheckPending=null;});
+  await weekCheckPending;
 }
 function method() {
   modal(
@@ -1207,6 +1229,7 @@ document.addEventListener("click", async (e) => {
     shell();
   } else if (d.week) {
     matchWeek = Number(d.week);
+    matchWeekPinned = true;
     shell();
   } else if (d.match) {
     const [w, m] = d.match.split(":").map(Number);
@@ -1270,6 +1293,12 @@ document.addEventListener("click", async (e) => {
       case "refresh":
         await sync();
         break;
+      case "current-week":
+        asOf=completed(D);matchWeek=nflWeek(D);matchWeekPinned=false;recompute();shell();
+        break;
+      case "market-current":
+        upgrade.currentWeek();
+        break;
       case "method":
         method();
         break;
@@ -1282,11 +1311,11 @@ document.addEventListener("click", async (e) => {
       case "sample-league":
         historyGeneration++;historyFailures.clear();archives.clear();archives.set(sampleLeague.league.league_id,sampleLeague);history=[sampleLeague.league];primaryLeagueId=sampleLeague.league.league_id;
         D=sampleLeague;myOwner=saved('rivalry-manager:'+D.league.league_id,null);selected=0;other=0;bookmarks=saved('rivalry-bookmarks:'+D.league.league_id,[]);projectionPack=saved('rivalry-projections:'+D.league.league_id,null);
-        asOf=completed(D);matchWeek=Math.min(18,Number(D.league.settings.leg)||asOf||1);
+        asOf=completed(D);matchWeek=nflWeek(D);matchWeekPinned=false;upgrade.resetLeague();
         recompute();page='overview';onboarding=false;hasActiveLeague=true;
         save('rivalry-last-id',D.league.league_id);
         shell();
-        discoverHistory(D.league).then(linked=>{if(primaryLeagueId===sampleLeague.league.league_id){history=linked;shell();}}).catch(()=>{});
+        void sync(D.league.league_id,{quiet:true});
         break;
       case "myteam":
         modal(
@@ -1502,25 +1531,17 @@ try {
   D = await r.json();
   sampleLeague=D;
   asOf = completed(D);
-  matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
+  matchWeek = nflWeek(D);
   history = [D.league];
   archives.set(D.league.league_id, D);
   recompute();
   const last = saved('rivalry-last-id', null);
-  if(last === D.league.league_id){primaryLeagueId=last;onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();discoverHistory(D.league).then(linked=>{if(primaryLeagueId===last){history=linked;shell();}}).catch(()=>{});}
+  if(last === D.league.league_id){primaryLeagueId=last;onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();}
   shell();
-  if(last && last !== D.league.league_id) await sync(last);
-  setInterval(() => {
-    if (
-      !document.hidden &&
-      !onboarding && hasActiveLeague &&
-      !busy &&
-      !$("#dialog").open &&
-      D.league.league_id === primaryLeagueId &&
-      asOf === completed(D)
-    )
-      sync();
-  }, 300000);
+  if(last) await sync(last,{quiet:last===D.league.league_id});
+  setInterval(()=>void checkWeek(),300000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkWeek();});
+  window.addEventListener('focus',()=>void checkWeek());
 } catch (e) {
   $("#app").innerHTML =
     `<div class="boot"><div class="brand">RIVALRY</div><h2>Connection interrupted.</h2><p>${esc(e.message)}</p><button onclick="location.reload()">Try again</button></div>`;

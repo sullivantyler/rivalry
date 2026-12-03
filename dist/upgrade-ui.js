@@ -1,9 +1,11 @@
 import {renderMarketProfiles} from './market-profiles.js';
-import {weeklyEnvironments,environmentSummary} from './week-environments.js';
+import {weeklyEnvironments} from './week-environments.js';
 import { draftDayGrades } from './draft-day.js';
 import { renderDraftReview } from './draft-review-ui.js';
 import { boomReport, draftReport, rosterReport } from './league-intelligence.js';
 import { fetchMarkets } from './markets.js';
+import {teamIdentity} from './nfl-teams.js';
+import {nflWeek} from './week-refresh.js';
 import { linkedSnapshots, historyCoverage } from './history-data.js';
 
 export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, options, getState, rerender, get }) {
@@ -236,10 +238,11 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const archiveLeague = '1388739529300529152';
     const title = heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
     const decision = marketDecisions();
-    const weeks = [...new Set([...(state.games??[]).map(g=>g.week),+D.state.week,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
-    const week = weeks.includes(marketWeek)?marketWeek:+D.state.week;
+    const currentWeek=nflWeek(D);
+    const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
+    const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
     const tabs=[['slate','NFL slate'],['players','Player profiles & movement'],['accuracy','Forecast accuracy'],['manager','My matchup'],['archive','Forecast log']];
-    const controls='<div class="controls upgrade-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w]),week)+select('market-section','Explore',tabs,marketTab)+'</div>';
+    const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
     const head=title+controls;
     if(marketTab==='manager')return head+decision;
     if(marketTab==='archive')return head+(String(D.league.league_id)===String(archiveLeague)?'<market-forecast-ledger season="'+esc(season)+'"></market-forecast-ledger>':'<p class="panel-body">This permanent matchup log covers the connected production league.</p>');
@@ -254,17 +257,22 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const {T}=getState();
     const starters=(D.weeks[week-1]??[]).flatMap(row=>(row.starters??[]).map(id=>({id,team:D.players[id]?.team,manager:T.find(t=>t.id===row.roster_id)?.manager})));
     const value=n=>n==null?'Unavailable':f(n);
+    const badge=code=>{const team=teamIdentity(code);return '<span class="market-team"><span class="market-logo"><span class="market-logo-fallback">'+esc(team.abbr)+'</span>'+(team.logo?'<img src="'+esc(team.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span><span><strong>'+esc(team.name)+'</strong><small>'+esc(team.abbr)+'</small></span></span>';};
     const gameRow=g=>{
+      const gameDate=/^\d{4}-\d{2}-\d{2}$/.test(g.date)?new Date(g.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}):g.date;
       const observations=lines.rows.filter(r=>r.home===g.home&&r.away===g.away);
       const first=observations[0],last=observations.at(-1);
       const n=v=>new Date(v).toLocaleString();
       const movement=observations.length>1?'<p>First observed total '+value(first.total)+' on '+esc(n(first.observed))+'. Latest '+value(last.total)+' on '+esc(n(last.observed))+'. Home spread (positive favors home) '+value(first.spread)+' → '+value(last.spread)+'.</p>':first?'<p>One pregame observation · '+esc(n(first.observed))+'. Movement needs a second observation.</p>':'<p>'+ (lines.loading?'Checking recorded pregame lines.':lines.failed?'Pregame line history is unavailable.':'No pregame line observations for this game.')+'</p>';
       const explore='<button data-action="game-markets" data-home="'+esc(g.home)+'" data-away="'+esc(g.away)+'">Explore player markets</button>';
-      const comparisons=environments.filter(t=>[g.home,g.away].includes(t.team)).map(t=>'<p><b>'+esc(t.team)+'</b> · '+value(t.implied)+' implied points'+(t.average==null?'':' · '+f(t.average)+' scored per game across '+t.sample+' prior games')+'</p>').join('');
+      const comparisons=environments.filter(t=>[g.home,g.away].includes(t.team)).map(t=>'<div class="market-team-stat">'+badge(t.team)+'<div><strong>'+value(t.implied)+'</strong><small>Implied points</small></div><p>'+(t.average==null?'No completed-game average available':f(t.average)+' scored per game across '+t.sample+' prior games')+'</p></div>').join('');
       const players=starters.filter(p=>[g.away,g.home].includes(p.team==='LAR'?'LA':p.team));
-      return '<details class="slate-game"><summary><small>'+esc(g.date)+'</small><strong>'+esc(g.away)+' <i>at</i> '+esc(g.home)+'</strong><span>'+value(g.total)+'<small>game total</small></span></summary><div class="slate-body">'+comparisons+movement+explore+'<h3>League starters</h3>'+(players.length?players.map(p=>'<div class="slate-starter">'+playerLink(p.id)+'<span>'+esc(p.manager??'')+'</span></div>').join(''):'<p>No linked starters in this week’s lineups.</p>')+'</div></details>';
+      return '<details class="market-game" data-game-key="'+esc(week+'-'+g.away+'-'+g.home)+'"><summary><span class="market-game-date">'+esc(gameDate)+'<small>Week '+week+'</small></span><span class="market-matchup">'+badge(g.away)+'<span class="market-at">at</span>'+badge(g.home)+'</span><span class="market-total"><small>Game total</small><strong>'+value(g.total)+'</strong></span><span class="market-chevron" aria-hidden="true">⌄</span></summary><div class="market-game-details"><div class="market-team-stats">'+comparisons+'</div><div class="market-game-context"><div><small>Home spread · positive favors home</small><strong>'+value(g.spread)+'</strong></div><div><small>Home win chance · no-vig</small><strong>'+(g.homeWin==null?'Unavailable':pct(g.homeWin))+'</strong></div><div><small>Away win chance · no-vig</small><strong>'+(g.awayWin==null?'Unavailable':pct(g.awayWin))+'</strong></div></div><div class="market-movement"><h3>Line movement</h3>'+movement+'</div><div class="market-players"><div><h3>League starters</h3>'+explore+'</div>'+(players.length?players.map(p=>'<div class="slate-starter">'+playerLink(p.id)+'<span>'+esc(p.manager??'')+'</span></div>').join(''):'<p>No linked starters in this week’s lineups.</p>')+'</div></div></details>';
     };
-    return head+environmentSummary(environments,games,esc)+panel('Scoring environments',games.map(gameRow).join(''),'','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
+    const priced=environments.filter(t=>t.implied!=null),featured=[priced[0],priced.at(-1)].filter(Boolean);
+    const favorite=games.filter(g=>Number.isFinite(g.spread)&&g.spread!==0).sort((a,b)=>Math.abs(b.spread)-Math.abs(a.spread))[0];
+    const leads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
+    return head+leads+panel('Scoring environments','<div class="market-slate">'+games.map(gameRow).join('')+'</div>','','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
   }
   function change(target) {
     if (target.id === 'draft-replay-pick') { replayPick = +target.value; rerender(['draft']); return true; }
@@ -288,6 +296,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     rerender(['draft', 'market']);
   }
   function focusGame(home,away){gameFocus={home,away};marketTab='players';rerender(['market']);}
-  return { focusGame, boom, draft, roster, market, change, retry };
+  function currentWeek(){marketWeek=0;gameFocus=null;rerender(['market']);}
+  function resetLeague(){marketWeek=0;marketTab='slate';gameFocus=null;exchange=null;exchangeAt=0;}
+  return { focusGame, currentWeek, resetLeague, boom, draft, roster, market, change, retry };
 }
 
