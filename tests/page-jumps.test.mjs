@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activeJumpIndex, jumpItems, jumpPageFromHash, jumpSelector, revealCurrentRoute, tableScrollHint } from '../dist/page-jumps.js';
+import { activeJumpIndex, jumpItems, jumpPageFromHash, jumpSelector, publicPage, revealCurrentRoute, tableScrollHint } from '../dist/page-jumps.js';
 
 test('long analytics pages receive stable, readable subsection links', () => {
   const items = jumpItems('roster', ['Roster strength', 'Lineup and depth', 'Drafted roster vs current roster']);
@@ -40,10 +40,13 @@ test('visible subsection follows the last heading above the sticky navigation', 
 });
 
 test('direct section links identify only supported pages', () => {
-  assert.equal(jumpPageFromHash('#section-draft-3'), 'draft');
+  assert.equal(jumpPageFromHash('#section-draft-3'), null);
   assert.equal(jumpPageFromHash('#section-players-2'), 'players');
   assert.equal(jumpPageFromHash('#section-trades-3'), null);
   assert.equal(jumpPageFromHash('#section-draft-0'), null);
+  assert.equal(jumpSelector('draft'), null);
+  assert.equal(publicPage('draft'), 'roster');
+  assert.equal(publicPage('boom'), 'boom');
 });
 
 test('table hint requires actual remaining horizontal overflow', () => {

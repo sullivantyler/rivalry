@@ -1,6 +1,5 @@
 const sections = {
   roster: { selector: '.panel-head h2', minimum: 3 },
-  draft: { selector: '.panel-head h2', minimum: 3 },
   lab: { selector: '.title-outlook h2, .panel-head h2', minimum: 3 },
   history: { selector: '.panel-head h2', minimum: 3 },
   profile: { selector: '.panel-head h2', minimum: 3 },
@@ -23,6 +22,10 @@ const shortLabels = new Map([
 
 export function jumpSelector(page) {
   return sections[page]?.selector ?? null;
+}
+
+export function publicPage(page) {
+  return page === 'draft' ? 'roster' : page;
 }
 
 export function jumpPageFromHash(hash) {

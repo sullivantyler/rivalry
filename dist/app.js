@@ -1,5 +1,5 @@
 import {makeCourtside} from './courtside.js';
-import {installPageUsability,jumpPageFromHash,revealCurrentRoute} from './page-jumps.js';
+import {installPageUsability,jumpPageFromHash,publicPage,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
 import {weeklyBoard, weeklyShare} from "./weekly-board.js";
@@ -115,7 +115,6 @@ const pages = [
   ["matchups", "⚑", "Matchup center"],
   ["lab", "⤨", "Weekly Scenarios"],
   ["roster", "◉", "Current Teams"],
-  ["draft", "◇", "Draft Intelligence"],
   ["boom", "✦", "Boom Tracker"],
   ["market", "▥", "Market Intelligence"],
   ["rivalries", "⇄", "Rivalry atlas"],
@@ -384,7 +383,7 @@ function leagueSelector() {
 }
 const sections = [
   ["Game week", ["overview", "matchups", "market", "lab"]],
-  ["Front office", ["roster", "trades", "draft", "players", "boom"]],
+  ["Front office", ["roster", "trades", "players", "boom"]],
   ["League", ["standings", "managers", "rivalries", "history"]],
 ];
 function navigation(compact = false) {
@@ -404,6 +403,7 @@ let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
 function shell(){
+ page=publicPage(page);
  const pageChanged = renderedPage !== page;
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  removePageUsability?.();
@@ -612,7 +612,7 @@ function profile() {
       .map((x) => ({ t: x, games: t.games.filter((g) => g.opponent === x.id) }))
       .filter((x) => x.games.length)
       .sort((a, b) => b.games.length - a.games.length);
-  return `<button class="text-button back" data-page="managers">All managers</button><div class="profile-head">${avatar(t, true)}<div><div class="eyebrow">MANAGER DNA / ${esc(t.manager)}</div><h1>${esc(t.name)}</h1><span class="muted">${record(t)} · ${esc(D.league.name)}</span></div></div><div class="profile-actions"><div class="controls"><button data-page="roster">Current team</button><button data-page="draft">Draft history</button><button data-page="boom">Boom Tracker</button></div></div><div class="stats">${stat("Scoring strength", pct(t.ap), "All-play win rate", "lime")}${stat("Expected wins", f(t.expected), `${f(t.wins + 0.5 * t.ties)} actual win-equivalents`)}${stat("Consistency", f(t.volatility), "Scoring standard deviation · lower is steadier")}${stat("Lineup efficiency", e.rate === null ? "Unavailable" : pct(e.rate), `${e.valid} verified weeks · hindsight only`)}</div><div class="split">${panel(
+  return `<button class="text-button back" data-page="managers">All managers</button><div class="profile-head">${avatar(t, true)}<div><div class="eyebrow">MANAGER DNA / ${esc(t.manager)}</div><h1>${esc(t.name)}</h1><span class="muted">${record(t)} · ${esc(D.league.name)}</span></div></div><div class="profile-actions"><div class="controls"><button data-page="roster">Current team</button><button data-page="boom">Boom Tracker</button></div></div><div class="stats">${stat("Scoring strength", pct(t.ap), "All-play win rate", "lime")}${stat("Expected wins", f(t.expected), `${f(t.wins + 0.5 * t.ties)} actual win-equivalents`)}${stat("Consistency", f(t.volatility), "Scoring standard deviation · lower is steadier")}${stat("Lineup efficiency", e.rate === null ? "Unavailable" : pct(e.rate), `${e.valid} verified weeks · hindsight only`)}</div><div class="split">${panel(
     "A season in scores",
     `<div class="panel-body">${spark(
       t.games.map((g) => g.points),
