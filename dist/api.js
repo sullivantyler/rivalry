@@ -153,11 +153,16 @@ export async function discoverHistory(league) {
   let current = league;
   while (
     current.previous_league_id &&
-    chain.length < 12 &&
+    chain.length < 100 &&
     !seen.has(current.previous_league_id)
   ) {
-    const previous = await get("league/" + current.previous_league_id);
-    if (!previous?.league_id) break;
+    let previous;
+    try { previous = await get("league/" + current.previous_league_id); }
+    catch { /* Keep the known link visible as missing coverage. */ }
+    if (!previous?.league_id) {
+      chain.push({league_id:current.previous_league_id,season:'Unknown',name:'Unavailable linked season',settings:{},unavailable:true});
+      break;
+    }
     chain.push(previous);
     seen.add(previous.league_id);
     current = previous;

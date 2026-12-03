@@ -31,6 +31,7 @@ import {
   duel,
 } from "./analytics.js";
 import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
+import { linkedSnapshots, historyCoverage, ownerMeetings } from './history-data.js';
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(
@@ -79,6 +80,10 @@ let D,
   baseline = null,
   busy = false,
   history = [],
+  primaryLeagueId = null,
+  historyLoading = false,
+  historyFailures = new Map(),
+  historyGeneration = 0,
   bookmarks = [],
   myOwner = null,
   onboarding = true,
@@ -120,7 +125,7 @@ const pages = [
 ];
 const upgrade = makeUpgradeUI({
   esc, f, pct, panel, heading, player: (id) => player(id), teamLink, options, get,
-  getState: () => ({ D, T, asOf, selected, archives }),
+  getState: () => ({ D, T, asOf, selected, archives, history }),
   rerender: (pages) => { if (pages.includes(page)) shell(); },
 });
 const team = (id) => T.find((t) => t.id === Number(id));
@@ -408,7 +413,7 @@ function shell(){
  revealCurrentRoute(document.querySelector('.section-nav'));
  renderedPage = page;
  const sectionPage=jumpPageFromHash(location.hash);
- if(pageChanged && sectionPage && sectionPage!==page) history.replaceState(null,'',location.pathname+location.search);
+ if(pageChanged && sectionPage && sectionPage!==page) window.history.replaceState(null,'',location.pathname+location.search);
  if(pageChanged && sectionPage!==page) window.scrollTo({top:0,left:0,behavior:'instant'});
  if(sectionPage===page && handledSectionHash!==location.hash){
    const hash=location.hash;
@@ -416,6 +421,7 @@ function shell(){
    requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'}));
  }
  if(!pageChanged&&oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
+ if(['history','rivalries','boom','draft'].includes(page)&&!historyLoading&&history.some(l=>!archives.has(l.league_id)&&!historyFailures.has(l.league_id))) void ensureHistoricalSeasons();
 }
 window.addEventListener('hashchange',()=>{
  const linkedPage=jumpPageFromHash(location.hash);
@@ -849,11 +855,12 @@ function simulationResults() {
 function rivalries() {
   const t = team(selected),
     op = team(other),
-    meetings = t.games.filter((g) => g.opponent === op.id),
+    meetings = ownerMeetings(history, archives, t.owner_id, op.owner_id),
+    coverage = historyCoverage(history, archives),
     delta = meetings.reduce((s, g) => s + g.points - g.against, 0);
   const heat = T.map((a) =>
     T.map((b) =>
-      a.id === b.id ? null : a.games.filter((g) => g.opponent === b.id),
+      a.id === b.id ? null : ownerMeetings(history, archives, a.owner_id, b.owner_id),
     ),
   );
   return (
@@ -861,7 +868,7 @@ function rivalries() {
       "Some matchups mean more.",
       "A rivalry atlas made from actual meetings, margins, and unanswered business.",
     ) +
-    `<div class="controls"><label>Manager<select id="lab-team">${options()}</select></label><span>vs.</span><label>Rival<select id="donor">${options(other)}</select></label></div><section class="hero"><div class="hero-copy"><span class="eyebrow lime">THE HEAD-TO-HEAD FILE</span><h2>${esc(t.manager)} <span class="muted">vs.</span><br>${esc(op.manager)}</h2><p>${meetings.length} completed regular-season meetings in this season. ${meetings.length ? `${f(Math.abs(delta))} cumulative points separate these teams.` : "Their next meeting is a blank page."}</p><span class="badge">${meetings.filter((g) => g.result === 1).length} WINS · ${meetings.filter((g) => g.result === 0).length} LOSSES · ${meetings.filter((g) => g.result === 0.5).length} TIES</span></div><div class="hero-chart">${meetings.map((g) => `<div class="match"><div class="eyebrow">WEEK ${g.week}</div><div class="match-line"><span>${f(g.points, 2)} — ${f(g.against, 2)}</span><button class="text-button" data-match="${g.week}:${g.raw.matchup_id}">See the receipts ↗</button></div></div>`).join("") || "<p>No completed meetings in the selected window.</p>"}</div></section>${panel("The league relationship map", `<div class="panel-body"><p style="font-size:11px">Rows face columns. Each square shows wins–losses–ties. Select any square to open that rivalry.</p><div class="table-wrap"><table><thead><tr><th>Manager</th>${T.map((t) => `<th title="${esc(t.name)}">${esc(t.manager.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>${heat.map((row, i) => `<tr><td style="text-align:left">${esc(T[i].manager)}</td>${row.map((g, j) => `<td style="padding:5px">${g === null ? '<span class="muted">—</span>' : `<button class="heat-cell" data-rival="${T[i].id}:${T[j].id}" style="background:${g.length ? (g.filter((x) => x.result === 1).length > g.filter((x) => x.result === 0).length ? "#38492b" : "#302b26") : "#20241f"}" aria-label="${esc(T[i].manager)} versus ${esc(T[j].manager)}">${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`, "", "The atlas follows the selected season and completed-week window. Historic seasons can be loaded from the time machine; usernames are linked by stable Sleeper owner IDs, never by display-name guesses.")}`
+    `<div class="controls"><label>Manager<select id="lab-team">${options()}</select></label><span>vs.</span><label>Rival<select id="donor">${options(other)}</select></label></div><p>${coverage.loaded} of ${coverage.total} linked seasons loaded${coverage.missing.length ? '; records may be incomplete: ' + coverage.missing.map(l=>esc(l.season)).join(', ') : ''}.</p><section class="hero"><div class="hero-copy"><span class="eyebrow lime">THE HEAD-TO-HEAD FILE</span><h2>${esc(t.manager)} <span class="muted">vs.</span><br>${esc(op.manager)}</h2><p>${meetings.length} completed regular-season meetings in loaded seasons. ${meetings.length ? `${f(Math.abs(delta))} cumulative points separate these teams.` : "No recorded meetings in loaded seasons."}</p><span class="badge">${meetings.filter((g) => g.result === 1).length} WINS · ${meetings.filter((g) => g.result === 0).length} LOSSES · ${meetings.filter((g) => g.result === 0.5).length} TIES</span></div><div class="hero-chart">${meetings.map((g) => `<div class="match"><div class="eyebrow">${esc(g.season)} · WEEK ${g.week}</div><div class="match-line"><span>${f(g.points, 2)} — ${f(g.against, 2)}</span><button class="text-button" data-season="${esc(g.leagueId)}">Explore season ↗</button></div></div>`).join("") || "<p>No completed meetings in loaded seasons.</p>"}</div></section>${panel("The league relationship map", `<div class="panel-body"><p style="font-size:11px">Rows face columns. Each square shows wins–losses–ties across loaded seasons. Select any square to open that rivalry.</p><div class="table-wrap"><table><thead><tr><th>Manager</th>${T.map((t) => `<th title="${esc(t.name)}">${esc(t.manager.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>${heat.map((row, i) => `<tr><td style="text-align:left">${esc(T[i].manager)}</td>${row.map((g, j) => `<td style="padding:5px">${g === null ? '<span class="muted">—</span>' : `<button class="heat-cell" data-rival="${T[i].id}:${T[j].id}" style="background:${g.length ? (g.filter((x) => x.result === 1).length > g.filter((x) => x.result === 0).length ? "#38492b" : "#302b26") : "#20241f"}" aria-label="${esc(T[i].manager)} versus ${esc(T[j].manager)}">${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`, "", "Records join managers by Sleeper owner ID. Only completed regular-season games from loaded linked seasons count.")}`
   );
 }
 function tradeReport(t) {
@@ -1076,7 +1083,34 @@ function toast(text) {
     4500,
   );
 }
-async function sync(id = D.league.league_id) {
+async function ensureHistoricalSeasons(retry = false) {
+  if (historyLoading || !primaryLeagueId) return;
+  historyLoading = true;
+  const generation = historyGeneration, chain = [...history];
+  if (retry) historyFailures.clear();
+  try {
+    for (const league of chain) {
+      const id = league.league_id;
+      if (archives.has(id) || historyFailures.has(id)) continue;
+      try {
+        const data = await loadLeague(id);
+        if (generation !== historyGeneration) return;
+        if (data.league.league_id !== id) throw Error('Sleeper returned a different league');
+        archives.set(id, data);
+      } catch (error) {
+        if (generation !== historyGeneration) return;
+        historyFailures.set(id, error.message);
+      }
+      if (page === 'history' || page === 'rivalries' || page === 'boom' || page === 'draft') shell();
+    }
+  } finally {
+    if (generation === historyGeneration) {
+      historyLoading = false;
+      if (page === 'history' || page === 'rivalries' || page === 'boom' || page === 'draft') shell();
+    }
+  }
+}
+async function sync(id = primaryLeagueId || D.league.league_id) {
   if (busy) return;
   busy = true;
   const previous = D;
@@ -1098,13 +1132,19 @@ async function sync(id = D.league.league_id) {
       JSON.stringify(pairs(previous.weeks[index] ?? []).map((pair) => pair.map((row) =>
         [row.matchup_id, row.roster_id]))));
     const priorLocks = locks, priorWeek = scenarioWeek;
-    const changedLeague = next.league.league_id !== previous.league.league_id;
+    const changedLeague = next.league.league_id !== primaryLeagueId;
+    const changedView = next.league.league_id !== previous.league.league_id;
+    historyGeneration++;
+    historyLoading = false;
+    historyFailures.clear();
+    if (changedLeague) archives.clear();
+    primaryLeagueId = next.league.league_id;
     history = linked;
     D = next;
     archives.set(D.league.league_id, D);
     asOf = completed(D);
     matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
-    if(changedLeague){
+    if(changedView){
       selected=0;other=0;page='overview';view='actual';search='';
       myOwner=saved('rivalry-manager:'+id,null);
       bookmarks=saved('rivalry-bookmarks:'+id,[]);
@@ -1195,25 +1235,21 @@ document.addEventListener("click", async (e) => {
   } else if (d.season) {
     if (busy) return;
     $("#dialog").close();
-    if (archives.has(d.season)) {
+    if (history.some((l) => l.league_id === d.season) && archives.has(d.season)) {
       const cached = archives.get(d.season);
-      if (!history.some((l) => l.league_id === d.season)) {
-        busy = true;
-        try {
-          history = await discoverHistory(cached.league);
-        } catch {
-          history = [cached.league];
-        } finally {
-          busy = false;
-        }
-      }
       D = cached;
       asOf = completed(D);
       matchWeek = asOf;
+      selected = 0;
+      other = 0;
       recompute();
       shell();
       toast("Historical snapshot loaded · " + D.league.season);
-    } else await sync(d.season);
+    } else if (history.some((l) => l.league_id === d.season)) {
+      await ensureHistoricalSeasons(true);
+      if (archives.has(d.season)) document.querySelector(`[data-season="${d.season}"]`)?.click();
+      else toast('This historical season is unavailable from Sleeper.');
+    }
   } else if (d.bookmark) {
     bookmarks = bookmarks.includes(d.bookmark)
       ? bookmarks.filter((x) => x !== d.bookmark)
@@ -1244,11 +1280,13 @@ document.addEventListener("click", async (e) => {
         onboarding=false;selectorMessage='';shell();
         break;
       case "sample-league":
+        historyGeneration++;historyFailures.clear();archives.clear();archives.set(sampleLeague.league.league_id,sampleLeague);history=[sampleLeague.league];primaryLeagueId=sampleLeague.league.league_id;
         D=sampleLeague;myOwner=saved('rivalry-manager:'+D.league.league_id,null);selected=0;other=0;bookmarks=saved('rivalry-bookmarks:'+D.league.league_id,[]);projectionPack=saved('rivalry-projections:'+D.league.league_id,null);
         asOf=completed(D);matchWeek=Math.min(18,Number(D.league.settings.leg)||asOf||1);
         recompute();page='overview';onboarding=false;hasActiveLeague=true;
         save('rivalry-last-id',D.league.league_id);
         shell();
+        discoverHistory(D.league).then(linked=>{if(primaryLeagueId===sampleLeague.league.league_id){history=linked;shell();}}).catch(()=>{});
         break;
       case "myteam":
         modal(
@@ -1283,33 +1321,10 @@ document.addEventListener("click", async (e) => {
         break;
       case "history":
         {
-          busy = true;
-          b.disabled = true;
-          try {
-            let l = D.league;
-            const found = [l],
-              seen = new Set([l.league_id]);
-            while (
-              l.previous_league_id &&
-              found.length < 12 &&
-              !seen.has(l.previous_league_id)
-            ) {
-              toast("Discovering season history…");
-              l = await get("league/" + l.previous_league_id);
-              if (!l) break;
-              seen.add(l.league_id);
-              found.push(l);
-            }
-            history = found;
-            toast(`Found ${found.length} linked seasons.`);
-          } catch (e) {
-            toast("Historical discovery failed: " + e.message);
-          } finally {
-            busy = false;
-            shell();
-          }
+          await ensureHistoricalSeasons(true);
+          toast(`Loaded ${historyCoverage(history, archives).loaded} of ${historyCoverage(history, archives).total} linked seasons.`);
+          break;
         }
-        break;
       case "saved":
         modal(
           "Your saved moments.",
@@ -1488,22 +1503,11 @@ try {
   sampleLeague=D;
   asOf = completed(D);
   matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
+  history = [D.league];
   archives.set(D.league.league_id, D);
-  try {
-    const index = await (await fetch("./data/history.json")).json();
-    history = index;
-    await Promise.all(
-      index
-        .filter((l) => l.league_id !== D.league.league_id)
-        .map(async (l) => {
-          const r = await fetch("./data/" + l.league_id + ".json");
-          if (r.ok) archives.set(l.league_id, await r.json());
-        }),
-    );
-  } catch {}
   recompute();
   const last = saved('rivalry-last-id', null);
-  if(last === D.league.league_id){onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();}
+  if(last === D.league.league_id){primaryLeagueId=last;onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();discoverHistory(D.league).then(linked=>{if(primaryLeagueId===last){history=linked;shell();}}).catch(()=>{});}
   shell();
   if(last && last !== D.league.league_id) await sync(last);
   setInterval(() => {
@@ -1512,6 +1516,7 @@ try {
       !onboarding && hasActiveLeague &&
       !busy &&
       !$("#dialog").open &&
+      D.league.league_id === primaryLeagueId &&
       asOf === completed(D)
     )
       sync();
@@ -1618,10 +1623,10 @@ function duelPanel(pair) {
 
 function archivePanel() {
   if (!history.length) return "";
+  const coverage = historyCoverage(history, archives);
   const aggregates = new Map();
-  for (const l of history) {
-    const data = archives.get(l.league_id);
-    if (!data) continue;
+  for (const data of linkedSnapshots(history, archives)) {
+    const l = data.league;
     const end = Math.min(
       completed(data),
       (l.settings.playoff_week_start || 19) - 1,
@@ -1663,7 +1668,7 @@ function archivePanel() {
             " SEASON</span><strong>" +
             (fin ? "♛" : "◷") +
             "</strong><p>" +
-            (fin
+            (!d ? 'Season data unavailable' : fin
               ? esc(u?.display_name || "Roster " + fin.w)
               : "Champion not verified") +
             '</p><button class="text-button" data-season="' +
@@ -1695,7 +1700,7 @@ function archivePanel() {
         .join("") +
       "</tbody></table></div>",
     "",
-    "Loaded seasons only. Regular-season career totals are joined by stable owner ID. Championships require a recorded winner in the title-game bracket; no inferred titles. Raw points across seasons are descriptive, since scoring rules can change.",
+    `${coverage.loaded} of ${coverage.total} linked seasons loaded${coverage.missing.length ? '; missing: ' + coverage.missing.map(l=>esc(l.season)).join(', ') : ''}. Career totals include loaded seasons only and join managers by stable owner ID. Championships require a recorded title-game winner. Raw points across seasons are descriptive because scoring rules can change.`,
   );
 }
 

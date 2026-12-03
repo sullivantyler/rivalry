@@ -4,6 +4,7 @@ import { draftDayGrades } from './draft-day.js';
 import { renderDraftReview } from './draft-review-ui.js';
 import { boomReport, draftReport, rosterReport } from './league-intelligence.js';
 import { fetchMarkets } from './markets.js';
+import { linkedSnapshots, historyCoverage } from './history-data.js';
 
 export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, options, getState, rerender, get }) {
   let threshold = 30, bench = false, boomManager = 0, marketWeek = 0;
@@ -22,14 +23,14 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   const select = (id, label, values, selected) => '<label>' + label + '<select id="' + id + '">' +
     values.map(([value, title]) => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + esc(title) + '</option>').join('') + '</select></label>';
   function boom() {
-    const { D, asOf, T, archives } = getState();
+    const { D, asOf, T, archives, history } = getState();
     const rows = boomReport(D, asOf, threshold, bench);
     const events = rows.filter((row) => !boomManager || row.id === boomManager)
       .flatMap((row) => row.events.map((event) => ({ ...event, manager: row.id })))
       .sort((a, b) => b.week - a.week || b.points - a.points);
     const playerCounts = new Map();
     events.forEach(({ id }) => playerCounts.set(id, (playerCounts.get(id) ?? 0) + 1));
-    const historical = [...archives.values()].filter((archive) => archive.league.league_id !== D.league.league_id)
+    const historical = linkedSnapshots(history, archives).filter((archive) => archive.league.league_id !== D.league.league_id)
       .map((archive) => {
         const end = Number(archive.league.settings.last_scored_leg ?? 0);
         return { archive, end, rows: boomReport(archive, end, threshold, bench).filter((row) => row.games).slice(0, 3) };
@@ -44,7 +45,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       '<div class="split">' + panel('Game log', events.length ? table(['Week', 'Manager', 'Player', 'Points', 'Team total', 'Result', 'Boom points needed for win'],
         events.map((row) => [row.week, managerLink(row.manager), playerLink(row.id), f(row.points, 2), f(row.teamPoints), row.result != null ? ['Loss', 'Tie', 'Win'][row.result * 2] : '—', row.decisive ? 'Yes, collectively' : '—'])) : '<p class="panel-body">No performances match these filters.</p>') +
       panel('Player leaders', table(['Player', 'Performances'], [...playerCounts].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, count]) => [playerLink(id), count]))) + '</div>' +
-      panel('Season leaders', table(['Season', 'Manager', 'Performances', 'Boom weeks / covered'],
+      panel('Season leaders', '<p class="panel-body">' + historyCoverage(history,archives).loaded + ' of ' + historyCoverage(history,archives).total + ' linked seasons loaded. Only available seasons appear below.</p>' + table(['Season', 'Manager', 'Performances', 'Boom weeks / covered'],
         historical.flatMap(({ archive, rows }) => rows.map((row) => {
           const owner = archive.rosters.find((r) => r.roster_id === row.id)?.owner_id;
           const manager = archive.users.find((u) => u.user_id === owner)?.display_name;
@@ -109,7 +110,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       '<p class="panel-body">No verified pre-draft ranking snapshot covers this draft.</p>';
     const owner = D.rosters.find(r => r.roster_id === selected)?.owner_id;
     const seasons = [];
-    for (const data of getState().archives.values()) {
+    for (const data of linkedSnapshots(getState().history, getState().archives)) {
       if (!owner || Number(data.league.season) > Number(D.league.season)) continue;
       const roster = data.rosters.find(r => r.owner_id === owner);
       if (!roster) continue;
