@@ -1,4 +1,24 @@
 /* Navigation and presentation refinements shared by the existing screens. */
+.league-selector { min-height: 100dvh; padding: clamp(26px, 5vw, 70px); background: radial-gradient(circle at 75% 10%, #352047, transparent 40%), #0b0c12; }
+.selector-brand { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 26px; font-weight: 900; font-style: italic; }
+.selector-layout { max-width: 1100px; margin: clamp(50px, 9vh, 130px) auto 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(30px, 6vw, 85px); align-items: start; }
+.selector-layout h1 { font-size: clamp(38px, 5vw, 66px); margin: 12px 0 22px; }
+.selector-layout > div > p { max-width: 440px; color: #bdb8c8; }
+.selector-panel { padding: clamp(20px, 3vw, 35px); background: #191a24; border: 1px solid #434052; border-radius: 20px; box-shadow: 0 25px 60px #0005; }
+.selector-methods { display: grid; gap: 22px; }
+.selector-methods form { margin: 0; }
+.selector-methods label { display: block; margin-bottom: 9px; color: #eee8f5; font-weight: 650; }
+.selector-input { display: flex; gap: 8px; }
+.selector-input input { flex: 1; min-width: 0; background: #11121a; }
+.selector-input button { white-space: nowrap; }
+#selector-status { min-height: 24px; margin: 18px 0 0; font-size: 14px; color: #d1bbeb; }
+.selector-results { border-top: 1px solid #393342; margin-top: 22px; padding-top: 20px; }
+.selector-results h2 { font-size: 15px; margin-bottom: 10px; }
+.selector-results button { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 7px; text-align: left; background: #242331; border-color: #3c394b; }
+.selector-results button span { color: #bdb7c9; font-size: 13px; }
+.selector-footer { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid #393342; margin-top: 24px; padding-top: 18px; }
+.selector-footer button { background: transparent; color: #d9b9ff; }
+@media (max-width: 760px) { .league-selector { padding: 24px 17px 50px; } .selector-layout { display: block; margin-top: 66px; } .selector-layout h1 { font-size: 38px; } .selector-panel { margin-top: 32px; padding: 20px 16px; } .selector-input { flex-direction: column; } .selector-input button { min-height: 44px; } }
 .page-jumps {
   position: sticky;
   top: 76px;

@@ -30,7 +30,7 @@ import {
   outcome,
   duel,
 } from "./analytics.js";
-import { loadLeague, completed, get, discoverHistory } from "./api.js";
+import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(
@@ -66,6 +66,7 @@ const saved = (k, fallback) => {
     } catch {}
   };
 let D,
+  sampleLeague,
   T = [],
   page = jumpPageFromHash(location.hash) || "overview",
   view = "actual",
@@ -78,8 +79,13 @@ let D,
   baseline = null,
   busy = false,
   history = [],
-  bookmarks = saved("rivalry-bookmarks", []),
-  myOwner = saved("rivalry-manager", null),
+  bookmarks = [],
+  myOwner = null,
+  onboarding = true,
+  hasActiveLeague = false,
+  selectorMessage = '',
+  lookupResults = [],
+  recentLeagues = saved('rivalry-recent-leagues', []),
   search = "",
   swing = 5,
   rooting = [],
@@ -92,7 +98,7 @@ let D,
   tradeFilter = "all",
   rootingGoal = "auto",
   forecastModel = "adaptive",
-  projectionPack = saved("rivalry-projections", null),
+  projectionPack = null,
   projectionManager = 0,
   projectionCSV = "",
   projectionWorker = null,
@@ -206,7 +212,7 @@ document.addEventListener("click", (e) => {
   if (action === "projection-clear") {
     projectionWorker?.terminate();
     projectionPack = null;
-    save("rivalry-projections", null);
+    save('rivalry-projections:'+D.league.league_id, null);
     shell();
   }
   if (action === "projection-save")
@@ -244,7 +250,7 @@ document.addEventListener("click", (e) => {
         league: D.league.league_id,
         at: new Date().toISOString(),
       };
-      save("rivalry-projections", projectionPack);
+      save('rivalry-projections:'+D.league.league_id, projectionPack);
       $("#dialog").close();
       shell();
       toast("Projection file validated. Actual scores remain separate.");
@@ -367,6 +373,10 @@ function recompute() {
   scenarioWorker = null;
   simulationBusy = false;
 }
+function leagueSelector() {
+  const recent = recentLeagues.filter((league) => league?.id && league?.name).slice(0, 5);
+  return `<main id="main" class="league-selector"><div class="selector-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>RIVALRY</div><div class="selector-layout"><div><span class="eyebrow">YOUR LEAGUE STARTS HERE</span><h1>Find your league.</h1><p>Enter your Sleeper username to choose from your 2026 NFL leagues, or import a league by ID. No account or password needed.</p></div><div class="selector-panel"><div class="selector-methods"><form id="username-form"><label for="sleeper-username">Sleeper username</label><div class="selector-input"><input id="sleeper-username" autocomplete="username" required placeholder="Your Sleeper username"><button class="primary" type="submit" ${busy?'disabled':''}>Find leagues</button></div></form><form id="import-form"><label for="league-id">Sleeper league ID</label><div class="selector-input"><input id="league-id" inputmode="numeric" pattern="[0-9]{15,22}" required placeholder="Numeric league ID"><button type="submit" ${busy?'disabled':''}>Import by ID</button></div></form></div><p id="selector-status" role="status">${esc(selectorMessage)}</p>${lookupResults.length?`<div class="selector-results"><h2>Choose a league</h2>${lookupResults.map((l)=>`<button data-import-league="${esc(l.league_id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${Number(l.total_rosters)||0} teams · ${esc(l.status||'Unknown status')}</span></button>`).join('')}</div>`:''}${recent.length?`<div class="selector-results"><h2>Recent leagues</h2>${recent.map((l)=>`<button data-import-league="${esc(l.id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${esc(l.id)}</span></button>`).join('')}</div>`:''}<div class="selector-footer"><button data-action="sample-league">Explore the sample league</button>${hasActiveLeague?'<button data-action="cancel-selector">Back to league</button>':''}</div></div></div></main>`;
+}
 const sections = [
   ["Game week", ["overview", "matchups", "market", "lab"]],
   ["Front office", ["roster", "trades", "draft", "players", "boom"]],
@@ -384,7 +394,7 @@ function navigation(compact = false) {
       '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
   }).join('');
 }
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy})});
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -392,6 +402,7 @@ function shell(){
  const pageChanged = renderedPage !== page;
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  removePageUsability?.();
+ if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
  removePageUsability=installPageUsability(document.querySelector('#main'),page);
  revealCurrentRoute(document.querySelector('.section-nav'));
@@ -1071,7 +1082,7 @@ async function sync(id = D.league.league_id) {
   const previous = D;
   shell();
   try {
-    const next = await loadLeague(id, (text) => toast(text));
+    const next = await loadLeague(id, (text) => { if(onboarding){selectorMessage=text;const status=$('#selector-status');if(status)status.textContent=text;}else toast(text); });
     let linked;
     try {
       linked = await discoverHistory(next.league);
@@ -1087,24 +1098,33 @@ async function sync(id = D.league.league_id) {
       JSON.stringify(pairs(previous.weeks[index] ?? []).map((pair) => pair.map((row) =>
         [row.matchup_id, row.roster_id]))));
     const priorLocks = locks, priorWeek = scenarioWeek;
+    const changedLeague = next.league.league_id !== previous.league.league_id;
     history = linked;
     D = next;
     archives.set(D.league.league_id, D);
     asOf = completed(D);
     matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
+    if(changedLeague){
+      selected=0;other=0;page='overview';view='actual';search='';
+      myOwner=saved('rivalry-manager:'+id,null);
+      bookmarks=saved('rivalry-bookmarks:'+id,[]);
+      projectionPack=saved('rivalry-projections:'+id,null);projectionManager=0;projectionCSV='';
+    }
     save("rivalry-last-id", id);
+    recentLeagues=[{id,name:D.league.name,season:D.league.season},...recentLeagues.filter((league)=>league.id!==id)].slice(0,5);
+    save('rivalry-recent-leagues',recentLeagues);
     recompute();
-    if (unchangedSchedule) {
+    if (unchangedSchedule && !changedLeague) {
       locks = priorLocks;
       scenarioWeek = priorWeek;
     }
+    onboarding=false;hasActiveLeague=true;selectorMessage='';lookupResults=[];
     if (page === "lab") runScenario();
     toast("League synchronized. All calculations rebuilt from Sleeper.");
   } catch (e) {
     D = previous;
-    toast(
-      `Sync failed: ${e.message}. The timestamped snapshot remains visible.`,
-    );
+    if(onboarding)selectorMessage=`Import failed: ${e.message}`;
+    else toast(`Sync failed: ${e.message}. The timestamped snapshot remains visible.`);
   } finally {
     busy = false;
     shell();
@@ -1121,6 +1141,7 @@ document.addEventListener("click", async (e) => {
   if (!b) return;
   const d = b.dataset;
   if(d.uiTarget){document.getElementById(d.uiTarget)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});return;}
+  if(d.importLeague){selectorMessage='Importing league…';await sync(d.importLeague);return;}
   if (d.action === "share-weekly") {
     const summary=weeklyShare(rooting,completed(D)+scenarioWeek+1,D.league.name,name);
     try {await navigator.clipboard.writeText(summary); toast("Weekly rooting guide copied.");}
@@ -1197,7 +1218,7 @@ document.addEventListener("click", async (e) => {
     bookmarks = bookmarks.includes(d.bookmark)
       ? bookmarks.filter((x) => x !== d.bookmark)
       : [...bookmarks, d.bookmark];
-    save("rivalry-bookmarks", bookmarks);
+    save('rivalry-bookmarks:'+D.league.league_id, bookmarks);
     shell();
   } else if (d.action) {
     switch (d.action) {
@@ -1217,10 +1238,17 @@ document.addEventListener("click", async (e) => {
         method();
         break;
       case "import":
-        modal(
-          "Bring your league to life.",
-          `<p>Enter a Sleeper NFL league ID. Scores, managers, settings, transactions, and available historical links are imported automatically.</p><form id="import-form"><label for="league-id">Sleeper league ID</label><input id="league-id" inputmode="numeric" pattern="[0-9]{15,22}" required value="${esc(D.league.league_id)}"><button class="primary" type="submit">Import league ↗</button></form>`,
-        );
+        onboarding=true;selectorMessage='';lookupResults=[];shell();window.scrollTo(0,0);
+        break;
+      case "cancel-selector":
+        onboarding=false;selectorMessage='';shell();
+        break;
+      case "sample-league":
+        D=sampleLeague;myOwner=saved('rivalry-manager:'+D.league.league_id,null);selected=0;other=0;bookmarks=saved('rivalry-bookmarks:'+D.league.league_id,[]);projectionPack=saved('rivalry-projections:'+D.league.league_id,null);
+        asOf=completed(D);matchWeek=Math.min(18,Number(D.league.settings.leg)||asOf||1);
+        recompute();page='overview';onboarding=false;hasActiveLeague=true;
+        save('rivalry-last-id',D.league.league_id);
+        shell();
         break;
       case "myteam":
         modal(
@@ -1232,7 +1260,7 @@ document.addEventListener("click", async (e) => {
         selected = Number($("#my-manager").value);
         rooting = [];
         myOwner = team(selected)?.owner_id;
-        save("rivalry-manager", myOwner);
+        save('rivalry-manager:'+D.league.league_id, myOwner);
         page = "profile";
         $("#dialog").close();
         shell();
@@ -1426,10 +1454,20 @@ document.addEventListener("submit", async (e) => {
     runScenario();
     return;
   }
+  if (e.target.id === 'username-form') {
+    e.preventDefault();
+    if(busy)return;
+    const username=e.target.querySelector('input').value;
+    busy=true;selectorMessage='Looking up 2026 NFL leagues…';shell();
+    try {lookupResults=await leaguesForUsername(username);selectorMessage=lookupResults.length?'Select the league you want to import.':'No 2026 NFL leagues were found for this username.';}
+    catch(error){lookupResults=[];selectorMessage=error.message;}
+    finally{busy=false;shell();}
+    return;
+  }
   if (e.target.id === "import-form") {
     e.preventDefault();
     const id = $("#league-id").value.trim();
-    $("#dialog").close();
+    selectorMessage='Importing league…';
     await sync(id);
   }
 });
@@ -1447,6 +1485,7 @@ try {
   const r = await fetch("./data/initial.json");
   if (!r.ok) throw Error("Initial snapshot unavailable");
   D = await r.json();
+  sampleLeague=D;
   asOf = completed(D);
   matchWeek = Math.min(18, Number(D.league.settings.leg) || asOf || 1);
   archives.set(D.league.league_id, D);
@@ -1463,13 +1502,14 @@ try {
     );
   } catch {}
   recompute();
+  const last = saved('rivalry-last-id', null);
+  if(last === D.league.league_id){onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();}
   shell();
-  const last = saved("rivalry-last-id", D.league.league_id);
-  if (last !== D.league.league_id) await sync(last);
-  else if (Date.now() - Date.parse(D.fetchedAt) > 300000) void sync();
+  if(last && last !== D.league.league_id) await sync(last);
   setInterval(() => {
     if (
       !document.hidden &&
+      !onboarding && hasActiveLeague &&
       !busy &&
       !$("#dialog").open &&
       asOf === completed(D)

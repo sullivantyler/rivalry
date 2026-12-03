@@ -27,11 +27,32 @@ export async function get(path) {
   }
   throw error;
 }
+export async function leaguesForUsername(username, request = get) {
+  const name = String(username ?? '').trim();
+  if (!name) throw Error('Enter a Sleeper username.');
+  let user;
+  try { user = await request('user/' + encodeURIComponent(name)); }
+  catch (error) {
+    if (/404/.test(error.message)) throw Error('No Sleeper user was found with that username.');
+    throw Error('Sleeper username lookup is unavailable. Please try again.');
+  }
+  if (!user?.user_id) throw Error('No Sleeper user was found with that username.');
+  let leagues;
+  try { leagues = await request(`user/${encodeURIComponent(user.user_id)}/leagues/nfl/2026`); }
+  catch { throw Error('Sleeper league lookup is unavailable. Please try again.'); }
+  if (!Array.isArray(leagues)) throw Error('Sleeper returned an invalid league list.');
+  return leagues.filter((league) => league?.league_id && league.sport === 'nfl');
+}
 export async function loadLeague(id, progress = () => {}) {
   if (!/^\d{15,22}$/.test(id))
     throw Error("Enter a valid numeric Sleeper league ID.");
   progress("Reading league settings…");
-  const league = await get("league/" + id);
+  let league;
+  try { league = await get("league/" + id); }
+  catch (error) {
+    if (/404/.test(error.message)) throw Error('No Sleeper NFL league was found for that ID.');
+    throw error;
+  }
   if (!league || league.sport !== "nfl")
     throw Error("This ID does not identify a supported NFL league.");
   const [rosters, users, state] = await Promise.all([
