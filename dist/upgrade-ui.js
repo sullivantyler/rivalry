@@ -259,9 +259,18 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       const profiles=buildPlayerProfiles({markets:sportsbook.markets??[],exchangeRows:[...(exchange?.rows??[]),...history],
         touchdowns:exchange?.touchdowns??[],players:D.players,scoring:D.league.scoring_settings,
         games,season,week});
+      const feed=sportsbook.feed??{};
+      const feedLabels={'not-configured':'Sportsbook feed not configured','provider-unavailable':'Sportsbook provider temporarily unavailable',
+        'no-coverage':'No sportsbook coverage for this slate',stale:'Sportsbook snapshots are stale',
+        partial:'Partial sportsbook coverage',current:'Latest sportsbook capture available'};
+      const feedTime=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Unavailable';
+      const feedNote='<p class="panel-body" role="status"><strong>'+esc(feedLabels[feed.status]??'Sportsbook data unavailable')+'</strong>'+
+        (feed.bookmakerCount?' · '+esc(String(feed.bookmakerCount))+' bookmaker'+(feed.bookmakerCount===1?'':'s'):'')+
+        ' · Bookmaker updated '+esc(feedTime(feed.latestBookmakerUpdate))+
+        ' · Captured '+esc(feedTime(feed.lastCapture))+'</p>';
       return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
-        renderPlayerMarketProfiles(profiles,esc)+
-        '<p class="panel-body">Sportsbook source: The Odds API snapshots; currently '+esc(sportsbook.status??'unavailable')+'. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
+        feedNote+renderPlayerMarketProfiles(profiles,esc)+
+        '<p class="panel-body">Sportsbook source: The Odds API snapshots. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }
     const below = '';
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;

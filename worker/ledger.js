@@ -1,6 +1,6 @@
 import { propForecasts } from './prop-model.js';
 import { matchupForecasts, leagueContext } from './matchups.js';
-import { fetchOddsSlate, persistMarketQuotes } from './market-data.js';
+import { captureMarketQuotes } from './market-data.js';
 
 const reply = (value,status=200) => Response.json(value,{status,headers:{'cache-control':'no-store'}});
 async function insertRows(db, rows) {
@@ -39,19 +39,14 @@ export async function ledgerAPI(request,env,seed,ctx) {
     if(raw.length>128) return reply({error:'Provider configuration is managed by the site.'},400);
     const body=JSON.parse(raw||'{}');
     if(!body || typeof body!=='object' || Object.keys(body).length) return reply({error:'Provider credentials and uploads are not accepted.'},400);
+    const capture=await captureMarketQuotes(env);
+    if(capture.cacheHit) return reply({error:'A provider capture was already attempted in the last 24 hours.'},429);
     if(!env.ODDS_API_KEY) return reply({error:'The optional bookmaker feed is unavailable. Public exchange markets remain available.'},503);
-    const recent=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' ORDER BY created DESC LIMIT 1").first();
-    if(recent && Date.now()-Date.parse(JSON.parse(recent.payload).attemptedAt)<15*60_000)
-      return reply({error:'A provider capture was attempted recently. Retry after 15 minutes.'},429);
-    const capture=await fetchOddsSlate(env.ODDS_API_KEY);
+    if(['not-configured','budget-exhausted','unavailable'].includes(capture.status))
+      return reply({error:capture.reason},503);
+    if(capture.status==='failed') return reply({error:'The sportsbook provider capture failed.'},502);
     const events=capture.events;
     events.forEach(validateEvent);
-    await persistMarketQuotes(env.DB,capture);
-    const state={kind:'market-capture-state',status:capture.coverage.partial?'partial':capture.quotes.length?'ok':'no-markets',
-      attemptedAt:capture.capturedAt,capturedAt:capture.capturedAt,coverage:capture.coverage,
-      quotaRemaining:capture.quotaRemaining,failures:capture.failures,live:false};
-    await insertRows(env.DB,[{...state,id:'market-state-manual-v1/'+Math.floor(Date.parse(capture.capturedAt)/60_000),
-      season:new Date(capture.capturedAt).getUTCFullYear(),created:capture.capturedAt,kickoff:capture.capturedAt}]);
     const league=await leagueContext(),created=new Date().toISOString(),rows=[];
     for(const event of events) {
       for(const row of propForecasts(event,league.scoring_settings,created)) {
@@ -62,7 +57,7 @@ export async function ledgerAPI(request,env,seed,ctx) {
       }
     }
     await insertRows(env.DB,rows);
-    return reply({message:rows.length ? rows.length+' player projections checked. Identical quotes keep their original capture.' : 'No paired, timestamped pregame quotes in the 24-hour freshness window.',coverage:capture.coverage,quotaRemaining:capture.quotaRemaining});
+    return reply({message:rows.length ? rows.length+' player projections checked. Identical quotes keep their original capture.' : 'No paired, timestamped pregame quotes in the 24-hour freshness window.',coverage:capture.coverage,quotaRemaining:capture.quotaRemaining,creditsSpent:capture.creditsSpent});
   } catch(error) {
     return reply({error:error.message || 'Capture failed.'},400);
   }

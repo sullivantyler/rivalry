@@ -133,8 +133,20 @@ export async function marketConsensusAPI(request,env) {
   const args=eventId?[cutoff,eventId]:[cutoff,cutoff];
   const {results}=await env.DB.prepare(sql).bind(...args).all();
   const truncated=results.length>5000;
-  const markets=consensus(results.slice(0,5000).map(r=>JSON.parse(r.payload)),{asOf:time});
+  const quotes=results.slice(0,5000).map(r=>JSON.parse(r.payload));
+  const markets=consensus(quotes,{asOf:time});
+  const {results:stateRows}=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' AND created<=? ORDER BY created DESC LIMIT 1").bind(cutoff).all();
+  const stateRow=stateRows[0];
+  const state=stateRow?JSON.parse(stateRow.payload):null;
+  const latestBookmakerUpdate=quotes.reduce((latest,q)=>q.sourceType==='bookmaker'&&
+    validTime(q.sourceUpdatedAt)!==null&&(!latest||q.sourceUpdatedAt>latest)?q.sourceUpdatedAt:latest,null);
+  const bookmakerCount=new Set(quotes.filter(q=>q.sourceType==='bookmaker').map(q=>q.bookmaker)).size;
+  const feedStatus=!env.ODDS_API_KEY?'not-configured':state?.status==='failed'?'provider-unavailable':
+    !quotes.length?'no-coverage':!markets.some(m=>m.freshness==='current')?'stale':
+    state?.coverage?.partial||truncated||!markets.some(m=>m.status!=='unavailable')?'partial':'current';
   return Response.json({status:truncated?'partial':markets.some(m=>m.status!=='unavailable')?'available':'unavailable',
-    asOf:cutoff,eventId:eventId??null,truncated,markets},
+    asOf:cutoff,eventId:eventId??null,truncated,markets,
+    feed:{status:feedStatus,latestBookmakerUpdate,lastCapture:state?.capturedAt??null,
+      coverage:state?.coverage??null,bookmakerCount}},
     {headers:{'cache-control':'public, max-age=60'}});
 }

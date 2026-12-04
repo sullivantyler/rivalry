@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 import {upcomingSlate,normalizeBookmakers,fetchOddsSlate,captureMarketQuotes,marketQuotesAPI} from './market-data.js';
+import {marketConsensusAPI} from './market-consensus.js';
 import {ledgerAPI} from './ledger.js';
 import worker from '../dist/server/index.js';
 
@@ -20,7 +21,8 @@ const events=Array.from({length:5},(_,i)=>event(i));
 const odds=e=>({...e,bookmakers:[book('fanduel'),book('draftkings')]});
 const mock=(remaining='1000')=>async url=>{
   const path=new URL(url).pathname;
-  const headers={'x-requests-remaining':remaining};
+  const headers={'x-requests-remaining':remaining,'x-requests-last':path.endsWith('/events')?'0':'2',
+    'x-requests-used':'20'};
   if(path.endsWith('/events'))return Response.json(events,{headers});
   if(path.endsWith('/odds')&&!path.includes('/events/'))return Response.json(events.map(e=>({...e,bookmakers:[]})),{headers});
   const id=path.split('/').at(-2);
@@ -52,18 +54,19 @@ test('FanDuel and DraftKings quotes preserve provider, game, player, line, price
   assert.equal(exchange.sourceType,'exchange');
 });
 test('provider fetch checks all five games and respects quota exhaustion',async()=>{
-  const full=await fetchOddsSlate('test-secret',{fetcher:mock(),now});
+  const full=await fetchOddsSlate('test-secret',{fetcher:mock(),now,maxCredits:50});
   assert.equal(full.coverage.available,5);
   assert.equal(full.coverage.checked,5);
   assert.equal(full.coverage.partial,false);
   assert.equal(full.quotes.length,20);
-  const limited=await fetchOddsSlate('test-secret',{fetcher:mock('5'),now});
+  const limited=await fetchOddsSlate('test-secret',{fetcher:mock('5'),now,maxCredits:50});
   assert.equal(limited.coverage.checked,0);
   assert.equal(limited.coverage.partial,true);
   assert.match(limited.failures[0],/quota/);
 });
 test('D1 snapshots are immutable, rate-limited and explicitly stale after source freshness expires',async()=>{
-  const {DB,db}=await database(),env={DB,ODDS_API_KEY:'secret'};
+  const {DB,db}=await database(),env={DB,ODDS_API_KEY:'secret',ODDS_CAPTURE_MAX_CREDITS:'50',
+    ODDS_DAILY_CREDIT_LIMIT:'50',ODDS_MONTHLY_CREDIT_LIMIT:'100'};
   let calls=0;
   const fetcher=async url=>{calls++;return mock()(url)};
   const first=await captureMarketQuotes(env,{now,fetcher});
@@ -84,14 +87,15 @@ test('D1 snapshots are immutable, rate-limited and explicitly stale after source
   assert.equal((await publicRead.json()).quotes.length,20);
 });
 test('provider failure is stored without fabricating quotes or exposing the secret',async()=>{
-  const {DB}=await database(),env={DB,ODDS_API_KEY:'private-key'};
+  const {DB}=await database(),env={DB,ODDS_API_KEY:'private-key',ODDS_CAPTURE_MAX_CREDITS:'50',
+    ODDS_DAILY_CREDIT_LIMIT:'50',ODDS_MONTHLY_CREDIT_LIMIT:'100'};
   const result=await captureMarketQuotes(env,{now,fetcher:async()=>{throw Error('network unavailable')}});
   assert.equal(result.status,'failed');
   assert.ok(!JSON.stringify(result).includes('private-key'));
   const read=await (await marketQuotesAPI(env,now)).json();
   assert.equal(read.quotes.length,0);
   assert.equal(read.status,'failed');
-  assert.equal((await captureMarketQuotes({DB},{now})).status,'unavailable');
+  assert.equal((await captureMarketQuotes({DB},{now})).status,'not-configured');
 });
 test('manual capture is rate-limited by persisted state without calling the provider',async()=>{
   const {DB,db}=await database();
@@ -101,7 +105,75 @@ test('manual capture is rate-limited by persisted state without calling the prov
     'market-capture-state',attemptedAt,attemptedAt,JSON.stringify(state));
   const request=new Request('https://example.org/api/capture-props',{method:'POST',
     headers:{origin:'https://example.org','content-type':'application/json'},body:'{}'});
-  const response=await ledgerAPI(request,{DB,ODDS_API_KEY:'secret',CAPTURE_ACCESS_AUD:'owner'},[],{access:{aud:'owner'}});
+  const response=await ledgerAPI(request,{DB,ODDS_API_KEY:'secret',CAPTURE_ACCESS_AUD:'owner',
+    ODDS_CAPTURE_MAX_CREDITS:'20',ODDS_DAILY_CREDIT_LIMIT:'20',ODDS_MONTHLY_CREDIT_LIMIT:'100'},[],{access:{aud:'owner'}});
   assert.equal(response.status,429);
-  assert.match((await response.json()).error,/15 minutes/);
+  assert.match((await response.json()).error,/24 hours/);
+});
+test('a missing credit configuration makes no paid requests',async()=>{
+  const {DB}=await database();let calls=0;
+  const result=await captureMarketQuotes({DB,ODDS_API_KEY:'secret'},{now,fetcher:async()=>{calls++;throw Error('called')}});
+  assert.equal(result.status,'not-configured');assert.equal(calls,0);
+});
+test('credit cap selects supported markets and stops before the quota reserve',async()=>{
+  const requested=[];
+  const fetcher=async url=>{requested.push(new URL(url));return mock('16')(url)};
+  const result=await fetchOddsSlate('secret',{fetcher,now,maxCredits:6});
+  assert.equal(result.coverage.checked,3);
+  assert.equal(result.coverage.partial,true);
+  assert.equal(requested.length,4);
+  assert.equal(requested[1].searchParams.get('markets'),playerMarketPrefix(6));
+  assert.equal(requested[2].searchParams.get('markets'),playerMarketPrefix(4));
+  assert.equal(requested[3].searchParams.get('markets'),playerMarketPrefix(2));
+  assert.ok(result.creditsSpent<=6);
+});
+function playerMarketPrefix(n){return ['player_pass_yds','player_rush_yds','player_reception_yds',
+  'player_receptions','player_pass_tds','player_rush_tds'].slice(0,n).join(',')}
+test('concurrent and repeated captures share a daily D1 lease',async()=>{
+  const {DB}=await database(),env={DB,ODDS_API_KEY:'secret',ODDS_CAPTURE_MAX_CREDITS:'20',
+    ODDS_DAILY_CREDIT_LIMIT:'20',ODDS_MONTHLY_CREDIT_LIMIT:'100'};
+  let calls=0;const fetcher=async url=>{calls++;return mock()(url)};
+  const results=await Promise.all([captureMarketQuotes(env,{now,fetcher}),captureMarketQuotes(env,{now,fetcher})]);
+  assert.equal(results.filter(r=>r.status==='throttled').length,1);
+  const firstCalls=calls;
+  assert.equal((await captureMarketQuotes(env,{now:now+3600_000,fetcher})).cacheHit,true);
+  assert.equal(calls,firstCalls);
+});
+test('monthly reservations stop later captures even after the daily throttle expires',async()=>{
+  const {DB}=await database(),env={DB,ODDS_API_KEY:'secret',ODDS_CAPTURE_MAX_CREDITS:'6',
+    ODDS_DAILY_CREDIT_LIMIT:'6',ODDS_MONTHLY_CREDIT_LIMIT:'2'};
+  let calls=0;const fetcher=async url=>{calls++;return mock()(url)};
+  const first=await captureMarketQuotes(env,{now,fetcher});
+  assert.equal(first.creditsSpent,2);
+  const before=calls;
+  const next=await captureMarketQuotes(env,{now:now+25*3600_000,fetcher});
+  assert.equal(next.status,'budget-exhausted');
+  assert.equal(calls,before);
+});
+test('invalid, stale and mismatched provider observations do not become consensus',async()=>{
+  const e=events[0];
+  const malformed=odds(e);
+  malformed.bookmakers[0].markets[0].outcomes[0].price=0;
+  malformed.bookmakers[1].markets[0].last_update='2026-12-01T11:55:00Z';
+  const rows=normalizeBookmakers([malformed],new Date(now).toISOString());
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].selection,'Under');
+  const mismatched=await fetchOddsSlate('secret',{now,maxCredits:8,fetcher:async url=>{
+    const path=new URL(url).pathname;
+    if(path.endsWith('/events'))return Response.json([e],{headers:{'x-requests-remaining':'100'}});
+    return Response.json({...odds(e),home_team:'Other Team'},
+      {headers:{'x-requests-remaining':'99','x-requests-last':'8'}});
+  }});
+  assert.equal(mismatched.quotes.length,0);
+  assert.equal(mismatched.coverage.partial,true);
+});
+test('public consensus reads stored quotes and reports bookmaker and capture times without provider requests',async()=>{
+  const {DB}=await database(),env={DB,ODDS_API_KEY:'secret',ODDS_CAPTURE_MAX_CREDITS:'20',
+    ODDS_DAILY_CREDIT_LIMIT:'20',ODDS_MONTHLY_CREDIT_LIMIT:'100'};
+  await captureMarketQuotes(env,{now,fetcher:mock()});
+  const result=await (await marketConsensusAPI(new Request('https://example.org/api/market-consensus?asOf='+encodeURIComponent(new Date(now+60_000).toISOString())),env)).json();
+  assert.equal(result.feed.bookmakerCount,2);
+  assert.equal(Date.parse(result.feed.latestBookmakerUpdate),Date.parse(updated));
+  assert.equal(result.feed.lastCapture,new Date(now).toISOString());
+  assert.ok(result.markets.length>0);
 });
