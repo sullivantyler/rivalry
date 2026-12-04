@@ -108,7 +108,7 @@ export function normalizePropLine(events,directory,{now=Date.now()}={}) {
   }
   return {bundles:[...bundles.values()],quotes,stats};
 }
-export async function fetchPropLineSlate(key,{fetcher=fetch,now=Date.now()}={}) {
+export async function fetchPropLineSlate(key,{fetcher=fetch,clock=Date.now}={}) {
   if(!key)throw Error('PropLine secret unavailable.');
   const url=new URL('https://api.prop-line.com/v1/sports/football_nfl/odds');
   url.searchParams.set('markets',proplineMarkets.join(','));
@@ -122,7 +122,7 @@ export async function fetchPropLineSlate(key,{fetcher=fetch,now=Date.now()}={}) 
   if(!response.ok)throw Error('PropLine HTTP '+response.status);
   const events=await response.json();
   if(!Array.isArray(events))throw Error('PropLine bulk response was not an event array.');
-  return {events,quota,capturedAt:new Date(now).toISOString(),
+  return {events,quota,capturedAt:new Date(clock()).toISOString(),
     missingMarkets:h.get('x-propline-missing-markets')??null};
 }
 async function proplineSleeperDirectory(fetcher) {
@@ -134,7 +134,7 @@ async function proplineSleeperDirectory(fetcher) {
     throw Error('Sleeper player directory is incomplete.');
   return directory;
 }
-export async function capturePropLine(env,{now=Date.now(),fetcher=fetch}={}) {
+export async function capturePropLine(env,{now=Date.now(),fetcher=fetch,clock=Date.now}={}) {
   if(!env.DB)return {status:'unavailable',reason:'Market database unavailable.'};
   if(env.PROPLINE_CAPTURE_ENABLED!=='true'||!env.PROPLINE_API_KEY)
     return {status:'not-configured',reason:'PropLine scheduled capture is disabled or its secret is absent.'};
@@ -160,8 +160,8 @@ export async function capturePropLine(env,{now=Date.now(),fetcher=fetch}={}) {
   let capture=null,normalized=null,status='ok',reason=null;
   try {
     const directory=await proplineSleeperDirectory(fetcher);
-    capture=await fetchPropLineSlate(env.PROPLINE_API_KEY,{fetcher,now});
-    normalized=normalizePropLine(capture.events,directory,{now});
+    capture=await fetchPropLineSlate(env.PROPLINE_API_KEY,{fetcher,clock});
+    normalized=normalizePropLine(capture.events,directory,{now:Date.parse(capture.capturedAt)});
     if(capture.missingMarkets)status='partial';
     if(!normalized.quotes.length)status='no-markets';
     for(let i=0;i<normalized.bundles.length;i+=40) {
@@ -190,8 +190,9 @@ export async function capturePropLine(env,{now=Date.now(),fetcher=fetch}={}) {
 export async function readPropLineCapture(db,{asOf,eventId=null}={}) {
   const {results:states}=await db.prepare(
     "SELECT payload FROM forecast_archive WHERE kind='propline-capture-state' AND created<=?"+
-    " AND json_extract(payload,'$.capturedAt') IS NOT NULL ORDER BY created DESC LIMIT 1")
-    .bind(asOf).all();
+    " AND json_extract(payload,'$.capturedAt') IS NOT NULL"+
+    " AND json_extract(payload,'$.capturedAt')<=? ORDER BY created DESC LIMIT 1")
+    .bind(asOf,asOf).all();
   const state=states[0];
   if(!state)return null;
   const capture=JSON.parse(state.payload),sql=
