@@ -26,6 +26,17 @@ test('same-name players on opposing teams are not merged without a verified iden
   assert.equal(data.profiles[0].projectionStatus,'unavailable');
 });
 
+test('verified provider Sleeper ID resolves a same-name player only on the matching team',()=>{
+  const good=buildPlayerProfiles({markets:[market('Alex Runner','rush_yd',80,
+    {playerId:'101',source:'PropLine'})],players,scoring:{rush_yd:.1},
+    games:[game],season:2026,week:13,now});
+  assert.equal(good.profiles[0].playerId,'101');
+  const wrong=buildPlayerProfiles({markets:[market('Different Name','rush_yd',80,
+    {playerId:'101',source:'PropLine'})],players,scoring:{rush_yd:.1},
+    games:[game],season:2026,week:13,now});
+  assert.equal(wrong.profiles[0].playerId,null);
+});
+
 test('verified player groups all sportsbook statistics and Kalshi thresholds into one profile',()=>{
   const exchange=[{playerId:'103',name:'Taylor Receiver',position:'WR',season:2026,week:13,
     home:'BUF',away:'MIA',kickoff,created:'2026-12-03T11:57:00Z',stat:'rec_yd',estimate:74,

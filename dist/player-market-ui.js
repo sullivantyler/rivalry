@@ -82,7 +82,12 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
     const historical=p.exchange.length?'<section class="player-market-detail"><h3>Historical observations</h3><div class="player-market-stat-grid">'+p.exchange.map(r=>
       '<div><small>'+safe(statNames[r.stat]??r.stat,esc)+'</small><strong>'+n(r.baseline)+'</strong><span>Recent-game mean'+
       (r.observations?.length>1?' · market moved '+(r.estimate-r.observations[0].estimate>=0?'+':'')+n(r.estimate-r.observations[0].estimate):'')+'</span></div>').join('')+'</div></section>':'';
+    const proplineSources=p.sportsbook.filter(m=>m.source==='PropLine').map(m=>
+      '<p>'+safe(statNames[m.stat]??m.stat,esc)+': '+safe((m.bookmakerNames??[]).join(', ')||'Sportsbook names unavailable',esc)+
+      ' · Provider observed '+safe(when(m.providerObservedAt),esc)+
+      ' · Original bookmaker time '+safe(when(m.bookmakerPublishedAt),esc)+'</p>').join('');
     const technical='<details class="player-market-technical"><summary>Quote and capture details</summary>'+
+      proplineSources+
       (p.sportsbook.length?'<h4>Sportsbook quotes</h4>'+table(['Stat','Bookmaker','Line','Over / Under','Updated'],p.sportsbook.flatMap(m=>(m.quotes??[]).map(q=>[
         safe(statNames[m.stat]??m.stat,esc),safe(q.bookmakerName??q.bookmaker,esc),n(q.line),n(q.over)+' / '+n(q.under),safe(when(q.sourceUpdatedAt),esc)]))):'')+
       p.exchange.map(r=>'<h4>'+safe(statNames[r.stat]??r.stat,esc)+'</h4>'+

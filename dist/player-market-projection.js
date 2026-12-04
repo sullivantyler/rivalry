@@ -94,7 +94,11 @@ export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],pl
   for(const m of markets) {
     const game=weekGames.find(g=>sameFixture(m,g));
     if(!game||Date.parse(m.kickoff)<=now)continue;
-    const p=identify(m.player,game.home,game.away);
+    const assigned=m.playerId!=null?players[m.playerId]:null;
+    const verified=assigned&&norm(assigned.full_name)===norm(m.player)&&
+      [game.home,game.away].map(t=>teamIdentity(t).abbr).includes(teamIdentity(assigned.team).abbr);
+    const p=m.playerId!=null?(verified?{id:m.playerId,...assigned}:null):
+      identify(m.player,game.home,game.away);
     ensure(p?.id,m.player,game.home,game.away,m.kickoff,m.eventId).sportsbook.push(m);
   }
   for(const r of exchangeRows) {

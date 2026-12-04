@@ -6,6 +6,10 @@
   "workers_dev": true,
   "build": { "command": "node build-worker.mjs" },
   "triggers": { "crons": ["0 * * * *"] },
+  "vars": {
+    "PROPLINE_DAILY_REQUEST_LIMIT": "24",
+    "PROPLINE_CAPTURE_INTERVAL_HOURS": "1"
+  },
   "d1_databases": [
     {
       "binding": "DB",

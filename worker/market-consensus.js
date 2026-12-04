@@ -1,4 +1,5 @@
 import {propMarkets} from './prop-model.js';
+import {readPropLineCapture} from './propline.js';
 
 const maxAge=15*60_000;
 const countStats=new Set(['pass_td','rush_td','rec_td','rec','pass_int']);
@@ -49,7 +50,8 @@ function fit(thresholds,stat) {
   if(usable.some(t=>Math.abs(1-normalCdf((t.line-mean)/sd)-t.fairOver)>.06))return null;
   return {distribution:'normal',expected:mean,estimatedUncertainty:sd};
 }
-const keyOf=q=>JSON.stringify([q.eventId,q.kickoff,q.home,q.away,q.player?.trim().toLowerCase(),q.marketType]);
+const keyOf=q=>JSON.stringify([q.eventId,q.kickoff,q.home,q.away,
+  q.playerId?String(q.playerId):q.player?.trim().toLowerCase(),q.marketType]);
 export function consensus(quotes,{asOf=Date.now()}={}) {
   const time=typeof asOf==='number'?asOf:validTime(asOf);
   if(time===null||!Number.isFinite(time))return [];
@@ -104,7 +106,7 @@ export function consensus(quotes,{asOf=Date.now()}={}) {
     const primary=thresholds.find(t=>t.line===line);
     const model=fit(thresholds,stat);
     return {eventId:sample.eventId,home:sample.home,away:sample.away,kickoff:sample.kickoff,
-      player:sample.player,marketType:sample.marketType,stat,asOf:new Date(time).toISOString(),
+      player:sample.player,playerId:sample.playerId??null,marketType:sample.marketType,stat,asOf:new Date(time).toISOString(),
       status:!selected.length?'unavailable':model?'available':'partial',
       consensusLine:line,noVigOverProbability:primary?.fairOver??null,
       marketDisagreement:primary?.disagreement??null,
@@ -127,6 +129,31 @@ export async function marketConsensusAPI(request,env) {
   if(eventId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(eventId))
     return Response.json({error:'Invalid event ID.'},{status:400});
   const cutoff=new Date(time).toISOString();
+  const propline=await readPropLineCapture(env.DB,{asOf:cutoff,eventId});
+  if(propline) {
+    const markets=consensus(propline.quotes,{asOf:time}).map(m=>{
+      const names=[...new Set(m.quotes.map(q=>q.bookmakerName??q.bookmaker))];
+      return {...m,
+        source:'PropLine',bookmakerNames:names,
+        providerObservedAt:m.quotes.reduce((v,q)=>q.sourceUpdatedAt>v?q.sourceUpdatedAt:v,'')||null,
+        bookmakerPublishedAt:m.quotes.reduce((v,q)=>q.bookUpdatedAt&&q.bookUpdatedAt>v?q.bookUpdatedAt:v,'')||null,
+        // Raw price ladders remain in private D1 bundles, not the public response.
+        quotes:[],thresholds:[]};
+    });
+    const latest=propline.quotes.reduce((v,q)=>q.sourceUpdatedAt>v?q.sourceUpdatedAt:v,'');
+    const feedStatus=propline.truncated||propline.capture.status==='partial'?'partial':
+      !propline.quotes.length?'no-coverage':
+      markets.some(m=>m.freshness==='current')?'current':'stale';
+    return Response.json({status:propline.truncated?'partial':
+      markets.some(m=>m.status!=='unavailable')?'available':'unavailable',
+      asOf:cutoff,eventId:eventId??null,truncated:propline.truncated,markets,
+      feed:{status:feedStatus,source:'PropLine',timestampKind:'provider-observed',
+        latestBookmakerUpdate:latest||null,lastCapture:propline.capture.capturedAt,
+        coverage:propline.capture.coverage,bookmakerCount:new Set(
+          propline.quotes.map(q=>q.bookmaker)).size,
+        originalBookTimestampCount:propline.quotes.filter(q=>q.bookUpdatedAt).length}},
+      {headers:{'cache-control':'public, max-age=60'}});
+  }
   const sql="SELECT payload FROM forecast_archive WHERE kind='market-quote' AND created<=?"+
     (eventId?' AND json_extract(payload,\'$.eventId\')=?':' AND kickoff>?')+
     ' ORDER BY created DESC,id LIMIT 5001';
@@ -147,6 +174,7 @@ export async function marketConsensusAPI(request,env) {
   return Response.json({status:truncated?'partial':markets.some(m=>m.status!=='unavailable')?'available':'unavailable',
     asOf:cutoff,eventId:eventId??null,truncated,markets,
     feed:{status:feedStatus,latestBookmakerUpdate,lastCapture:state?.capturedAt??null,
-      coverage:state?.coverage??null,bookmakerCount}},
+    coverage:state?.coverage??null,bookmakerCount,source:'The Odds API',
+    timestampKind:'provider-observed'}},
     {headers:{'cache-control':'public, max-age=60'}});
 }

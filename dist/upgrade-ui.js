@@ -267,11 +267,12 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       const feedTime=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Unavailable';
       const feedNote='<p class="panel-body" role="status"><strong>'+esc(feedLabels[feed.status]??'Sportsbook data unavailable')+'</strong>'+
         (feed.bookmakerCount?' · '+esc(String(feed.bookmakerCount))+' bookmaker'+(feed.bookmakerCount===1?'':'s'):'')+
-        ' · Bookmaker updated '+esc(feedTime(feed.latestBookmakerUpdate))+
+        ' · '+(feed.timestampKind==='provider-observed'?'Provider observed ':'Bookmaker updated ')+esc(feedTime(feed.latestBookmakerUpdate))+
         ' · Captured '+esc(feedTime(feed.lastCapture))+'</p>';
       return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
         feedNote+renderPlayerMarketProfiles(profiles,esc)+
-        '<p class="panel-body">Sportsbook source: The Odds API snapshots. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
+        '<p class="panel-body">Sportsbook source: '+esc(feed.source??'The Odds API')+
+        ' snapshots. Provider observation times are not bookmaker publication times. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }
     const below = '';
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;

@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {consensus, fairOver, marketConsensusAPI} from './market-consensus.js';
 
+test('verified Sleeper IDs keep same-name players in one game separate',()=>{
+  const kickoff='2026-12-06T18:00:00Z',at='2026-12-04T16:00:00Z';
+  const base={eventId:'game-1',home:'Chicago Bears',away:'Jacksonville Jaguars',
+    kickoff,player:'Same Name',marketType:'player_rush_yds',line:50.5,
+    provider:'PropLine',sourceType:'bookmaker',bookmaker:'draftkings',
+    sourceUpdatedAt:at,capturedAt:at};
+  const quotes=['101','202'].flatMap(playerId=>[
+    {...base,playerId,selection:'Over',priceDecimal:1.91},
+    {...base,playerId,selection:'Under',priceDecimal:1.91}]);
+  const rows=consensus(quotes,{asOf:at});
+  assert.equal(rows.length,2);
+  assert.deepEqual(new Set(rows.map(r=>r.playerId)),new Set(['101','202']));
+});
+
 const observed='2026-12-03T12:00:00Z', kickoff='2026-12-06T18:00:00Z';
 const quote=(bookmaker,line,selection,priceDecimal,extra={})=>({
   provider:'The Odds API',sourceType:'bookmaker',bookmaker,eventId:'game-1',

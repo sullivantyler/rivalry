@@ -11,7 +11,7 @@ async function collect(dir,base='') {
   }
 }
 await collect(root);
-const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js'].map(f=>readFile(f,'utf8')));
+const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js'].map(f=>readFile(f,'utf8')));
 const bundle=modules.map(code=>code.replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env,ctx) {
@@ -31,7 +31,9 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
   if(asset==null)return new Response('Not found',{status:404});
   return new Response(request.method==='HEAD'?null:asset,{headers:{'content-type':({'js':'text/javascript','html':'text/html','css':'text/css','json':'application/json','svg':'image/svg+xml'})[key.split('.').pop()]+'; charset=utf-8'}});
 }, async scheduled(event,env,ctx) {
-  await Promise.allSettled([env.ODDS_CAPTURE_ENABLED==='true'?captureMarketQuotes(env):Promise.resolve(),exchangeAPI(env)]);
+  await Promise.allSettled([env.ODDS_CAPTURE_ENABLED==='true'?captureMarketQuotes(env):Promise.resolve(),
+    env.PROPLINE_CAPTURE_ENABLED==='true'&&env.PROPLINE_API_KEY?capturePropLine(env):Promise.resolve(),
+    exchangeAPI(env)]);
 }};`;
 await mkdir(new URL('server/',root),{recursive:true});
 await writeFile(new URL('server/index.js',root),worker);
