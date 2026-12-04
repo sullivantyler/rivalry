@@ -287,7 +287,7 @@
 .market-movement p,.market-players p{font-size:13px;line-height:1.55;color:#bdb6c8}
 .market-players>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .market-players button{font-size:13px}
-.market-players .slate-starter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:11px;min-width:0}
+.market-players .slate-starter-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:11px;min-width:0}
 .market-players .slate-starter-card{display:flex;flex-direction:column;align-items:center;min-width:0;min-height:173px;padding:14px 9px 12px;border:1px solid #3b3746;border-radius:12px;background:#20212b;color:#f3eff8;text-align:center;cursor:pointer}
 .market-players .slate-starter-card:hover{border-color:#82708f;background:#292633}
 .market-players .slate-starter-card:focus-visible{outline:2px solid #c29cff;outline-offset:2px}
@@ -299,6 +299,8 @@
 .market-players .slate-starter-card strong{font-size:13px;font-weight:700}
 .market-players .slate-starter-card small{margin-top:7px;color:#a9a2b4;font-size:11px}
 .market-players .slate-starter-owner{margin-top:3px;color:#d2c9dc;font-size:12px}
+@media(max-width:1100px){.market-players .slate-starter-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:750px){.market-players .slate-starter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.market-players .slate-starter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.market-players .slate-starter-card{min-height:164px;padding:12px 7px}.slate-starter-portrait{width:62px;height:62px}}
 @media(max-width:850px){.market-game summary{grid-template-columns:1fr auto;gap:12px}.market-game-date{grid-column:1/-1}.market-matchup{grid-column:1;grid-row:2}.market-total{grid-column:2;grid-row:2}.market-chevron{display:none}.market-matchup .market-team{min-width:0}}
 @media(max-width:950px){.market-leads{grid-template-columns:repeat(2,minmax(0,1fr))}.market-leads>div:last-child:nth-child(3){grid-column:1/-1}}
