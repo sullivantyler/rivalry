@@ -62,14 +62,17 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
     const featured=p.sportsbook.find(m=>Number.isFinite(m.expected)&&m.status==='available'&&m.freshness==='current')??p.sportsbook[0]??p.exchange[0];
     const observation=featured?'<span>'+safe(shortStat[featured.stat]??featured.stat,esc)+' '+n(featured.expected??featured.estimate??featured.consensusLine)+'</span>':
       p.touchdowns.length?'Anytime TD '+n(p.touchdowns[0].probability*100)+'%':'Market details';
-    const status=p.projectedPoints!==null?n(p.projectedPoints)+' pts':p.partialPoints!==null?n(p.partialPoints)+' covered pts':observation;
+    const corePoints=p.coreProjectedPoints??p.projectedPoints??null;
+    const status=corePoints!==null?n(corePoints)+' core pts':p.partialPoints!==null?n(p.partialPoints)+' covered pts':observation;
     const cover=[p.sportsbook.length&&p.sportsbook.length+' sportsbook stat'+(p.sportsbook.length===1?'':'s'),
       p.exchange.length&&p.exchange.length+' Kalshi stat'+(p.exchange.length===1?'':'s'),
       p.touchdowns.length&&p.touchdowns.length+' TD contract'+(p.touchdowns.length===1?'':'s')].filter(Boolean).join(' · ');
-    const statusCaption=p.projectedPoints!==null||p.partialPoints!==null?cover:
+    const statusCaption=corePoints!==null||p.partialPoints!==null?cover:
       (featured?(featured.expected!=null?'Estimated mean':'Threshold')+' · ':'')+cover;
     const allProps=[...p.sportsbook.map(m=>({stat:m.stat,value:m.expected??m.consensusLine,
-      kind:Number.isFinite(m.expected)&&m.status==='available'&&m.freshness==='current'?'Estimated mean':'Betting threshold',books:m.bookmakerCount})),
+      kind:Number.isFinite(m.expected)&&m.status==='available'&&m.freshness==='current'?
+        'Estimated mean'+(m.estimationBasis?' · '+m.estimationBasis:''):
+        m.freshness==='stale'?'Stale betting threshold':'Betting threshold',books:m.bookmakerCount})),
       ...p.exchange.map(r=>({stat:r.stat,value:r.estimate,kind:'Kalshi median threshold'}))];
     const props=['Passing','Rushing','Receiving'].map(group=>{
       const entries=allProps.filter(r=>(r.stat.startsWith('pass_')?'Passing':r.stat.startsWith('rush_')?'Rushing':'Receiving')===group);
@@ -98,6 +101,9 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
       '<p>Expected outputs require a supported 5B distribution fit. Unavailable and stale values do not enter points.</p></details>';
     const missing=p.missingStats.length?'<p><strong>Missing priced means:</strong> '+p.missingStats.map(s=>safe(statNames[s]??s,esc)).join(', ')+'</p>':'';
     const unsupported=p.unsupportedScoring.length?'<details><summary>Scoring rules outside the model ('+p.unsupportedScoring.length+')</summary><p>'+p.unsupportedScoring.map(s=>safe(s,esc)).join(', ')+'</p></details>':'';
+    const fullNote=corePoints!==null?(p.projectedPoints===null?
+      '<p>Full league projection unavailable: unsupported scoring rules are omitted from the core market projection.</p>':
+      '<p>Full league projection available under supported scoring rules.</p>'):'';
     const breakdown=p.includedStats.length?'<p><strong>Points include:</strong> '+p.includedStats.map(s=>safe(statNames[s]??s,esc)).join(', ')+
       (p.bonuses.length?', '+p.bonuses.map(b=>safe(b.key,esc)).join(', '):'')+'</p>':'';
     const search=[p.name,p.position,team.name,opponent.name,...p.sportsbook.map(m=>statNames[m.stat]),...p.exchange.map(r=>statNames[r.stat])].filter(Boolean).join(' ').toLowerCase();
@@ -105,15 +111,16 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
       (rank?'<span class="player-market-rank">#'+rank+'</span>':'')+portrait+'<span class="player-market-name"><strong>'+safe(p.name,esc)+'</strong><small>'+safe(p.position??'Unverified position',esc)+' · '+
       '<span class="player-market-team">'+logo+safe(team.name||'Team unverified',esc)+'</span> · vs '+safe(opponent.name||'opponent unverified',esc)+'</small></span>'+
       '<span class="player-market-score"><strong>'+status+'</strong><small>'+safe(statusCaption,esc)+'</small></span><span class="player-market-arrow" aria-hidden="true">⌄</span></summary>'+
-      '<div class="player-market-body"><section class="player-market-detail player-market-expectations"><h3>Market expectations</h3>'+breakdown+missing+unsupported+
+      '<div class="player-market-body"><section class="player-market-detail player-market-expectations"><h3>Market expectations</h3>'+breakdown+missing+unsupported+fullNote+
       (!p.playerId?'<p>Player identity could not be verified against Sleeper; no fantasy points are assigned.</p>':'')+
       (!p.includedStats.length?'<p>Fantasy points need supported sportsbook statistical means.</p>':'')+'</section>'+propDetails+historical+technical+'</div></details>';
   };
-  const ranked=profiles.filter(p=>p.projectedPoints!==null),partial=profiles.filter(p=>p.projectedPoints===null);
-  return '<section class="player-market-page"><div class="player-market-intro"><div><span class="eyebrow">PLAYER MARKET INTELLIGENCE</span><h2>Player outlooks</h2><p>One player, every available market. Complete estimates use your league scoring and supported market distributions.</p></div><span>'+rankedCount+' ranked · '+profiles.length+' covered</span></div><player-market-browser>'+controls+
-    (ranked.length?'<div class="player-market-section"><h3>Ranked projections</h3><p>Complete market-implied fantasy points under this league’s scoring.</p>'+ranked.map((p,i)=>card(p,i+1)).join('')+'</div>':
-      '<div class="player-market-empty"><h3>No complete fantasy projections yet</h3><p>Current sportsbook coverage does not support a full league-scored player ranking. Browse the available stat markets below; Kalshi thresholds are not fantasy-point means.</p></div>')+
-    (partial.length?'<div class="player-market-section"><h3>Market observations</h3><p>Partial points are labeled by included stats and are not ranked against complete projections.</p>'+partial.map(p=>card(p,0)).join('')+'</div>':
+  const ranked=profiles.filter(p=>(p.coreProjectedPoints??p.projectedPoints??null)!==null),
+    partial=profiles.filter(p=>(p.coreProjectedPoints??p.projectedPoints??null)===null);
+  return '<section class="player-market-page"><div class="player-market-intro"><div><span class="eyebrow">PLAYER MARKET INTELLIGENCE</span><h2>Player outlooks</h2><p>One player, every available market. Core projections use supported sportsbook means and your league scoring; omitted rules are labeled separately.</p></div><span>'+rankedCount+' ranked · '+profiles.length+' covered</span></div><player-market-browser>'+controls+
+    (ranked.length?'<div class="player-market-section"><h3>Core market projections</h3><p>Ranked only when every required core statistic has a supported mean. Full league points remain separate when scoring rules are omitted.</p>'+ranked.map((p,i)=>card(p,i+1)).join('')+'</div>':
+      '<div class="player-market-empty"><h3>No complete core projections yet</h3><p>Current sportsbook coverage does not support a comparable core player ranking. Browse the available stat markets below; Kalshi thresholds are not fantasy-point means.</p></div>')+
+    (partial.length?'<div class="player-market-section"><h3>Market observations</h3><p>Partial points are labeled by included stats and are not ranked against complete core projections.</p>'+partial.map(p=>card(p,0)).join('')+'</div>':
       '<p class="player-market-empty">No player markets are available for this week and game selection.</p>')+
     '</player-market-browser></section>';
 }

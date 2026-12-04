@@ -90,6 +90,48 @@ test('unsupported scoring bonuses and missing props prevent a complete fantasy r
   assert.equal(scored.partialPoints,8);
 });
 
+test('all core RB markets rank with omitted custom rules while full league points stay unavailable',()=>{
+  const keys=['rush_yd','rush_td','rec_yd','rec','rec_td'];
+  const rows=keys.map((stat,i)=>market('Alex Runner',stat,[80,.7,30,4,.2][i]));
+  const scored=scoreMarketStats(rows,{rush_yd:.1,rush_td:6,rec_yd:.1,rec:1,rec_td:6,
+    fum_lost:-2,rec_2pt:2,bonus_rush_yd_100:0},'RB');
+  assert.equal(scored.coreProjectionStatus,'complete');
+  assert.ok(Math.abs(scored.coreProjectedPoints-20.4)<1e-9);
+  assert.deepEqual(scored.coreOmittedScoring,['fum_lost','rec_2pt']);
+  assert.equal(scored.projectionStatus,'partial');
+  assert.equal(scored.projectedPoints,null);
+});
+
+test('player profiles rank only complete core projections above larger partial totals',()=>{
+  const core=['rec_yd','rec','rec_td'].map((stat,i)=>
+    market('Taylor Receiver',stat,[80,5,.4][i],{playerId:'103',source:'PropLine'}));
+  const data=buildPlayerProfiles({markets:[...core,market('Alex Runner','rush_yd',200,
+    {playerId:'101',source:'PropLine'})],players,
+    scoring:{rec_yd:.1,rec:1,rec_td:6,rush_yd:.1,fum_lost:-2},
+    games:[game],season:2026,week:13,now});
+  assert.equal(data.rankedCount,1);
+  assert.equal(data.profiles[0].name,'Taylor Receiver');
+  assert.equal(data.profiles[0].coreProjectedPoints,15.4);
+  assert.equal(data.profiles[0].projectedPoints,null);
+  assert.equal(data.profiles[1].coreProjectedPoints,null);
+});
+
+test('core projections still reject missing relevant stats and do not use anytime TD contracts',()=>{
+  const rows=['rush_yd','rush_td','rec_yd','rec'].map((stat,i)=>
+    market('Alex Runner',stat,[80,.7,30,4][i]));
+  const scored=scoreMarketStats(rows,{rush_yd:.1,rush_td:6,rec_yd:.1,rec:1,rec_td:6},'RB');
+  assert.equal(scored.coreProjectionStatus,'partial');
+  assert.equal(scored.coreProjectedPoints,null);
+  assert.deepEqual(scored.missingStats,['rec_td']);
+});
+test('standard, half-PPR, and PPR leagues keep separate core points without invented TDs',()=>{
+  const rows=['rec_yd','rec','rec_td'].map((stat,i)=>market('Taylor Receiver',stat,[80,5,.4][i]));
+  const results=[0,.5,1].map(receptionRate=>scoreMarketStats(rows,
+    {rec_yd:.1,rec:receptionRate,rec_td:6},'WR'));
+  assert.deepEqual(results.map(r=>r.coreProjectedPoints),[10.4,12.9,15.4]);
+  assert.ok(results.every(r=>r.projectedPoints===r.coreProjectedPoints));
+});
+
 test('complete projections sort above partial browsing and league scoring changes stay independent',()=>{
   const all=['rec_yd','rec_td','rec'].map((stat,i)=>market('Taylor Receiver',stat,[100,1,5][i]));
   const data=buildPlayerProfiles({markets:[...all,market('Alex Runner','rush_yd',200)],players,

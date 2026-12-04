@@ -26,6 +26,8 @@ const quote=(bookmaker,line,selection,priceDecimal,extra={})=>({
 const pair=(book,line,over,under,extra={})=>[
   quote(book,line,'Over',over,extra),quote(book,line,'Under',under,extra)];
 const at='2026-12-03T12:05:00Z';
+const fairPair=(book,line,probability,extra={})=>pair(book,line,
+  1/(probability*1.01),1/((1-probability)*1.01),extra);
 
 test('paired decimal prices remove margin and reject missing sides',()=>{
   assert.equal(fairOver(2,2),.5);
@@ -100,6 +102,14 @@ test('yardage distribution needs two distinct thresholds and reports a supported
   assert.ok(Math.abs(row.expected-99.5)<1);
   assert.ok(row.estimatedUncertainty>0);
 });
+test('small local bookmaker noise does not discard a validated yardage fit',()=>{
+  const quotes=[...fairPair('a',200.5,.6,{marketType:'player_pass_yds'}),
+    ...fairPair('b',210.5,.52,{marketType:'player_pass_yds'}),
+    ...fairPair('c',220.5,.53,{marketType:'player_pass_yds'})];
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.status,'available');
+  assert.equal(row.distribution,'normal');
+});
 
 test('single 0.5 touchdown pair gives an assumption-labeled Poisson mean',()=>{
   const [row]=consensus(pair('fanduel',.5,1.8,2.2,{marketType:'player_rush_tds'}),{asOf:at});
@@ -141,6 +151,71 @@ test('monotonic count thresholds support a reproducible Poisson estimate',()=>{
   assert.equal(first.distribution,'poisson');
   assert.ok(Math.abs(first.expected-1)<.08);
   assert.deepEqual(first,consensus([...rows].reverse(),{asOf:at})[0]);
+});
+
+test('archived Bijan receptions ladder supports a validated negative-binomial mean',()=>{
+  const ladder=[[2.5,.692308,1],[3.5,.514184,9],[4.5,.351251,1],
+    [5.5,.230769,1],[6.5,.142132,1],[7.5,.085239,1],[8.5,.045888,1]];
+  const quotes=ladder.flatMap(([line,p,books])=>Array.from({length:books},(_,i)=>
+    fairPair(i===0?'ladder-book':'book-'+i,line,p)).flat()).map(q=>({...q,player:'Bijan Robinson'}));
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.bookmakerCount,9);
+  assert.equal(row.distribution,'negative-binomial');
+  assert.ok(Math.abs(row.expected-3.9)<.25);
+  assert.ok(row.estimatedUncertainty>Math.sqrt(row.expected));
+  assert.equal(row.estimationBasis,'multi-threshold negative-binomial fit');
+  assert.ok(row.fitMaxResidual<=.06);
+});
+test('a consistent multi-line reception curve keeps the simpler Poisson model',()=>{
+  const quotes=[...fairPair('a',2.5,.761897),...fairPair('b',3.5,.566530),
+    ...fairPair('c',4.5,.371163)];
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.distribution,'poisson');
+  assert.ok(Math.abs(row.expected-4)<.02);
+});
+
+test('archived Chase Brown reception ladder also validates across alternate thresholds',()=>{
+  const ladder=[[1.5,.83111,1],[2.5,.66265,1],[3.5,.48419,7],[4.5,.31983,1],
+    [5.5,.20408,1],[6.5,.13103,1],[7.5,.07275,1],[8.5,.03727,1]];
+  const quotes=ladder.flatMap(([line,p,books])=>Array.from({length:books},(_,i)=>
+    fairPair(i===0?'ladder-book':'book-'+i,line,p)).flat()).map(q=>({...q,player:'Chase Brown'}));
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.status,'available');
+  assert.ok(row.expected>3&&row.expected<5);
+  assert.ok(row.fitMaxResidual<=.06);
+});
+
+test('monotonic but inconsistent reception ladder stays partial',()=>{
+  const quotes=[...fairPair('a',1.5,.9),...fairPair('b',2.5,.8),
+    ...fairPair('c',3.5,.7),...fairPair('d',4.5,.05)];
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.status,'partial');
+  assert.equal(row.expected,null);
+});
+
+test('touchdown alternate lines fit a no-vig mean rather than 1+ probability',()=>{
+  const quotes=[...fairPair('fanduel',.5,.63212056,{marketType:'player_rush_tds'}),
+    ...fairPair('fanduel',1.5,.26424112,{marketType:'player_rush_tds'}),
+    ...fairPair('fanduel',2.5,.08030140,{marketType:'player_rush_tds'})];
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.distribution,'poisson');
+  assert.ok(Math.abs(row.expected-1)<.01);
+  assert.ok(Math.abs(row.expected-row.noVigOverProbability)>.3);
+  assert.equal(row.estimationBasis,'multi-threshold Poisson fit');
+});
+
+test('conflicting touchdown alternate lines remain partial',()=>{
+  const quotes=[...fairPair('fanduel',.5,.65,{marketType:'player_pass_tds'}),
+    ...fairPair('draftkings',1.5,.60,{marketType:'player_pass_tds'}),
+    ...fairPair('betrivers',2.5,.02,{marketType:'player_pass_tds'})];
+  const [row]=consensus(quotes,{asOf:at});
+  assert.equal(row.status,'partial');
+  assert.equal(row.expected,null);
+});
+test('a count line beyond the supported mean search cannot be reported as a fitted mean',()=>{
+  const [row]=consensus(fairPair('fanduel',100.5,.5),{asOf:at});
+  assert.equal(row.status,'partial');
+  assert.equal(row.expected,null);
 });
 
 test('integer push line retains conditional probability without fitting an incompatible mean',()=>{

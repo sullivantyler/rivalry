@@ -30,6 +30,33 @@ function poissonOver(lambda,line) {
   const over=1-cdf;
   return Number.isInteger(line)?over/(1-at):over;
 }
+function negativeBinomialOver(mean,shape,line) {
+  const success=shape/(shape+mean),failure=mean/(shape+mean);
+  let term=Math.exp(shape*Math.log(success)),cdf=term;
+  for(let n=1;n<=Math.floor(line);n++){
+    term*=((n-1+shape)/n)*failure;
+    cdf+=term;
+  }
+  return 1-cdf;
+}
+function invertCountTail(tail,line,probability) {
+  let low=.00001,high=100;
+  for(let i=0;i<55;i++){
+    const mid=(low+high)/2;
+    if(tail(mid,line)<probability)low=mid;else high=mid;
+  }
+  return (low+high)/2;
+}
+function countFit(thresholds,tail) {
+  const primary=thresholds.reduce((best,t)=>t.bookmakerCount>best.bookmakerCount?t:best);
+  const mean=invertCountTail(tail,primary.line,primary.fairOver);
+  const errors=thresholds.map(t=>Math.abs(tail(mean,t.line)-t.fairOver));
+  const maxResidual=Math.max(...errors);
+  const weightedError=thresholds.reduce((sum,t,i)=>sum+
+    (t.bookmakerCount/primary.bookmakerCount)*errors[i]**2,0);
+  return {mean,maxResidual,weightedError,
+    primaryResidual:Math.abs(tail(mean,primary.line)-primary.fairOver)};
+}
 function fit(thresholds,stat) {
   // A single half-integer count line identifies a mean only under a Poisson
   // assumption. Integer push lines remain display-only.
@@ -39,12 +66,25 @@ function fit(thresholds,stat) {
   const first=usable[0],last=usable.at(-1);
   if(usable.length>1&&(first.line>=last.line||first.fairOver<=last.fairOver))return null;
   if(countStats.has(stat)) {
-    let low=.00001,high=100;
-    for(let i=0;i<70;i++){const mid=(low+high)/2;if(poissonOver(mid,first.line)<first.fairOver)low=mid;else high=mid;}
-    const mean=(low+high)/2;
-    if(usable.some(t=>Math.abs(poissonOver(mean,t.line)-t.fairOver)>.06))return null;
-    return {distribution:'poisson',expected:mean,estimatedUncertainty:Math.sqrt(mean),
+    if(usable.some((t,i)=>i>0&&t.fairOver>=usable[i-1].fairOver))return null;
+    const poisson=countFit(usable,poissonOver);
+    let best=null;
+    if(stat==='rec'&&usable.length>=3) {
+      for(let shape=.25;shape<=128;shape*=1.18){
+        const candidate=countFit(usable,(mean,line)=>negativeBinomialOver(mean,shape,line));
+        if(!best||candidate.weightedError<best.weightedError)best={...candidate,shape};
+      }
+    }
+    if(best&&best.primaryResidual<.001&&best.maxResidual<=.06&&best.shape>.25&&best.shape<128&&
+      (poisson.maxResidual>.06||
+        (best.weightedError*4<poisson.weightedError&&best.maxResidual*2<poisson.maxResidual)))
+      return {distribution:'negative-binomial',expected:best.mean,
+        estimatedUncertainty:Math.sqrt(best.mean+best.mean**2/best.shape),
+        fitMaxResidual:best.maxResidual,estimationBasis:'multi-threshold negative-binomial fit'};
+    if(poisson.primaryResidual<.001&&poisson.maxResidual<=.06)return {distribution:'poisson',expected:poisson.mean,
+      estimatedUncertainty:Math.sqrt(poisson.mean),fitMaxResidual:poisson.maxResidual,
       estimationBasis:usable.length===1?'single-threshold Poisson assumption':'multi-threshold Poisson fit'};
+    return null;
   }
   const z1=normalQuantile(1-first.fairOver),z2=normalQuantile(1-last.fairOver);
   const sd=(last.line-first.line)/(z2-z1),mean=first.line-z1*sd;
@@ -116,6 +156,7 @@ export function consensus(quotes,{asOf=Date.now()}={}) {
       bookmakerCount:books.size,thresholds,quotes:selected,
       distribution:model?.distribution??null,expected:model?.expected??null,
       estimationBasis:model?.estimationBasis??null,
+      fitMaxResidual:model?.fitMaxResidual??null,
       estimatedUncertainty:model?.estimatedUncertainty??null,
       uncertaintyMeaning:model?model.distribution==='normal'?'modeled standard deviation':'modeled standard deviation':null,
       freshness:selected.length?'current':rows.some(q=>q.sourceType==='bookmaker')?'stale':'unavailable',

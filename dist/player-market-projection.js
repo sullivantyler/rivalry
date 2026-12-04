@@ -32,7 +32,7 @@ export function scoreMarketStats(markets,scoring={},position='') {
   const families=relevantFamilies(markets,position);
   const applicable=stats.filter(stat=>families.has(family(stat)));
   const usable=new Map(markets.filter(m=>m.status==='available'&&m.freshness==='current'&&
-    numeric(m.expected)&&m.expected>=0&&['normal','poisson'].includes(m.distribution)).map(m=>[m.stat,m]));
+    numeric(m.expected)&&m.expected>=0&&['normal','poisson','negative-binomial'].includes(m.distribution)).map(m=>[m.stat,m]));
   const included=applicable.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&usable.has(stat));
   const missingStats=applicable.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&!usable.has(stat));
   const supported=new Set([...stats,...yardBonuses,'bonus_rec_rb','bonus_rec_wr','bonus_rec_te']);
@@ -61,8 +61,12 @@ export function scoreMarketStats(markets,scoring={},position='') {
     if(usable.has('rec')){const contribution=usable.get('rec').expected*scoring[positionalKey];points+=contribution;bonuses.push({key:positionalKey,points:contribution,model:'per-reception'});}
     else if(!missingStats.includes(positionalKey))missingStats.push(positionalKey);
   }
-  const projectionStatus=!included.length?'unavailable':!missingStats.length&&!unsupportedScoring.length?'complete':'partial';
+  const coreProjectionStatus=!included.length?'unavailable':!missingStats.length?'complete':'partial';
+  const coreProjectedPoints=coreProjectionStatus==='complete'?points:null;
+  const projectionStatus=coreProjectionStatus==='complete'&&unsupportedScoring.length?'partial':
+    coreProjectionStatus;
   return {projectionStatus,projectedPoints:projectionStatus==='complete'?points:null,
+    coreProjectionStatus,coreProjectedPoints,coreOmittedScoring:unsupportedScoring,
     partialPoints:included.length?points:null,includedStats:included,missingStats,unsupportedScoring,bonuses};
 }
 const sameFixture=(a,game)=>{
@@ -126,13 +130,16 @@ export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],pl
       return {...observations.at(-1),observations};
     });
     const scored=profile.playerId?scoreMarketStats(profile.sportsbook,scoring,profile.position):
-      {projectionStatus:'unavailable',projectedPoints:null,partialPoints:null,includedStats:[],missingStats:[],unsupportedScoring:[],bonuses:[]};
+      {projectionStatus:'unavailable',projectedPoints:null,coreProjectionStatus:'unavailable',
+        coreProjectedPoints:null,coreOmittedScoring:[],partialPoints:null,includedStats:[],
+        missingStats:[],unsupportedScoring:[],bonuses:[]};
     return {...profile,...scored,marketCount:profile.sportsbook.length+profile.exchange.length+profile.touchdowns.length};
   }).sort((a,b)=>{
-    if(a.projectedPoints!==null&&b.projectedPoints!==null)return b.projectedPoints-a.projectedPoints||a.name.localeCompare(b.name);
-    if(a.projectedPoints!==null)return -1;
-    if(b.projectedPoints!==null)return 1;
+    if(a.coreProjectedPoints!==null&&b.coreProjectedPoints!==null)
+      return b.coreProjectedPoints-a.coreProjectedPoints||a.name.localeCompare(b.name);
+    if(a.coreProjectedPoints!==null)return -1;
+    if(b.coreProjectedPoints!==null)return 1;
     return b.marketCount-a.marketCount||a.name.localeCompare(b.name);
   });
-  return {profiles:result,rankedCount:result.filter(p=>p.projectedPoints!==null).length};
+  return {profiles:result,rankedCount:result.filter(p=>p.coreProjectedPoints!==null).length};
 }

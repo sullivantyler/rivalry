@@ -15,7 +15,7 @@ test('player card shows verified headshot, fallback, opponent, and one grouped p
   assert.match(html,/San Francisco 49ers/);
   assert.match(html,/249\.5/);
   assert.match(html,/1\.5/);
-  assert.match(html,/No complete fantasy projections/);
+  assert.match(html,/No complete core projections/);
   assert.doesNotMatch(html,/249\.5 fantasy points/);
 });
 test('complete rankings precede separate partial market browsing',()=>{
@@ -24,10 +24,21 @@ test('complete rankings precede separate partial market browsing',()=>{
   const partial={...base,playerId:'2',name:'Observed QB',partialPoints:8,projectionStatus:'partial',marketCount:1};
   const html=renderPlayerMarketProfiles({profiles:[complete,partial],rankedCount:1},esc);
   assert.ok(html.indexOf('Projected QB')<html.indexOf('Observed QB'));
-  assert.match(html,/Ranked projections/);
+  assert.match(html,/Core market projections/);
   assert.match(html,/Market observations/);
-  assert.match(html,/25\.0 pts/);
+  assert.match(html,/25\.0 core pts/);
   assert.match(html,/8\.0 covered pts/);
+});
+test('core ranking labels omitted league rules and keeps full projection unavailable',()=>{
+  const p={...base,coreProjectedPoints:15.4,coreProjectionStatus:'complete',
+    projectedPoints:null,partialPoints:15.4,projectionStatus:'partial',
+    includedStats:['rec_yd','rec','rec_td'],missingStats:[],
+    unsupportedScoring:['fum_lost'],coreOmittedScoring:['fum_lost']};
+  const html=renderPlayerMarketProfiles({profiles:[p],rankedCount:1},esc);
+  assert.match(html,/15\.4 core pts/);
+  assert.match(html,/Core market projections/);
+  assert.match(html,/Full league projection unavailable/);
+  assert.match(html,/fum_lost/);
 });
 test('Sleeper Rams alias resolves the actual opponent instead of the Rams',()=>{
   const html=renderPlayerMarketProfiles({profiles:[{...base,team:'LAR',home:'KC',away:'LA'}]},esc);
