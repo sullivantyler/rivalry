@@ -303,3 +303,19 @@
 .player-market-detail details{padding:12px 15px;border:1px solid #454052;border-radius:10px}
 .player-market-detail details summary{cursor:pointer;font-size:13px;color:#d6b8f1}
 @media(max-width:650px){.player-market-intro{display:block;padding:20px}.player-market-intro>span{display:block;margin-top:15px}.player-market-controls{padding:13px}.player-market-card>summary{gap:10px;padding:12px;min-height:86px}.player-market-rank{width:21px}.player-market-portrait{width:50px;height:50px;border-radius:11px}.player-market-name>strong{font-size:15px}.player-market-name small{font-size:11px}.player-market-score{min-width:0;width:95px}.player-market-score>strong{font-size:16px}.player-market-score small{font-size:10px}.player-market-arrow{display:none}.player-market-body{padding:15px}.player-market-section>h3{font-size:21px}}
+.player-market-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.player-market-body>.player-market-detail{min-width:0;margin:0;padding:18px 0;border-bottom:1px solid #383544}
+.player-market-body>.player-market-expectations{grid-column:1/-1}
+.player-market-body>.player-market-technical{grid-column:1/-1;margin-top:18px}
+.player-market-expectations p{margin:7px 0;color:#c8c0d1}
+.player-market-stat-group{margin:15px 0}
+.player-market-stat-group h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ab9bbd;margin:0 0 8px}
+.player-market-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px}
+.player-market-stat-grid>div{padding:12px 13px;border:1px solid #3b3848;border-radius:10px;background:#242330}
+.player-market-stat-grid small,.player-market-stat-grid span{display:block;color:#aaa2b5;font-size:11px;line-height:1.35}
+.player-market-stat-grid strong{display:block;margin:5px 0;font-size:20px;color:#f3e6ff;font-variant-numeric:tabular-nums}
+.player-market-score>strong{overflow-wrap:anywhere}
+.player-market-technical{padding:13px 16px;border:1px solid #444052;border-radius:11px}
+.player-market-technical>summary{cursor:pointer;color:#d4b6ed;font-weight:700}
+.player-market-technical h4{margin:20px 0 8px}
+@media(max-width:650px){.player-market-body{display:block}.player-market-body>.player-market-detail{padding:16px 0}.player-market-score{width:105px}.player-market-score>strong{font-size:15px;line-height:1.25}.player-market-score small{font-size:11px}.player-market-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -238,17 +238,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
-    const archiveLeague = '1388739529300529152';
-    const title = heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
-    const decision = marketDecisions();
+    const title = marketTab==='players'?heading('Player profiles', 'Available player props and league-scored market outlooks.', 'MARKET INTELLIGENCE'):
+      heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
+    marketDecisions();
     const currentWeek=nflWeek(D);
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
-    const tabs=[['slate','NFL slate'],['players','Player profiles'],['accuracy','Forecast accuracy'],['manager','My matchup'],['archive','Forecast log']];
+    const tabs=[['slate','NFL slate'],['players','Player profiles']];
     const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
     const head=title+controls;
-    if(marketTab==='manager')return head+decision;
-    if(marketTab==='archive')return head+(String(D.league.league_id)===String(archiveLeague)?'<market-forecast-ledger season="'+esc(season)+'"></market-forecast-ledger>':'<p class="panel-body">This permanent matchup log covers the connected production league.</p>');
     if(marketTab==='players'){
       if(!sportsbookLoad&&Date.now()-sportsbookAt>300000){
         sportsbookLoad=fetch('/api/market-consensus',{signal:AbortSignal.timeout(15000)})
@@ -264,7 +262,6 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         renderPlayerMarketProfiles(profiles,esc)+
         '<p class="panel-body">Sportsbook source: The Odds API snapshots; currently '+esc(sportsbook.status??'unavailable')+'. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }
-    if(marketTab==='accuracy')return head+(historyError?'<p role="status">Archived observations are temporarily unavailable.</p>':'')+renderMarketProfiles({rows:exchange?.rows??[],history,D,week,esc,playerLink,game:gameFocus,mode:marketTab});
     const below = '';
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;
     const lines=loadLines(season,week);
@@ -297,7 +294,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       threshold = +target.value;
     } else if (target.id === 'boom-source') bench = target.value === '1';
     else if (target.id === 'boom-manager') boomManager = +target.value;
-    else if (target.id === 'market-section') {marketTab = target.value;gameFocus=null;}
+    else if (target.id === 'market-section') {marketTab = target.value==='players'?'players':'slate';gameFocus=null;}
     else if (target.id === 'market-week') {marketWeek = +target.value;gameFocus=null;}
     else return false;
     rerender(['boom', 'market']);

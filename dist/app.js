@@ -450,7 +450,7 @@ function render() {
       history: timeMachine,
       players,
       ...upgrade,
-      market: () => upgrade.market() + marketBenchmark(),
+      market: () => upgrade.market(),
     }[page]?.() || overview()
   );
 }

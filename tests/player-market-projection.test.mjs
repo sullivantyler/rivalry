@@ -105,3 +105,44 @@ test('team defenses are excluded from individual player profiles',()=>{
     name:'Taylor Receiver',ticker:'receiver'}],players,scoring:{rec_td:6},games:[game],season:2026,week:13,now});
   assert.deepEqual(data.profiles.map(p=>p.name),['Taylor Receiver']);
 });
+test('QB passing and rushing coverage does not require receiver markets',()=>{
+  const scoring={pass_yd:.04,pass_td:6,pass_int:-2,rush_yd:.1,rush_td:6,rec_yd:.1,rec:1,rec_td:6};
+  const passing=['pass_yd','pass_td','pass_int'].map((stat,i)=>market('Alex Runner',stat,[250,2,1][i]));
+  const pocket=scoreMarketStats(passing,scoring,'QB');
+  assert.equal(pocket.projectionStatus,'partial');
+  assert.deepEqual(pocket.missingStats,['rush_yd','rush_td']);
+  const runner=scoreMarketStats([...passing,market('Alex Runner','rush_yd',45)],scoring,'QB');
+  assert.equal(runner.projectionStatus,'partial');
+  assert.deepEqual(runner.missingStats,['rush_td']);
+  const covered=scoreMarketStats([...passing,market('Alex Runner','rush_yd',45),market('Alex Runner','rush_td',.5)],scoring,'QB');
+  assert.equal(covered.projectionStatus,'complete');
+  assert.deepEqual(covered.missingStats,[]);
+});
+test('RB receiving and WR rushing roles are not silently treated as zero',()=>{
+  const scoring={rush_yd:.1,rush_td:6,rec_yd:.1,rec_td:6,rec:1};
+  const runner=scoreMarketStats(['rush_yd','rush_td','rec_yd','rec'].map((s,i)=>market('Alex Runner',s,[70,1,25,3][i])),scoring,'RB');
+  assert.equal(runner.projectionStatus,'partial');
+  assert.deepEqual(runner.missingStats,['rec_td']);
+  const receiver=scoreMarketStats(['rec_yd','rec_td','rec','rush_yd'].map((s,i)=>market('Taylor Receiver',s,[90,1,6,12][i])),scoring,'WR');
+  assert.equal(receiver.projectionStatus,'partial');
+  assert.deepEqual(receiver.missingStats,['rush_td']);
+  const tightEnd=scoreMarketStats(['rec_yd','rec_td','rec'].map((s,i)=>market('Taylor Receiver',s,[70,1,5][i])),scoring,'TE');
+  assert.equal(tightEnd.projectionStatus,'complete');
+});
+test('irrelevant position bonuses do not prevent a complete projection',()=>{
+  const scoring={rec_yd:.1,rec:1,rec_td:6,bonus_pass_yd_300:3,bonus_rec_yd_100:2};
+  const receiver=scoreMarketStats(['rec_yd','rec_td','rec'].map((s,i)=>market('Taylor Receiver',s,[90,1,5][i])),scoring,'WR');
+  assert.equal(receiver.projectionStatus,'complete');
+  assert.deepEqual(receiver.missingStats,[]);
+});
+test('custom first-down and combined-yard bonuses block only applicable positions',()=>{
+  const receiving=['rec_yd','rec_td','rec'].map((s,i)=>market('Taylor Receiver',s,[90,1,5][i]));
+  const tightEnd=scoreMarketStats(receiving,{rec_yd:.1,rec_td:6,rec:1,bonus_fd_rb:2},'TE');
+  assert.equal(tightEnd.projectionStatus,'complete');
+  const back=scoreMarketStats(receiving,{rec_yd:.1,rec_td:6,rec:1,bonus_fd_rb:2},'RB');
+  assert.equal(back.projectionStatus,'partial');
+  assert.ok(back.unsupportedScoring.includes('bonus_fd_rb'));
+  const combined=scoreMarketStats(receiving,{rec_yd:.1,rec_td:6,rec:1,bonus_rush_rec_yd_100:2},'TE');
+  assert.equal(combined.projectionStatus,'partial');
+  assert.ok(combined.unsupportedScoring.includes('bonus_rush_rec_yd_100'));
+});

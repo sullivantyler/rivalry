@@ -12,23 +12,40 @@ const cdf=z=>{
   return z>=0?1-tail:tail;
 };
 const offenseKey=key=>/^(pass_|rush_|rec|bonus_(pass|rush|rec|fd)|fum|st_)/.test(key);
+const family=stat=>String(stat??'').startsWith('pass_')?'pass':String(stat??'').startsWith('rush_')?'rush':
+  ['rec','rec_yd','rec_td'].includes(stat)?'rec':null;
+const relevantFamilies=(markets,position)=>{
+  const primary={QB:['pass','rush'],RB:['rush','rec'],WR:['rec'],TE:['rec']}[position]??[];
+  return new Set([...primary,...markets.map(m=>family(m.stat)).filter(x=>['pass','rush','rec'].includes(x))]);
+};
+const scoringFamily=key=>key.startsWith('bonus_pass')||key.startsWith('pass_')?'pass':
+  key.startsWith('bonus_rush')||key.startsWith('rush_')?'rush':
+  key.startsWith('bonus_rec')||key.startsWith('rec')?'rec':null;
+const unsupportedRelevant=(key,families,position)=>key.startsWith('fum')||
+  key===`bonus_fd_${String(position).toLowerCase()}`||
+  (key.startsWith('bonus_rush_rec_')&&(families.has('rush')||families.has('rec')))||
+  families.has(scoringFamily(key));
 export function headshotUrl(id) {
   return /^\d+$/.test(String(id??''))?`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`:null;
 }
 export function scoreMarketStats(markets,scoring={},position='') {
+  const families=relevantFamilies(markets,position);
+  const applicable=stats.filter(stat=>families.has(family(stat)));
   const usable=new Map(markets.filter(m=>m.status==='available'&&m.freshness==='current'&&
     numeric(m.expected)&&m.expected>=0&&['normal','poisson'].includes(m.distribution)).map(m=>[m.stat,m]));
-  const included=stats.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&usable.has(stat));
-  const missingStats=stats.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&!usable.has(stat));
+  const included=applicable.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&usable.has(stat));
+  const missingStats=applicable.filter(stat=>numeric(scoring[stat])&&scoring[stat]!==0&&!usable.has(stat));
   const supported=new Set([...stats,...yardBonuses,'bonus_rec_rb','bonus_rec_wr','bonus_rec_te']);
   const unsupportedScoring=Object.entries(scoring).filter(([key,rate])=>
-    offenseKey(key)&&numeric(rate)&&rate!==0&&!supported.has(key)).map(([key])=>key).sort();
+    offenseKey(key)&&numeric(rate)&&rate!==0&&!supported.has(key)&&
+    unsupportedRelevant(key,families,position)).map(([key])=>key).sort();
   let points=included.reduce((sum,stat)=>sum+usable.get(stat).expected*scoring[stat],0);
   const bonuses=[];
   for(const key of yardBonuses) {
     const rate=scoring[key];
     if(!numeric(rate)||rate===0)continue;
     const [,stat,threshold]=key.match(/^bonus_(pass_yd|rush_yd|rec_yd)_(\d+)$/)??[];
+    if(!families.has(family(stat)))continue;
     const market=usable.get(stat);
     if(!market||market.distribution!=='normal'||!(market.estimatedUncertainty>0)){
       if(!missingStats.includes(key))missingStats.push(key);

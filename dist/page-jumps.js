@@ -17,7 +17,6 @@ const shortLabels = new Map([
   ['The road, week by week', 'Weekly paths'],
   ['Lineup hindsight · legally playable points', 'Lineup hindsight'],
   ['The league relationship map', 'Relationship map'],
-  ['How close were the closing lines?', 'Closing lines'],
 ]);
 
 export function jumpSelector(page) {

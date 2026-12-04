@@ -34,3 +34,13 @@ test('Sleeper Rams alias resolves the actual opponent instead of the Rams',()=>{
   assert.match(html,/Los Angeles Rams<\/span> · vs Kansas City Chiefs/);
   assert.doesNotMatch(html,/vs Los Angeles Rams/);
 });
+test('profile keeps evidence in three clear sections with optional technical details',()=>{
+  const row={stat:'pass_yd',estimate:225,baseline:210,created:'2026-12-03T12:00:00Z',observations:[],thresholds:[],history:[]};
+  const html=renderPlayerMarketProfiles({profiles:[{...base,exchange:[row],missingStats:['pass_td']}]},esc);
+  assert.match(html,/Market expectations/);
+  assert.match(html,/Prop details/);
+  assert.match(html,/Historical observations/);
+  assert.match(html,/<details[^>]*><summary>Quote and capture details/);
+  assert.equal((html.match(/No points estimate/g)??[]).length,0);
+  assert.match(html,/Passing yards/);
+});
