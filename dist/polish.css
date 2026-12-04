@@ -236,6 +236,22 @@
 .market-team-stat>div:nth-child(2) small{display:block;font-size:11px;color:#afa7bc}
 .market-team-stat p{grid-column:1/-1;margin:0;font-size:12px;color:#b5afc0}
 .market-game-context{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#403a4b;border:1px solid #403a4b;border-radius:12px;overflow:hidden}
+.market-game-context:has(>div:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.market-final-score{display:grid;gap:2px;min-width:60px;color:#eee8f5;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
+.slate-final-note{margin:18px 0 0;color:#c8b7dc;font-size:13px;line-height:1.5}
+.slate-weather{margin:20px 0;padding:20px;border:1px solid #494353;border-radius:13px;background:#20212b}
+.slate-weather h3{margin:0 0 8px;font-size:17px}
+.slate-weather p{margin:6px 0 12px;color:#c4bdcd;font-size:13px;line-height:1.5}
+.slate-weather-venue{font-weight:700;color:#eee8f5!important}
+.slate-weather-type{color:#d3a3ff!important;font-weight:700}
+.slate-weather-hours{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.slate-weather-hour{display:grid;gap:5px;padding:12px;border:1px solid #484251;border-radius:10px;background:#191b25;font-size:12px;color:#c8c1d1}
+.slate-weather-hour strong{font-size:14px;color:#f3eff8}
+.slate-weather-hour small{font-size:10px;color:#aaa3b5;font-weight:500}
+.slate-weather-notes{margin:12px 0;padding-left:20px;color:#d9d0e3;font-size:13px;line-height:1.5}
+.slate-weather-source{margin-top:14px;border-top:1px solid #494353;padding-top:12px;color:#bcb3c7;font-size:12px}
+.slate-weather-source summary{display:list-item!important;min-height:0!important;padding:0!important;background:none!important;font-size:12px;cursor:pointer}
+.slate-weather-source a{color:#d3a3ff}
 .market-game-context>div{background:#20212d;padding:14px 16px}
 .market-game-context small{display:block;min-height:30px;font-size:11px;color:#aaa3b5}
 .market-game-context strong{display:block;margin-top:6px;font-size:17px;font-variant-numeric:tabular-nums}
@@ -249,6 +265,9 @@
 @media(max-width:950px){.market-leads{grid-template-columns:repeat(2,minmax(0,1fr))}.market-leads>div:last-child:nth-child(3){grid-column:1/-1}}
 @media(max-width:600px){.market-leads{grid-template-columns:1fr;gap:10px}.market-leads>div{padding:17px}.market-slate{padding:2px 12px 16px;gap:11px}.market-game summary{padding:16px;min-height:0}.market-matchup{align-items:stretch;gap:8px}.market-matchup .market-team{display:grid;justify-items:start;gap:7px}.market-matchup .market-team strong{font-size:13px}.market-matchup .market-logo{width:40px;height:40px;border-radius:10px}.market-at{align-self:center}.market-total strong{font-size:23px}.market-game-details{padding:0 15px 18px}.market-team-stats{grid-template-columns:1fr}.market-game-context{grid-template-columns:1fr}.market-game-context small{min-height:0}.screen-market .market-controls{padding:13px}.screen-market .market-controls label{flex-basis:125px}}
 @media(max-width:600px){.market-game summary{grid-template-columns:1fr}.market-game-date{grid-column:1}.market-matchup{grid-column:1;grid-row:auto;gap:14px}.market-matchup .market-team{min-width:0}.market-at{flex:none}.market-total{grid-column:1;grid-row:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border-top:1px solid #393546;padding-top:12px}.market-total small{font-size:12px}.market-total strong{font-size:25px}}
+@media(max-width:850px){.market-game-context:has(>div:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}.slate-weather-hours{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.market-final-score{min-width:46px;font-size:12px}.slate-weather{padding:13px}.slate-weather-hour{padding:9px}.market-game-context:has(>div:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.slate-weather-hours{grid-template-columns:1fr}.slate-weather-hour{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;row-gap:7px}.slate-weather-hour span:last-child{grid-column:1/-1}.slate-weather-hour strong{grid-row:auto}.slate-weather-hour span{white-space:nowrap}}
 /* Player-first market page. The ranking and evidence lists deliberately remain distinct. */
 .player-market-page{margin:22px 0 34px}
 .player-market-intro{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:25px 28px;border:1px solid #514061;border-radius:18px;background:linear-gradient(110deg,#292139,#1a1c29 72%)}

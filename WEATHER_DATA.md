@@ -1,0 +1,11 @@
+# NFL Slate weather and results
+
+Regular-season game IDs, dates, kickoff times, venue labels, roof fields, and final scores come from the [nflverse games dataset](https://github.com/nflverse/nfldata/blob/master/DATASETS.md). The Slate renders scores only when both sides have recorded values. Previously posted betting lines remain labeled as pregame context on completed games.
+
+The server resolves each game ID from the nflverse schedule before selecting a weather location. Exact stadium-name coordinates were checked against the [greerreNFL stadium dataset](https://github.com/greerreNFL/Stadiums). Unverified neutral venues and unknown stadiums fail closed. Retractable-roof games disclose that outdoor conditions might not reflect on-field conditions. Venue metadata can be wrong for international games, so the current verified-neutral allowlist is deliberately narrow.
+
+Future conditions use the [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Completed games use the [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), which provides modeled/reanalysis conditions rather than stadium observations. Each quarter shows the nearest hourly value to its approximate start, provided all four hours are available. These are context notes, not fantasy-point adjustments or causal performance claims. Provider timestamps and data type are disclosed inside each card.
+
+Weather is fetched when a card opens and cached by NFL game ID in D1. A successful historical result is retained for a year; a forecast refreshes after three hours. A forecast is never reused as historical weather after the game becomes final. Failed provider requests are cached for 15 minutes to limit retries. The schedule refreshes after six hours, with the last available copy used if nflverse is temporarily down. A failed weather request produces an explicit unavailable state rather than invented values. Cached fallback responses are marked stale.
+
+The [Open-Meteo free API terms](https://open-meteo.com/en/terms) restrict use to non-commercial purposes and impose call limits. A commercial RIVALRY launch needs an appropriate provider licence before relying on this endpoint.
