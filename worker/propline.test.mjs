@@ -108,6 +108,11 @@ test('scheduled capture requires a secret and limits, uses one bulk call, and bl
   assert.equal(body.markets[0].quotes.length,0);
   assert.equal(body.markets[0].thresholds.length,0);
   assert.equal(body.markets[0].status,'partial');
+  const staleBody=await (await marketConsensusAPI(
+    new Request('https://rivalryff.win/api/market-consensus?asOf='+
+      encodeURIComponent(new Date(now+21*60_000).toISOString())),env)).json();
+  assert.equal(staleBody.feed.status,'stale');
+  assert.equal(staleBody.markets[0].freshness,'stale');
   const profile=buildPlayerProfiles({markets:body.markets,players:directory,
     games:[{week:13,home:'CHI',away:'JAX',date:'2026-12-06'}],
     scoring:{pass_yd:.04,pass_td:4},season:2026,week:13,now:now+60_000});

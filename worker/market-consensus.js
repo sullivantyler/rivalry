@@ -141,9 +141,9 @@ export async function marketConsensusAPI(request,env) {
         quotes:[],thresholds:[]};
     });
     const latest=propline.quotes.reduce((v,q)=>q.sourceUpdatedAt>v?q.sourceUpdatedAt:v,'');
-    const feedStatus=propline.truncated||propline.capture.status==='partial'?'partial':
-      !propline.quotes.length?'no-coverage':
-      markets.some(m=>m.freshness==='current')?'current':'stale';
+    const feedStatus=!propline.quotes.length?'no-coverage':
+      !markets.some(m=>m.freshness==='current')?'stale':
+      propline.truncated||propline.capture.status==='partial'?'partial':'current';
     return Response.json({status:propline.truncated?'partial':
       markets.some(m=>m.status!=='unavailable')?'available':'unavailable',
       asOf:cutoff,eventId:eventId??null,truncated:propline.truncated,markets,
