@@ -30,7 +30,40 @@ test('WMO conditions map to clear, cloud, rain, snow, and storm icon names',()=>
   assert.equal(condition?.(61)?.icon,'cloud-rain');
   assert.equal(condition?.(71)?.icon,'cloud-snow');
   assert.equal(condition?.(95)?.icon,'cloud-lightning');
+  assert.equal(condition?.(56)?.label,'Freezing drizzle');
+  assert.equal(condition?.(66)?.label,'Freezing rain');
   assert.equal(condition?.(999),null);
+});
+test('whole-game note includes later storms, snow, and strongest gust without a calm-game claim',()=>{
+  const hours=[
+    {quarter:1,code:0,wind:5,gust:9,precipitation:0,temperature:60},
+    {quarter:2,code:95,wind:10,gust:18,precipitation:0.1,temperature:55},
+    {quarter:3,code:71,wind:14,gust:22,precipitation:0.13,temperature:31},
+    {quarter:4,code:2,wind:21,gust:39,precipitation:0,temperature:30}
+  ];
+  const note=weatherUI.weatherInsight(hours);
+  assert.match(note,/Q2.*thunderstorm|thunderstorm.*Q2/i);
+  assert.match(note,/Q3.*snow|snow.*Q3/i);
+  assert.match(note,/39 mph.*Q4|Q4.*39 mph/i);
+  assert.doesNotMatch(note,/no significant weather concerns/i);
+  const html=weatherUI.weatherContent({status:'available',stadium:'MetLife Stadium',roofStatus:'outdoor',kind:'forecast',hours,source:'Open-Meteo',retrievedAt:'2026-09-10T00:00:00Z'});
+  assert.match(html,/Peak gust 39 mph/);
+  assert.match(html,/Wind elevated/);
+});
+test('later freezing precipitation is labeled and included in the game note',()=>{
+  const hours=[
+    {quarter:1,code:0,wind:4,gust:7,precipitation:0,temperature:38},
+    {quarter:2,code:56,wind:5,gust:10,precipitation:0.02,temperature:29},
+    {quarter:3,code:66,wind:7,gust:13,precipitation:0.05,temperature:28},
+    {quarter:4,code:3,wind:5,gust:10,precipitation:0,temperature:30}
+  ];
+  assert.match(weatherUI.weatherInsight(hours),/freezing drizzle.*Q2|Q2.*freezing drizzle/i);
+  assert.match(weatherUI.weatherInsight(hours),/freezing rain.*Q3|Q3.*freezing rain/i);
+  assert.match(weatherUI.weatherInsight(hours[1]),/freezing drizzle/i);
+  const html=weatherUI.weatherContent({status:'available',stadium:'MetLife Stadium',roofStatus:'outdoor',kind:'forecast',hours,source:'Open-Meteo',retrievedAt:'2026-09-10T00:00:00Z'});
+  assert.match(html,/Freezing drizzle/);
+  assert.match(html,/Freezing rain/);
+  assert.doesNotMatch(html,/Light rain or drizzle is possible/);
 });
 test('weather insight distinguishes calm, wind, rain, snow, and uncertain data',()=>{
   const insight=weatherUI.weatherInsight;
