@@ -3,6 +3,11 @@ import { parseCSV } from './projections.js';
 export const GAME_SOURCE = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
 const number = (value) => value == null || String(value).trim() === '' || !Number.isFinite(+value) ? null : +value;
 const implied = (line) => line === null || line === 0 ? null : line < 0 ? -line / (-line + 100) : 100 / (line + 100);
+export function overUnderResult({homeScore,awayScore,total}) {
+  if (![homeScore,awayScore,total].every(v=>typeof v==='number'&&Number.isFinite(v)) || total<=0) return null;
+  const actual=homeScore+awayScore;
+  return {status:actual>total?'over':actual<total?'under':'push',actual,line:total};
+}
 export function marketGame(row) {
   const total = number(row.total_line), spread = number(row.spread_line);
   const home = implied(number(row.home_moneyline)), away = implied(number(row.away_moneyline));

@@ -47,11 +47,11 @@ test('game endpoint uses verified schedule, caches provider result, and labels h
   const csv='game_id,season,week,game_type,gameday,gametime,stadium,location,roof,home_score,away_score\n'+gameId+',2025,1,REG,2025-09-07,13:00,MetLife Stadium,Home,outdoors,0,21';
   const hourly={time:Array.from({length:9},(_,i)=>`2025-09-07T${String(15+i).padStart(2,'0')}:00`)};
   for(const field of ['temperature_2m','wind_speed_10m','wind_gusts_10m','precipitation','rain','snowfall','weather_code'])hourly[field]=Array(9).fill(1);
-  let scheduleCalls=0,providerCalls=0;
+  let scheduleCalls=0,providerCalls=0,failProvider=false;
   const original=globalThis.fetch;
   globalThis.fetch=async input=>{
     if(String(input).includes('games.csv')) {scheduleCalls++;return new Response(csv);}
-    providerCalls++;assert.match(String(input),/archive-api.open-meteo.com/);return Response.json({hourly});
+    providerCalls++;assert.match(String(input),/archive-api.open-meteo.com/);if(failProvider)throw Error('Provider unavailable');return Response.json({hourly});
   };
   try {
     const request=new Request('https://example.org/api/game-weather?season=2025&gameId='+gameId);
@@ -64,9 +64,20 @@ test('game endpoint uses verified schedule, caches provider result, and labels h
     assert.deepEqual(second,first);
     assert.equal(scheduleCalls,1);
     assert.equal(providerCalls,1);
-    db.prepare('UPDATE nfl_game_weather SET payload=? WHERE game_id=?').run(JSON.stringify({...first,kind:'forecast',final:false}),gameId);
+    db.prepare('UPDATE nfl_game_weather SET payload=? WHERE game_id=?').run(JSON.stringify({...first,weatherVersion:undefined}),gameId);
+    hourly.apparent_temperature=Array(9).fill(66);
+    const upgraded=await (await gameWeatherAPI(request,env,{'MetLife Stadium':{lat:40.8,lon:-74.1}})).json();
+    assert.equal(upgraded.hours[0].feelsLike,66);
+    assert.equal(providerCalls,2);
+    db.prepare('UPDATE nfl_game_weather SET payload=? WHERE game_id=?').run(JSON.stringify({...upgraded,kind:'forecast',final:false}),gameId);
     const afterFinal=await (await gameWeatherAPI(request,env,{'MetLife Stadium':{lat:40.8,lon:-74.1}})).json();
     assert.equal(afterFinal.kind,'historical modeled weather');
-    assert.equal(providerCalls,2);
+    assert.equal(providerCalls,3);
+    db.prepare('UPDATE nfl_game_weather SET payload=? WHERE game_id=?').run(JSON.stringify({...afterFinal,weatherVersion:undefined}),gameId);
+    failProvider=true;
+    const fallback=await (await gameWeatherAPI(request,env,{'MetLife Stadium':{lat:40.8,lon:-74.1}})).json();
+    assert.equal(fallback.stale,true);
+    await gameWeatherAPI(request,env,{'MetLife Stadium':{lat:40.8,lon:-74.1}});
+    assert.equal(providerCalls,4,'failed cache upgrade should not retry for every viewer');
   } finally {globalThis.fetch=original;db.close();}
 });
