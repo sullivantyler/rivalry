@@ -101,10 +101,37 @@ test('yardage distribution needs two distinct thresholds and reports a supported
   assert.ok(row.estimatedUncertainty>0);
 });
 
-test('count distribution does not turn a single touchdown threshold into an expected count',()=>{
-  const [row]=consensus(pair('fanduel',.5,2,2,{marketType:'player_rush_tds'}),{asOf:at});
+test('single 0.5 touchdown pair gives an assumption-labeled Poisson mean',()=>{
+  const [row]=consensus(pair('fanduel',.5,1.8,2.2,{marketType:'player_rush_tds'}),{asOf:at});
+  assert.equal(row.distribution,'poisson');
+  assert.ok(Math.abs(row.noVigOverProbability-.55)<1e-12);
+  assert.ok(Math.abs(row.expected-(-Math.log(.45)))<1e-6);
+  assert.equal(row.estimationBasis,'single-threshold Poisson assumption');
+});
+
+test('single 3.5 receptions pair estimates a count mean rather than copying its line',()=>{
+  const [row]=consensus(pair('draftkings',3.5,2,2),{asOf:at});
+  assert.equal(row.distribution,'poisson');
+  assert.ok(Math.abs(row.expected-3.67206)<.001);
+  assert.ok(Math.abs(row.expected-3.5)>.1);
+  assert.equal(row.estimationBasis,'single-threshold Poisson assumption');
+});
+
+test('invalid or unpaired touchdown prices never produce an estimate',()=>{
+  for(const rows of [pair('fanduel',.5,1,2,{marketType:'player_reception_tds'}),
+    [quote('fanduel',.5,'Over',2,{marketType:'player_reception_tds'})]]) {
+    const [row]=consensus(rows,{asOf:at});
+    assert.equal(row.expected,null);
+    assert.equal(row.estimationBasis,null);
+  }
+});
+
+test('opposing sportsbook probabilities at one threshold do not imply a count mean',()=>{
+  const rows=[...pair('fanduel',.5,1.25,5,{marketType:'player_pass_tds'}),
+    ...pair('draftkings',.5,5,1.25,{marketType:'player_pass_tds'})];
+  const [row]=consensus(rows,{asOf:at});
+  assert.equal(row.status,'partial');
   assert.equal(row.expected,null);
-  assert.equal(row.distribution,null);
 });
 
 test('monotonic count thresholds support a reproducible Poisson estimate',()=>{
@@ -138,6 +165,7 @@ test('read-only consensus endpoint uses D1 snapshots and honors a historical cut
   assert.equal(body.markets.length,1);
   assert.equal(body.markets[0].bookmakerCount,2);
   assert.equal(body.markets[0].thresholds.length,1);
-  assert.equal(body.markets[0].expected,null);
+  assert.ok(Math.abs(body.markets[0].expected-4.67091)<.001);
+  assert.equal(body.markets[0].estimationBasis,'single-threshold Poisson assumption');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM forecast_archive').get().n,6);
 });

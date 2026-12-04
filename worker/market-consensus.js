@@ -31,18 +31,20 @@ function poissonOver(lambda,line) {
   return Number.isInteger(line)?over/(1-at):over;
 }
 function fit(thresholds,stat) {
-  // A single threshold identifies only a tail probability. Integer lines have a
-  // push-conditioned probability, so they are retained for display but not fitted.
+  // A single half-integer count line identifies a mean only under a Poisson
+  // assumption. Integer push lines remain display-only.
   const usable=thresholds.filter(t=>!Number.isInteger(t.line)&&t.fairOver>.01&&t.fairOver<.99);
-  if(usable.length<2)return null;
+  if(!usable.length||(!countStats.has(stat)&&usable.length<2)||
+    (usable.length===1&&(thresholds.length!==1||usable[0].disagreement>.06)))return null;
   const first=usable[0],last=usable.at(-1);
-  if(first.line>=last.line||first.fairOver<=last.fairOver)return null;
+  if(usable.length>1&&(first.line>=last.line||first.fairOver<=last.fairOver))return null;
   if(countStats.has(stat)) {
     let low=.00001,high=100;
     for(let i=0;i<70;i++){const mid=(low+high)/2;if(poissonOver(mid,first.line)<first.fairOver)low=mid;else high=mid;}
     const mean=(low+high)/2;
     if(usable.some(t=>Math.abs(poissonOver(mean,t.line)-t.fairOver)>.06))return null;
-    return {distribution:'poisson',expected:mean,estimatedUncertainty:Math.sqrt(mean)};
+    return {distribution:'poisson',expected:mean,estimatedUncertainty:Math.sqrt(mean),
+      estimationBasis:usable.length===1?'single-threshold Poisson assumption':'multi-threshold Poisson fit'};
   }
   const z1=normalQuantile(1-first.fairOver),z2=normalQuantile(1-last.fairOver);
   const sd=(last.line-first.line)/(z2-z1),mean=first.line-z1*sd;
@@ -113,6 +115,7 @@ export function consensus(quotes,{asOf=Date.now()}={}) {
       lowestLine:thresholds[0]?.line??null,highestLine:thresholds.at(-1)?.line??null,
       bookmakerCount:books.size,thresholds,quotes:selected,
       distribution:model?.distribution??null,expected:model?.expected??null,
+      estimationBasis:model?.estimationBasis??null,
       estimatedUncertainty:model?.estimatedUncertainty??null,
       uncertaintyMeaning:model?model.distribution==='normal'?'modeled standard deviation':'modeled standard deviation':null,
       freshness:selected.length?'current':rows.some(q=>q.sourceType==='bookmaker')?'stale':'unavailable',
