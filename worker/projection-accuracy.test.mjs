@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {predictionRows, gradePrediction, accuracySummary, actualCorePoints, eligibleGame,
   captureProjectionSnapshots,parseCompletedGames,projectionAccuracyAPI,evaluateProjectionResults,
-  evaluationOffset,registerProjectionLeague,runProjectionCapture} from './projection-accuracy.js';
+  evaluationOffset,registerProjectionLeague,runProjectionCapture,unseenSourceRows} from './projection-accuracy.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 
@@ -58,6 +58,28 @@ test('inactive Sleeper player markets are not archived as pregame predictions',(
     contexts:[context],games:[game],capturedAt:'2026-12-06T17:01:00.000Z'};
   assert.equal(predictionRows(input).length,0);
   assert.equal(predictionRows({...input,markets:markets.map(m=>({...m,playerStatus:'Active'}))}).length,1);
+});
+
+test('a retry cannot archive weaker snapshots from the same source capture',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
+  const sourceCapturedAt='2026-12-06T17:00:00.000Z';
+  const original=predictionRows({markets,contexts:[context],games:[game],
+    capturedAt:'2026-12-06T17:01:00.000Z',sourceCapturedAt})[0];
+  db.prepare('INSERT INTO forecast_archive (id,kind,season,created,kickoff,payload) VALUES (?,?,?,?,?,?)')
+    .run(original.id,original.kind,original.season,original.created,original.kickoff,JSON.stringify(original));
+  const DB={prepare(sql){const statement=db.prepare(sql);let args=[];return {
+    bind(...values){args=values;return this},all(){return {results:statement.all(...args)}}}}};
+  const weaker=predictionRows({markets:markets.slice(0,2),contexts:[context],games:[game],
+    capturedAt:'2026-12-06T17:02:00.000Z',sourceCapturedAt})[0];
+  assert.notEqual(original.id,weaker.id);
+  assert.equal((await unseenSourceRows(DB,[weaker],sourceCapturedAt)).length,0);
+  const newLeague={...weaker,leagueId:'223456789012345678'};
+  assert.equal((await unseenSourceRows(DB,[newLeague],sourceCapturedAt)).length,1);
+  const newSource={...weaker,sourceCapturedAt:'2026-12-06T17:01:00.000Z'};
+  assert.equal((await unseenSourceRows(DB,[newSource],newSource.sourceCapturedAt)).length,1);
+  db.close();
 });
 
 test('each league retains its own scoring and separate immutable captures',()=>{

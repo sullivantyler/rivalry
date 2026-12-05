@@ -262,6 +262,19 @@ async function activeContexts(db,season){
     .bind(season).all();
   return results.map(row=>JSON.parse(row.payload));
 }
+export async function unseenSourceRows(db,rows,sourceCapturedAt){
+  if(!rows.length||!sourceCapturedAt)return rows;
+  const {results}=await db.prepare(
+    "SELECT json_extract(payload,'$.leagueId') AS leagueId,"+
+    " json_extract(payload,'$.gameId') AS gameId,"+
+    " json_extract(payload,'$.playerId') AS playerId,"+
+    " json_extract(payload,'$.sourceCapturedAt') AS sourceCapturedAt"+
+    " FROM forecast_archive WHERE kind='market-player-prediction' AND created>=?")
+    .bind(sourceCapturedAt).all();
+  const key=row=>[row.leagueId,row.gameId,row.playerId,row.sourceCapturedAt].join('/');
+  const seen=new Set(results.map(key));
+  return rows.filter(row=>!seen.has(key(row)));
+}
 export async function captureProjectionSnapshots(env,{now=Date.now(),fetcher=fetch,clock=Date.now}={}){
   if(!env.DB)return {status:'unavailable',written:0};
   const games=await gameSchedule(fetcher,now);
@@ -282,7 +295,8 @@ export async function captureProjectionSnapshots(env,{now=Date.now(),fetcher=fet
   const evaluatedAt=new Date(Math.max(now,clock())).toISOString();
   const rows=predictionRows({markets:data.markets,contexts,games:upcoming,
     capturedAt:evaluatedAt,sourceCapturedAt:data.feed.lastCapture});
-  return {status:'ok',written:await insertBatch(env.DB,rows),eligible:rows.length,
+  const unseen=await unseenSourceRows(env.DB,rows,data.feed.lastCapture);
+  return {status:'ok',written:await insertBatch(env.DB,unseen),eligible:rows.length,
     leagues:contexts.length,capturedAt:data.feed.lastCapture};
 }
 export async function runProjectionCapture(env,options={}){
