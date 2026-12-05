@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {predictionRows, gradePrediction, accuracySummary, actualCorePoints, eligibleGame,
   captureProjectionSnapshots,parseCompletedGames,projectionAccuracyAPI,evaluateProjectionResults,
-  evaluationOffset,registerProjectionLeague,runProjectionCapture,unseenSourceRows} from './projection-accuracy.js';
+  evaluationOffset,registerProjectionLeague,runProjectionCapture,unseenSourceRows,
+  marketProjectionSnapshotsAPI} from './projection-accuracy.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 
@@ -79,6 +80,33 @@ test('a retry cannot archive weaker snapshots from the same source capture',asyn
   assert.equal((await unseenSourceRows(DB,[newLeague],sourceCapturedAt)).length,1);
   const newSource={...weaker,sourceCapturedAt:'2026-12-06T17:01:00.000Z'};
   assert.equal((await unseenSourceRows(DB,[newSource],newSource.sourceCapturedAt)).length,1);
+  db.close();
+});
+
+test('player market endpoint returns only latest genuine pregame estimates for its league and week',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  const insert=db.prepare('INSERT INTO forecast_archive VALUES (?,?,?,?,?,?)');
+  const sourceCapturedAt='2026-12-06T17:00:00.000Z';
+  const row=predictionRows({markets,contexts:[context],games:[game],
+    capturedAt:'2026-12-06T17:01:00.000Z',sourceCapturedAt})[0];
+  const later={...row,id:row.id+'-later',created:'2026-12-06T17:02:00.000Z',expected:{rec:4.202}};
+  for(const item of [row,later,{...row,id:'other-league',leagueId:'223456789012345678'},
+    {...row,id:'postkickoff',created:kickoff}])
+    insert.run(item.id,item.season,item.kind,item.created,item.kickoff,JSON.stringify(item));
+  const DB={prepare(sql){const statement=db.prepare(sql);let args=[];return {
+    bind(...values){args=values;return this},all(){return {results:statement.all(...args)}}}}};
+  const request=new Request('https://example.org/api/market-projections?leagueId='+context.leagueId+'&season=2026&week=13');
+  const response=await marketProjectionSnapshotsAPI(request,{DB},{now:Date.parse('2026-12-06T17:03:00Z')});
+  const data=await response.json();
+  assert.equal(data.snapshots.length,1);
+  assert.equal(data.snapshots[0].expected.rec,4.202);
+  assert.equal(data.snapshots[0].playerId,'123');
+  assert.equal(data.snapshots[0].gameId,game.gameId);
+  assert.equal(data.snapshots[0].sourceCapturedAt,sourceCapturedAt);
+  assert.equal(data.snapshots[0].coreStatus,'complete');
+  assert.equal(data.snapshots[0].scoring,undefined);
+  assert.equal((await marketProjectionSnapshotsAPI(new Request('https://example.org/api/market-projections?leagueId=bad&season=2026&week=13'),{DB})).status,400);
   db.close();
 });
 

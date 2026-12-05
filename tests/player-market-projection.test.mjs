@@ -72,6 +72,21 @@ test('a median threshold never becomes fantasy points and stale quotes cannot co
   assert.equal(data.profiles[0].sportsbook.length,2);
 });
 
+test('archived stat means require exact game and verified Sleeper player identity',()=>{
+  const snapshot={gameId:'2026_13_MIA_BUF',playerId:'103',player:'Taylor Receiver',
+    playerTeam:'MIA',home:'BUF',away:'MIA',kickoff,
+    created:'2026-12-03T12:00:00Z',sourceCapturedAt:'2026-12-03T11:59:00Z',
+    expected:{rec:4.202},coreStatus:'partial',fullStatus:'partial'};
+  const input={snapshots:[snapshot],players,scoring:{rec:1,rec_yd:.1,rec_td:6},
+    games:[{...game,id:'2026_13_MIA_BUF'}],season:2026,week:13,now:Date.parse('2026-12-03T13:00:00Z')};
+  const valid=buildPlayerProfiles(input);
+  assert.equal(valid.profiles[0].archived.expected.rec,4.202);
+  assert.equal(valid.profiles[0].projectedPoints,null);
+  assert.equal(buildPlayerProfiles({...input,snapshots:[{...snapshot,gameId:'other-game'}]}).profiles.length,0);
+  assert.equal(buildPlayerProfiles({...input,snapshots:[{...snapshot,playerId:'101'}]}).profiles.length,0);
+  assert.equal(buildPlayerProfiles({...input,snapshots:[{...snapshot,sourceCapturedAt:kickoff}]}).profiles.length,0);
+});
+
 test('custom Sleeper scoring and supported yardage bonuses use fitted distributions',()=>{
   const stats=[market('Taylor Receiver','rec_yd',100,{estimatedUncertainty:20}),
     market('Taylor Receiver','rec',5),market('Taylor Receiver','rec_td',1)];

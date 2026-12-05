@@ -73,7 +73,7 @@ const sameFixture=(a,game)=>{
   const home=teamIdentity(game.home).name,away=teamIdentity(game.away).name;
   return a.home===home&&a.away===away&&Math.abs(Date.parse(a.kickoff)-Date.parse(game.date+'T18:00:00Z'))<36*3600000;
 };
-export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],players={},scoring={},games=[],season,week,now=Date.now()}) {
+export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],snapshots=[],players={},scoring={},games=[],season,week,now=Date.now()}) {
   const weekGames=games.filter(g=>Number(g.week)===Number(week));
   const byName=new Map();
   for(const [id,p] of Object.entries(players)) {
@@ -92,7 +92,7 @@ export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],pl
     const p=id?players[id]:null;
     const key=id?`id:${id}`:`unresolved:${eventId}:${norm(name)}:${home}:${away}`;
     if(!profiles.has(key))profiles.set(key,{playerId:p?id:null,name:p?.full_name??name,position:p?.position??null,
-      team:p?.team??null,home,away,kickoff,sportsbook:[],exchange:[],touchdowns:[]});
+      team:p?.team??null,home,away,kickoff,sportsbook:[],exchange:[],touchdowns:[],archived:null});
     return profiles.get(key);
   };
   for(const m of markets) {
@@ -118,6 +118,18 @@ export function buildPlayerProfiles({markets=[],exchangeRows=[],touchdowns=[],pl
       !weekGames.some(g=>g.home===r.home&&g.away===r.away))continue;
     const p=identify(r.name,r.home,r.away);
     ensure(p?.id,r.name,r.home,r.away,r.kickoff,r.ticker??r.name).touchdowns.push(r);
+  }
+  for(const row of snapshots){
+    const game=weekGames.find(g=>g.id===row.gameId);
+    const player=players[row.playerId];
+    if(!game||!player||norm(player.full_name)!==norm(row.player)||
+      ![game.home,game.away].map(t=>teamIdentity(t).abbr).includes(teamIdentity(player.team).abbr)||
+      teamIdentity(row.playerTeam).abbr!==teamIdentity(player.team).abbr||
+      Date.parse(row.kickoff)<=now||Date.parse(row.created)>=Date.parse(row.kickoff)||
+      Date.parse(row.created)>now||!Number.isFinite(Date.parse(row.sourceCapturedAt))||
+      Date.parse(row.sourceCapturedAt)>Date.parse(row.created))continue;
+    const profile=ensure(String(row.playerId),row.player,game.home,game.away,row.kickoff,row.gameId);
+    if(!profile.archived||Date.parse(row.created)>Date.parse(profile.archived.created))profile.archived=row;
   }
   const result=[...profiles.values()].map(profile=>{
     const byStat=new Map();

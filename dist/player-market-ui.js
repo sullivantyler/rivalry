@@ -9,6 +9,9 @@ const statNames={pass_yd:'Passing yards',pass_td:'Passing touchdowns',pass_int:'
   bonus_rec_yd_200:'200 receiving-yard bonus'};
 const shortStat={pass_yd:'Pass yds',pass_td:'Pass TDs',pass_int:'INTs',rush_yd:'Rush yds',
   rush_td:'Rush TDs',rec_yd:'Rec yds',rec_td:'Rec TDs',rec:'Receptions'};
+const projectedStat={pass_yd:'passing yards',pass_td:'passing TDs',pass_int:'interceptions',
+  rush_yd:'rushing yards',rush_td:'rushing TDs',rec_yd:'receiving yards',
+  rec_td:'receiving TDs',rec:'receptions'};
 const n=value=>Number.isFinite(value)?value.toFixed(1):'—';
 const when=value=>Number.isFinite(Date.parse(value))?new Date(value).toLocaleString():'Time unavailable';
 const safe=(value,esc)=>esc(String(value??''));
@@ -96,20 +99,34 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
     const headshot=headshotUrl(p.playerId),initials=p.name.split(/\s+/).slice(0,2).map(s=>s[0]??'').join('').toUpperCase();
     const portrait='<span class="player-market-portrait"><span>'+safe(initials,esc)+'</span>'+(headshot?'<img src="'+safe(headshot,esc)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>';
     const logo=team.logo?'<img src="'+safe(team.logo,esc)+'" alt="" loading="lazy" onerror="this.remove()">':'';
-    const featured=p.sportsbook.find(m=>Number.isFinite(m.expected)&&m.status==='available'&&m.freshness==='current')??p.sportsbook[0]??p.exchange[0];
-    const observation=featured?'<span>'+safe(shortStat[featured.stat]??featured.stat,esc)+' '+n(featured.expected??featured.estimate??featured.consensusLine)+'</span>':
-      p.touchdowns.length?'Anytime TD '+n(p.touchdowns[0].probability*100)+'%':'Market details';
+    const current=p.sportsbook.find(m=>Number.isFinite(m.expected)&&m.expected>=0&&m.status==='available'&&m.freshness==='current');
+    const archived=Object.entries(p.archived?.expected??{}).find(([stat,value])=>
+      Object.hasOwn(projectedStat,stat)&&Number.isFinite(value)&&value>=0);
+    const featured=current?{stat:current.stat,value:current.expected,archived:false}:
+      archived?{stat:archived[0],value:archived[1],archived:true}:null;
+    const projected=featured?n(featured.value)+' projected '+(projectedStat[featured.stat]??featured.stat):null;
+    const threshold=p.sportsbook.find(m=>Number.isFinite(m.consensusLine))??p.exchange.find(m=>Number.isFinite(m.estimate));
+    const thresholdLabel=threshold?(p.sportsbook.includes(threshold)?'Betting threshold: ':'Kalshi median threshold: ')+
+      (shortStat[threshold.stat]??threshold.stat)+' '+n(threshold.consensusLine??threshold.estimate):
+      p.touchdowns.length?'Anytime TD probability: '+n(p.touchdowns[0].probability*100)+'%':'';
     const corePoints=p.coreProjectedPoints??p.projectedPoints??null;
-    const status=corePoints!==null?n(corePoints)+' core pts':p.partialPoints!==null?n(p.partialPoints)+' covered pts':observation;
+    const status=corePoints!==null?n(corePoints)+' core pts':projected??'Unavailable';
     const cover=[p.sportsbook.length&&p.sportsbook.length+' sportsbook stat'+(p.sportsbook.length===1?'':'s'),
       p.exchange.length&&p.exchange.length+' Kalshi stat'+(p.exchange.length===1?'':'s'),
       p.touchdowns.length&&p.touchdowns.length+' TD contract'+(p.touchdowns.length===1?'':'s')].filter(Boolean).join(' · ');
-    const statusCaption=corePoints!==null||p.partialPoints!==null?cover:
-      (featured?(featured.expected!=null?'Estimated mean':'Threshold')+' · ':'')+cover;
-    const allProps=[...p.sportsbook.map(m=>({stat:m.stat,value:m.expected??m.consensusLine,
-      kind:Number.isFinite(m.expected)&&m.status==='available'&&m.freshness==='current'?
-        'Estimated mean'+(m.estimationBasis?' · '+m.estimationBasis:''):
-        m.freshness==='stale'?'Stale betting threshold':'Betting threshold',books:m.bookmakerCount})),
+    const state=p.projectedPoints===null&&projected?'Partial projection':corePoints!==null?'Core projection':projected?'Partial projection':
+      p.sportsbook.some(m=>m.freshness==='stale')?'Market data stale':'Unavailable';
+    const statusCaption=[state,featured?.archived?'Pregame capture '+when(p.archived.created):
+      corePoints!==null&&projected?projected:null,!projected?thresholdLabel:null,cover].filter(Boolean).join(' · ');
+    const currentStats=new Set(p.sportsbook.filter(m=>Number.isFinite(m.expected)&&m.expected>=0&&
+      m.status==='available'&&m.freshness==='current').map(m=>m.stat));
+    const allProps=[...Object.entries(p.archived?.expected??{}).filter(([stat,value])=>
+      Object.hasOwn(projectedStat,stat)&&Number.isFinite(value)&&value>=0&&!currentStats.has(stat))
+      .map(([stat,value])=>({stat,value,kind:'Pregame projected mean · captured '+when(p.archived.created)})),
+      ...p.sportsbook.flatMap(m=>Number.isFinite(m.expected)&&m.expected>=0&&m.status==='available'&&m.freshness==='current'?
+        [{stat:m.stat,value:m.expected,kind:'Projected statistical mean'+(m.estimationBasis?' · '+m.estimationBasis:''),books:m.bookmakerCount}]:
+        Number.isFinite(m.consensusLine)?[{stat:m.stat,value:m.consensusLine,
+          kind:m.freshness==='stale'?'Stale betting threshold':'Betting threshold',books:m.bookmakerCount}]:[]),
       ...p.exchange.map(r=>({stat:r.stat,value:r.estimate,kind:'Kalshi median threshold'}))];
     const props=['Passing','Rushing','Receiving'].map(group=>{
       const entries=allProps.filter(r=>(r.stat.startsWith('pass_')?'Passing':r.stat.startsWith('rush_')?'Rushing':'Receiving')===group);
@@ -118,7 +135,7 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
     }).join('');
     const touchdownProps=p.touchdowns.length?'<div class="player-market-stat-group"><h4>Anytime touchdown</h4><div class="player-market-stat-grid">'+p.touchdowns.map(r=>
       '<div><small>At least one TD</small><strong>'+n(r.probability*100)+'%</strong><span>Kalshi contract probability</span></div>').join('')+'</div></div>':'';
-    const propDetails='<section class="player-market-detail"><h3>Prop details</h3><p>Estimated means and betting thresholds are labeled separately. Kalshi thresholds do not enter fantasy points.</p>'+props+touchdownProps+'</section>';
+    const propDetails='<section class="player-market-detail"><h3>Prop details</h3><p>Projected statistical means and betting thresholds are labeled separately. Pregame captures are historical estimates, not live quotes. Kalshi thresholds do not enter fantasy points.</p>'+props+touchdownProps+'</section>';
     const historical=p.exchange.length?'<section class="player-market-detail"><h3>Historical observations</h3><div class="player-market-stat-grid">'+p.exchange.map(r=>
       '<div><small>'+safe(statNames[r.stat]??r.stat,esc)+'</small><strong>'+n(r.baseline)+'</strong><span>Recent-game mean'+
       (r.observations?.length>1?' · market moved '+(r.estimate-r.observations[0].estimate>=0?'+':'')+n(r.estimate-r.observations[0].estimate):'')+'</span></div>').join('')+'</div></section>':'';
@@ -150,7 +167,7 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
       '<span class="player-market-score"><strong>'+status+'</strong><small>'+safe(statusCaption,esc)+'</small></span><span class="player-market-arrow" aria-hidden="true">⌄</span></summary>'+
       '<div class="player-market-body"><section class="player-market-detail player-market-expectations"><h3>Market expectations</h3>'+breakdown+missing+unsupported+fullNote+
       (!p.playerId?'<p>Player identity could not be verified against Sleeper; no fantasy points are assigned.</p>':'')+
-      (!p.includedStats.length?'<p>Fantasy points need supported sportsbook statistical means.</p>':'')+'</section>'+propDetails+historical+technical+'</div></details>';
+      (!p.includedStats.length?'<p>'+(p.archived?'Archived pregame statistics are shown below. Current fantasy points need fresh sportsbook means.':'Fantasy points need supported sportsbook statistical means.')+'</p>':'')+'</section>'+propDetails+historical+technical+'</div></details>';
   };
   const ranked=profiles.filter(p=>(p.coreProjectedPoints??p.projectedPoints??null)!==null),
     partial=profiles.filter(p=>(p.coreProjectedPoints??p.projectedPoints??null)===null);

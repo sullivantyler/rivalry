@@ -22,6 +22,7 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
   if(pathname==='/api/market-quotes' && request.method==='GET') {try{return await marketQuotesAPI(env,Date.now(),Number(new URL(request.url).searchParams.get('offset')||0));}catch{return reply({status:'unavailable',quotes:[]},503);}}
   if(pathname==='/api/market-consensus' && request.method==='GET') {try{return await marketConsensusAPI(request,env);}catch{return reply({status:'unavailable',markets:[]},503);}}
   if(pathname==='/api/market-accuracy' && request.method==='GET') {try{return await projectionAccuracyAPI(request,env);}catch{return reply({status:'unavailable',reason:'Accuracy archive is temporarily unavailable.'},503);}}
+  if(pathname==='/api/market-projections' && request.method==='GET') {try{return await marketProjectionSnapshotsAPI(request,env);}catch{return reply({status:'unavailable',snapshots:[]},503);}}
   if(pathname==='/api/market-accuracy/register') {try{return await registerProjectionLeague(request,env);}catch{return reply({error:'League registration is temporarily unavailable.'},503);}}
   if(pathname==='/api/game-lines' && request.method==='GET') {try{return await gameHistoryAPI(request,env);}catch{return reply({error:'Game line history is temporarily unavailable.'},503);}}
   if(pathname==='/api/game-weather' && request.method==='GET') {try{return await gameWeatherAPI(request,env);}catch{return Response.json({status:'unavailable',reason:'Weather is temporarily unavailable.'},{status:503});}}

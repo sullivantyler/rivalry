@@ -177,6 +177,19 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   let exchange = null, exchangeLoad = null, exchangeAt = 0;
   let sportsbook={markets:[],status:'unavailable'},sportsbookLoad=null,sportsbookAt=0;
   const accuracyByLeague=new Map();
+  const projectionSnapshotsByView=new Map();
+  function loadProjectionSnapshots(leagueId,season,week){
+    const key=[leagueId,season,week].join('/'),entry=projectionSnapshotsByView.get(key);
+    if(entry?.loading||entry&&Date.now()-entry.at<300000)return;
+    const next={loading:true,data:entry?.data??null,at:Date.now()};
+    projectionSnapshotsByView.set(key,next);
+    fetch('/api/market-projections?leagueId='+encodeURIComponent(leagueId)+'&season='+season+'&week='+week,
+      {signal:AbortSignal.timeout(12000)})
+      .then(res=>res.ok?res.json():Promise.reject(Error('Pregame archive unavailable.')))
+      .then(data=>{next.data=data;})
+      .catch(error=>{next.data={status:'unavailable',reason:error.message,snapshots:[]};})
+      .finally(()=>{next.loading=false;next.at=Date.now();rerender(['market']);});
+  }
   function loadMarketAccuracy(leagueId){
     const id=String(leagueId??''),entry=accuracyByLeague.get(id);
     if(!/^\d{10,25}$/.test(id)||entry?.loading||entry&&Date.now()-entry.at<300000)return;
@@ -263,6 +276,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const head=title+controls;
     if(marketTab==='players'){
       loadMarketAccuracy(D.league.league_id);
+      loadProjectionSnapshots(D.league.league_id,season,week);
       if(!sportsbookLoad&&Date.now()-sportsbookAt>300000){
         sportsbookLoad=fetch('/api/market-consensus',{signal:AbortSignal.timeout(15000)})
           .then(async res=>res.ok?res.json():Promise.reject()).then(data=>{sportsbook=data;})
@@ -270,7 +284,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
           .finally(()=>{sportsbookAt=Date.now();sportsbookLoad=null;rerender(['market']);});
       }
       const games=(state.games??[]).filter(g=>g.week===week&&(!gameFocus||(g.home===gameFocus.home&&g.away===gameFocus.away)));
-      const profiles=buildPlayerProfiles({markets:sportsbook.markets??[],exchangeRows:[...(exchange?.rows??[]),...history],
+      const snapshotState=projectionSnapshotsByView.get([D.league.league_id,season,week].join('/'))?.data;
+      const profiles=buildPlayerProfiles({markets:sportsbook.markets??[],snapshots:snapshotState?.snapshots??[],exchangeRows:[...(exchange?.rows??[]),...history],
         touchdowns:exchange?.touchdowns??[],players:D.players,scoring:D.league.scoring_settings,
         games,season,week});
       const feed=sportsbook.feed??{};
@@ -283,6 +298,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         ' · '+(feed.timestampKind==='provider-observed'?'Provider observed ':'Bookmaker updated ')+esc(feedTime(feed.latestBookmakerUpdate))+
         ' · Captured '+esc(feedTime(feed.lastCapture))+'</p>';
       return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
+        (snapshotState?.status==='unavailable'?'<p class="panel-body" role="status">Pregame projection archive unavailable; only current market estimates can appear.</p>':'')+
         feedNote+
         (accuracyByLeague.get(String(D.league.league_id))?.data?.status==='unavailable'?'<p class="panel-body">'+
           esc(accuracyByLeague.get(String(D.league.league_id)).data.reason??'Projection accuracy is temporarily unavailable.')+'</p>':

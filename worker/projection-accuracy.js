@@ -356,6 +356,37 @@ export function evaluationOffset(pending,now){
   if(!Number.isFinite(pending)||pending<=500)return 0;
   return (Math.floor(now/3600000)%Math.ceil(pending/500))*500;
 }
+export async function marketProjectionSnapshotsAPI(request,env,{now=Date.now()}={}){
+  if(!env.DB)return Response.json({status:'unavailable',snapshots:[]},{status:503});
+  const params=new URL(request.url).searchParams;
+  const leagueId=params.get('leagueId'),season=Number(params.get('season')),week=Number(params.get('week'));
+  if(!/^\d{10,25}$/.test(String(leagueId??''))||!Number.isInteger(season)||
+    season<2000||season>2100||!Number.isInteger(week)||week<1||week>18)
+    return Response.json({error:'Invalid league, season, or week.'},{status:400});
+  const {results}=await env.DB.prepare(
+    "SELECT payload FROM forecast_archive WHERE kind='market-player-prediction'"+
+    " AND season=? AND json_extract(payload,'$.week')=?"+
+    " AND json_extract(payload,'$.leagueId')=? AND kickoff>?"+
+    " AND created<kickoff AND created<=? ORDER BY created DESC LIMIT 2001")
+    .bind(season,week,leagueId,new Date(now).toISOString(),new Date(now).toISOString()).all();
+  const seen=new Set(),snapshots=[];
+  for(const item of results.slice(0,2000)){
+    const row=JSON.parse(item.payload),key=row.gameId+'/'+row.playerId;
+    if(seen.has(key)||!/^\d+$/.test(String(row.playerId??''))||
+      !Number.isFinite(Date.parse(row.sourceCapturedAt))||
+      Date.parse(row.sourceCapturedAt)>Date.parse(row.created))continue;
+    seen.add(key);
+    snapshots.push({gameId:row.gameId,playerId:row.playerId,player:row.player,
+      position:row.position,playerTeam:row.playerTeam,home:row.home,away:row.away,
+      kickoff:row.kickoff,created:row.created,sourceCapturedAt:row.sourceCapturedAt,
+      providerObservedAt:row.providerObservedAt,model:row.model,
+      coreStatus:row.coreStatus,fullStatus:row.fullStatus,
+      expected:Object.fromEntries(Object.entries(row.expected??{}).filter(([stat,value])=>
+        stats.includes(stat)&&finite(value)&&value>=0))});
+  }
+  return Response.json({status:'available',leagueId,season,week,
+    truncated:results.length>2000,snapshots},{headers:{'cache-control':'public, max-age=120'}});
+}
 export async function projectionAccuracyAPI(request,env){
   if(!env.DB)return Response.json({status:'unavailable',reason:'Accuracy archive unavailable.'},{status:503});
   const leagueId=new URL(request.url).searchParams.get('leagueId');
