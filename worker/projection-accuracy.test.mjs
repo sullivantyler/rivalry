@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {predictionRows, gradePrediction, accuracySummary, actualCorePoints, eligibleGame,
   captureProjectionSnapshots,parseCompletedGames,projectionAccuracyAPI,evaluateProjectionResults,
   evaluationOffset,registerProjectionLeague,runProjectionCapture,unseenSourceRows,
-  marketProjectionSnapshotsAPI} from './projection-accuracy.js';
+  marketProjectionSnapshotsAPI,cachedMarketProjectionSnapshotsAPI} from './projection-accuracy.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 
@@ -109,7 +109,40 @@ test('player market endpoint returns only latest genuine pregame estimates for i
   assert.equal(data.snapshots[0].sourceCapturedAt,sourceCapturedAt);
   assert.equal(data.snapshots[0].coreStatus,'complete');
   assert.equal(data.snapshots[0].scoring,undefined);
+  const prefix=`market-prediction-v1/${context.leagueId}/2026_13_`;
+  const plan=db.prepare("EXPLAIN QUERY PLAN SELECT payload FROM forecast_archive INDEXED BY sqlite_autoindex_forecast_archive_1 WHERE id>=? AND id<? AND kind='market-player-prediction' AND season=? AND kickoff>? AND created<kickoff AND created<=? ORDER BY created DESC LIMIT 2001")
+    .all(prefix,prefix+'\uffff',2026,'2026-12-06T17:03:00Z','2026-12-06T17:03:00Z');
+  assert.ok(plan.some(step=>/sqlite_autoindex_forecast_archive_1/.test(step.detail)));
   assert.equal((await marketProjectionSnapshotsAPI(new Request('https://example.org/api/market-projections?leagueId=bad&season=2026&week=13'),{DB})).status,400);
+  db.close();
+});
+
+test('page-load archive retries reuse cached estimates during D1 row-read failures',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  const row=predictionRows({markets,contexts:[context],games:[game],
+    capturedAt:'2026-12-06T17:01:00.000Z',sourceCapturedAt:'2026-12-06T17:00:00.000Z'})[0];
+  db.prepare('INSERT INTO forecast_archive VALUES (?,?,?,?,?,?)')
+    .run(row.id,row.season,row.kind,row.created,row.kickoff,JSON.stringify(row));
+  let reads=0,fail=false;
+  const DB={prepare(sql){reads++;if(fail)throw Error('D1 row read limit exceeded');
+    const statement=db.prepare(sql);let args=[];return {bind(...values){args=values;return this},
+      all(){return {results:statement.all(...args)}}}}};
+  const entries=new Map();
+  const cache={match:async key=>entries.get(key.url)?.clone(),put:async(key,response)=>{
+    entries.set(key.url,response.clone());}};
+  const request=new Request(`https://example.org/api/market-projections?leagueId=${context.leagueId}&season=2026&week=13`);
+  const options={cache,now:Date.parse('2026-12-06T17:03:00Z')};
+  const first=await cachedMarketProjectionSnapshotsAPI(request,{DB},options);
+  assert.equal((await first.json()).snapshots[0].expected.rec,4);
+  assert.equal(reads,1);
+  fail=true;
+  const retry=new Request(request.url+'&retry=123');
+  assert.equal((await cachedMarketProjectionSnapshotsAPI(retry,{DB},options)).status,200);
+  assert.equal(reads,1);
+  entries.delete(request.url+'&archiveCache=fresh');
+  const fallback=await cachedMarketProjectionSnapshotsAPI(retry,{DB},options);
+  assert.equal((await fallback.json()).snapshots[0].expectedCaptures.rec,row.created);
   db.close();
 });
 

@@ -363,12 +363,14 @@ export async function marketProjectionSnapshotsAPI(request,env,{now=Date.now()}=
   if(!/^\d{10,25}$/.test(String(leagueId??''))||!Number.isInteger(season)||
     season<2000||season>2100||!Number.isInteger(week)||week<1||week>18)
     return Response.json({error:'Invalid league, season, or week.'},{status:400});
+  // Prediction IDs begin with league/game. The primary-key range avoids scanning
+  // every archived quote and prediction to evaluate JSON predicates.
+  const prefix=`market-prediction-v1/${leagueId}/${season}_${week}_`;
   const {results}=await env.DB.prepare(
-    "SELECT payload FROM forecast_archive WHERE kind='market-player-prediction'"+
-    " AND season=? AND json_extract(payload,'$.week')=?"+
-    " AND json_extract(payload,'$.leagueId')=? AND kickoff>?"+
+    "SELECT payload FROM forecast_archive INDEXED BY sqlite_autoindex_forecast_archive_1 WHERE id>=? AND id<?"+
+    " AND kind='market-player-prediction' AND season=? AND kickoff>?"+
     " AND created<kickoff AND created<=? ORDER BY created DESC LIMIT 2001")
-    .bind(season,week,leagueId,new Date(now).toISOString(),new Date(now).toISOString()).all();
+    .bind(prefix,prefix+'\uffff',season,new Date(now).toISOString(),new Date(now).toISOString()).all();
   const seen=new Map(),snapshots=[];
   for(const item of results.slice(0,2000)){
     const row=JSON.parse(item.payload),key=row.gameId+'/'+row.playerId;
@@ -396,6 +398,31 @@ export async function marketProjectionSnapshotsAPI(request,env,{now=Date.now()}=
   }
   return Response.json({status:'available',leagueId,season,week,
     truncated:results.length>2000,snapshots},{headers:{'cache-control':'public, max-age=120'}});
+}
+export async function cachedMarketProjectionSnapshotsAPI(request,env,{cache=globalThis.caches?.default,now=Date.now()}={}){
+  if(!cache)return marketProjectionSnapshotsAPI(request,env,{now});
+  const url=new URL(request.url);
+  // Retry parameters and browser cache directives must not create distinct keys.
+  url.searchParams.delete('retry');
+  const fresh=new Request(url.toString()+'&archiveCache=fresh');
+  const fallback=new Request(url.toString()+'&archiveCache=fallback');
+  const hit=await cache.match(fresh);
+  if(hit)return hit;
+  try{
+    const response=await marketProjectionSnapshotsAPI(request,env,{now});
+    if(response.ok){
+      const short=new Response(response.clone().body,response);
+      short.headers.set('cache-control','public, max-age=600');
+      const long=new Response(response.clone().body,response);
+      long.headers.set('cache-control','public, max-age=172800');
+      await Promise.all([cache.put(fresh,short),cache.put(fallback,long)]);
+    }
+    return response;
+  }catch(error){
+    const last=await cache.match(fallback);
+    if(last)return last;
+    throw error;
+  }
 }
 export async function projectionAccuracyAPI(request,env){
   if(!env.DB)return Response.json({status:'unavailable',reason:'Accuracy archive unavailable.'},{status:503});
