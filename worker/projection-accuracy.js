@@ -285,6 +285,19 @@ export async function captureProjectionSnapshots(env,{now=Date.now(),fetcher=fet
   return {status:'ok',written:await insertBatch(env.DB,rows),eligible:rows.length,
     leagues:contexts.length,capturedAt:data.feed.lastCapture};
 }
+export async function runProjectionCapture(env,options={}){
+  const now=options.now??Date.now(),created=new Date(now).toISOString();
+  let result;
+  try{result=await captureProjectionSnapshots(env,{...options,now});}
+  catch(error){result={status:'error',written:0,reason:String(error?.message??error).slice(0,300)};}
+  if(env.DB){
+    const state={id:'market-projection-capture-state-v1/'+created+'/'+crypto.randomUUID(),
+      kind:'market-projection-capture-state',season:new Date(now).getUTCFullYear(),
+      created,kickoff:created,...result};
+    await archiveInsert(env.DB,state).run();
+  }
+  return result;
+}
 async function sleeperWeek(season,week,cache){
   const key=season+'/'+week;
   if(!cache.has(key))cache.set(key,sleeper('stats/nfl/regular/'+key));

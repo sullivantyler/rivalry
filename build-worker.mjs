@@ -38,7 +38,7 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 }, async scheduled(event,env,ctx) {
   await Promise.allSettled([env.ODDS_CAPTURE_ENABLED==='true'?captureMarketQuotes(env):Promise.resolve(),
     env.PROPLINE_CAPTURE_ENABLED==='true'&&env.PROPLINE_API_KEY?
-      capturePropLine(env).then(()=>captureProjectionSnapshots(env)).catch(()=>{}):Promise.resolve(),
+      capturePropLine(env).then(()=>runProjectionCapture(env)).catch(()=>{}):Promise.resolve(),
     exchangeAPI(env)]);
   await evaluateProjectionResults(env).catch(()=>{});
 }};`;

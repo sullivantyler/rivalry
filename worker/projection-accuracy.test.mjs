@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {predictionRows, gradePrediction, accuracySummary, actualCorePoints, eligibleGame,
   captureProjectionSnapshots,parseCompletedGames,projectionAccuracyAPI,evaluateProjectionResults,
-  evaluationOffset,registerProjectionLeague} from './projection-accuracy.js';
+  evaluationOffset,registerProjectionLeague,runProjectionCapture} from './projection-accuracy.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 
@@ -19,6 +19,21 @@ test('archive queries have a kind-and-created index',async()=>{
   db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
   const indexes=db.prepare("PRAGMA index_list('forecast_archive')").all();
   assert.ok(indexes.some(i=>i.name==='forecast_archive_kind_created'));
+});
+
+test('scheduled capture records a bounded failure reason instead of silently disappearing',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  const DB={prepare(sql){const statement=db.prepare(sql);let args=[];return {
+    bind(...values){args=values;return this},run(){return statement.run(...args)}}}};
+  const result=await runProjectionCapture({DB},{now:Date.parse('2026-12-05T03:01:00Z'),
+    fetcher:async()=>{throw Error('schedule fetch failed');}});
+  assert.equal(result.status,'error');
+  assert.equal(result.reason,'schedule fetch failed');
+  const state=JSON.parse(db.prepare("SELECT payload FROM forecast_archive WHERE kind='market-projection-capture-state'").get().payload);
+  assert.equal(state.status,'error');
+  assert.equal(state.reason,'schedule fetch failed');
+  db.close();
 });
 
 test('pregame prediction captures model, scoring, source times, expected stats and core status',()=>{
