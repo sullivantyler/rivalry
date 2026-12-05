@@ -27,6 +27,7 @@ export function predictionRows({markets=[],contexts=[],games=[],capturedAt,sourc
     const sourceTime=Date.parse(market.providerObservedAt??market.asOf??'');
     const bookTime=market.bookmakerPublishedAt?Date.parse(market.bookmakerPublishedAt):null;
     if(!/^\d+$/.test(String(market.playerId??''))||!market.eventId||
+      market.playerStatus&&market.playerStatus!=='Active'||
       !Number.isFinite(Date.parse(market.kickoff))||Date.parse(market.kickoff)<=at||
       !game||(market.playerTeam&&![market.home,market.away,...gameKey(game)].includes(market.playerTeam))||
       !Number.isFinite(sourceTime)||sourceTime>at||at-sourceTime>15*60000||

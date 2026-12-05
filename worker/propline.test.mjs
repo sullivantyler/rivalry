@@ -16,7 +16,7 @@ const outcome=(name,price,point=225.5)=>({name,description:'Caleb Williams',
 const market=(key,over=-110,under=-110)=>({key,last_update:seen,suspended_at:null,
   outcomes:[outcome('Over',over),outcome('Under',under)]});
 const book=(key,markets)=>({key,title:key,markets});
-const directory={'11560':{full_name:'Caleb Williams',team:'CHI',position:'QB'}};
+const directory={'11560':{full_name:'Caleb Williams',team:'CHI',position:'QB',status:'Active'}};
 const fullDirectory={...directory,...Object.fromEntries(Array.from({length:1000},(_,i)=>
   ['fixture-'+i,{full_name:'Fixture Player '+i,team:'CHI',position:'WR'}]))};
 
@@ -52,6 +52,14 @@ test('derived consensus keeps verified PropLine player position and NFL team',as
   assert.equal(row.playerId,'11560');
   assert.equal(row.position,'QB');
   assert.equal(row.playerTeam,'CHI');
+});
+
+test('derived market preserves the Sleeper roster status for capture eligibility',async()=>{
+  const inactive={'11560':{...directory['11560'],status:'Inactive'}};
+  const event={...game,bookmakers:[book('draftkings',[market('player_pass_yds')])]};
+  const normalized=normalizePropLine([event],inactive,{now});
+  const {consensus}=await import('./market-consensus.js');
+  assert.equal(consensus(normalized.quotes,{asOf:now})[0].playerStatus,'Inactive');
 });
 
 test('PropLine rejects stale, suspended, unpaired, mismatched and unverified observations',()=>{
@@ -116,6 +124,7 @@ test('scheduled capture requires a secret and limits, uses one bulk call, and bl
   assert.equal(body.feed.source,'PropLine');
   assert.equal(body.markets.length,1);
   assert.equal(body.markets[0].playerId,'11560');
+  assert.equal(body.markets[0].playerStatus,'Active');
   assert.equal(body.markets[0].quotes.length,0);
   assert.equal(body.markets[0].thresholds.length,0);
   assert.equal(body.markets[0].status,'partial');

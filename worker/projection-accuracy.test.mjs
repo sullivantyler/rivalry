@@ -30,6 +30,13 @@ test('pregame prediction captures model, scoring, source times, expected stats a
   assert.equal(predictionRows({markets:[{...markets[0],providerObservedAt:null}],contexts:[context],games:[game],capturedAt:'2026-12-06T17:01:00.000Z'}).length,0);
 });
 
+test('inactive Sleeper player markets are not archived as pregame predictions',()=>{
+  const input={markets:markets.map(m=>({...m,playerStatus:'Inactive'})),
+    contexts:[context],games:[game],capturedAt:'2026-12-06T17:01:00.000Z'};
+  assert.equal(predictionRows(input).length,0);
+  assert.equal(predictionRows({...input,markets:markets.map(m=>({...m,playerStatus:'Active'}))}).length,1);
+});
+
 test('each league retains its own scoring and separate immutable captures',()=>{
   const second={...context,leagueId:'223456789012345678',scoring:{...scoring,rec:.5}};
   const first=predictionRows({markets,contexts:[context,second],games:[game],capturedAt:'2026-12-06T17:01:00.000Z'});

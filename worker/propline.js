@@ -69,12 +69,14 @@ export function normalizePropLine(events,directory,{now=Date.now()}={}) {
         if(!pairs.has(key))pairs.set(key,{eventId:String(event.id),home:event.home_team,
           away:event.away_team,kickoff,bookmaker,bookmakerName:String(book.title??book.key),
           marketType:market.key,player:p.full_name,playerId:p.id,position:p.position,
+          playerStatus:p.status??null,
           playerTeam,providerPlayerId:outcome.player_id??null,line,sides:{}});
         const pair=pairs.get(key);
         const quote={kind:'market-quote',provider:'PropLine',sourceType:'bookmaker',
           bookmaker,bookmakerName:pair.bookmakerName,eventId:pair.eventId,
           home:pair.home,away:pair.away,kickoff,season:new Date(kickoff).getUTCFullYear(),
           marketType:market.key,player:p.full_name,playerId:p.id,position:p.position,
+          playerStatus:p.status??null,
           playerTeam,providerPlayerId:outcome.player_id??null,selection:outcome.name,
           line,priceDecimal,sourceUpdatedAt:seen,bookUpdatedAt:proplineDate(outcome.book_updated_at),
           lastChangeAt:proplineDate(outcome.last_change_at),capturedAt};
@@ -95,7 +97,8 @@ export function normalizePropLine(events,directory,{now=Date.now()}={}) {
       eventId:pair.eventId,home:pair.home,away:pair.away,kickoff:pair.kickoff,
       season:new Date(pair.kickoff).getUTCFullYear(),bookmaker:pair.bookmaker,
       bookmakerName:pair.bookmakerName,marketType:pair.marketType,player:pair.player,
-      playerId:pair.playerId,position:pair.position,playerTeam:pair.playerTeam,
+      playerId:pair.playerId,position:pair.position,playerStatus:pair.sides.Over.playerStatus,
+      playerTeam:pair.playerTeam,
       providerPlayerId:pair.providerPlayerId,capturedAt,pairs:[]});
     bundles.get(key).pairs.push({line:pair.line,
       over:pair.sides.Over.priceDecimal,under:pair.sides.Under.priceDecimal,
@@ -210,7 +213,7 @@ export async function readPropLineCapture(db,{asOf,eventId=null}={}) {
         bookmaker:bundle.bookmaker,bookmakerName:bundle.bookmakerName,
         eventId:bundle.eventId,home:bundle.home,away:bundle.away,kickoff:bundle.kickoff,
         marketType:bundle.marketType,player:bundle.player,playerId:bundle.playerId,
-        position:bundle.position,playerTeam:bundle.playerTeam,
+        position:bundle.position,playerStatus:bundle.playerStatus??null,playerTeam:bundle.playerTeam,
         providerPlayerId:bundle.providerPlayerId,selection,line:pair.line,priceDecimal,
         sourceUpdatedAt:pair.sourceUpdatedAt,bookUpdatedAt,lastChangeAt,
         capturedAt:bundle.capturedAt}))));
