@@ -10,6 +10,15 @@ test('Kalshi freshness reflects the underlying quote timestamps',()=>{
   assert.equal(exchangeStale({rows:[{thresholds:[{at:'2026-12-03T11:40:00Z'}]}]},now),true);
   assert.equal(exchangeStale({rows:[]},now),true);
 });
+test('exchange history page uses the kind/created index without sorting the whole archive',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
+  const plan=db.prepare("EXPLAIN QUERY PLAN SELECT payload FROM forecast_archive INDEXED BY forecast_archive_kind_created WHERE kind='exchange' ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?").all(801,0);
+  assert.ok(plan.some(step=>/forecast_archive_kind_created/.test(step.detail)));
+  assert.ok(plan.every(step=>!/USE TEMP B-TREE FOR ORDER BY/.test(step.detail)));
+  db.close();
+});
 import worker from '../dist/server/index.js';
 
 test('exchange records lock observations within an interval and reject post-kickoff inputs',()=>{
@@ -26,6 +35,7 @@ test('exchange records lock observations within an interval and reject post-kick
 test('built history route preserves repeated source observations, joins a final Sleeper outcome, and keeps actual zero',async()=>{
   const db=new DatabaseSync(':memory:');
   db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
   const wrap=(stmt,args=[])=>({bind(...values){return wrap(stmt,values)},all(){return {results:stmt.all(...args)}},run(){stmt.run(...args)}});
   const env={DB:{prepare(query){return wrap(db.prepare(query))},batch(items){items.forEach(v=>v.run())}}};
   const rr={id:'2025/player/rush_yd',season:2025,week:1,name:'Historical fixture',stat:'rush_yd',baseline:3,estimate:5,playerId:'fixture',created:'2025-09-01T18:00:00Z',kickoff:'2025-09-07T18:00:00Z'};
@@ -49,6 +59,7 @@ test('built history route preserves repeated source observations, joins a final 
 test('snapshot settlement ignores partial current week scores',async()=>{
   const db=new DatabaseSync(':memory:');
   db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
   const wrap=(stmt,args=[])=>({bind(...v){return wrap(stmt,v)},all(){return {results:stmt.all(...args)}},run(){stmt.run(...args)}});
   const env={DB:{prepare(q){return wrap(db.prepare(q))},batch(items){items.forEach(v=>v.run())}}};
   const r=exchangeRecords({rows:[{id:'now/p/rush_yd',season:2025,week:1,playerId:'p',stat:'rush_yd',estimate:8,baseline:7,created:'2025-09-01T00:00:00Z',kickoff:'2025-09-07T18:00:00Z'}]})[0];

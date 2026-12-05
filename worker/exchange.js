@@ -158,7 +158,9 @@ export async function marketHistory(request,env,seed) {
   await seedExchange(env.DB,seed);
   const offset=Math.max(0,Math.min(10000000,parseInt(new URL(request.url).searchParams.get('offset'),10)||0));
   const pageSize=800;
-  const query=env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='exchange' ORDER BY created DESC,id LIMIT ? OFFSET ?");
+  // The kind/created index includes rowid as its tie-breaker. Ordering by id
+  // instead forced a full exchange-history scan for every paginated request.
+  const query=env.DB.prepare("SELECT payload FROM forecast_archive INDEXED BY forecast_archive_kind_created WHERE kind='exchange' ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?");
   const {results}=await query.bind(pageSize+1,offset).all();
   const rows=results.slice(0,pageSize).map(v=>JSON.parse(v.payload));
   const resolved=new Map();
