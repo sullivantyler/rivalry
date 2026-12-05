@@ -1,4 +1,5 @@
 import {makeCourtside} from './courtside.js';
+import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
 import {nflWeek,retainWeekSelections,needsLeagueRefresh} from './week-refresh.js';
 import {installPageUsability,jumpPageFromHash,publicPage,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
@@ -1160,6 +1161,7 @@ async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={})
       projectionPack=saved('rivalry-projections:'+id,null);projectionManager=0;projectionCSV='';
     }
     save("rivalry-last-id", id);
+    void registerMarketAccuracyLeague(D.league.league_id);
     recentLeagues=[{id,name:D.league.name,season:D.league.season},...recentLeagues.filter((league)=>league.id!==id)].slice(0,5);
     save('rivalry-recent-leagues',recentLeagues);
     recompute();

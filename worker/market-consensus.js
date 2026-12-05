@@ -148,7 +148,9 @@ export function consensus(quotes,{asOf=Date.now()}={}) {
     const primary=thresholds.find(t=>t.line===line);
     const model=fit(thresholds,stat);
     return {eventId:sample.eventId,home:sample.home,away:sample.away,kickoff:sample.kickoff,
-      player:sample.player,playerId:sample.playerId??null,marketType:sample.marketType,stat,asOf:new Date(time).toISOString(),
+      player:sample.player,playerId:sample.playerId??null,
+      position:sample.position??null,playerTeam:sample.playerTeam??null,
+      marketType:sample.marketType,stat,asOf:new Date(time).toISOString(),
       status:!selected.length?'unavailable':model?'available':'partial',
       consensusLine:line,noVigOverProbability:primary?.fairOver??null,
       marketDisagreement:primary?.disagreement??null,

@@ -15,6 +15,43 @@ const safe=(value,esc)=>esc(String(value??''));
 const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+
   '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 
+export function renderMarketAccuracy(data,esc){
+  const count=Number(data?.predictionSnapshots??0),overall=data?.summary?.overall;
+  const lead='<section class="panel market-accuracy"><div class="panel-body"><h2>Projection accuracy</h2>';
+  const shown=value=>Number.isFinite(value)?value.toFixed(1):'—';
+  if(!overall?.n){
+    const statRows=Object.entries(data?.summary?.categories??{}).map(([stat,m])=>
+      '<tr><th scope="row">'+esc(stat)+'</th><td>'+m.n+'</td><td>'+shown(m.mae)+'</td></tr>').join('');
+    return lead+'<p>No completed-game fantasy-point grades yet. '+count+' pregame snapshots saved. '+
+      'Older games without pregame captures cannot be evaluated.</p>'+
+      (statRows?'<details><summary>Available covered stat errors</summary><div class="table-wrap"><table><thead><tr><th>Stat</th><th>Samples</th><th>MAE</th></tr></thead><tbody>'+statRows+'</tbody></table></div></details>':'')+
+      '</div></section>';
+  }
+  const positions=Object.entries(data.summary.positions??{}).filter(([,m])=>m.n).map(([position,m])=>
+    '<tr><th scope="row">'+esc(position)+'</th><td>'+m.n+'</td><td>'+shown(m.mae)+'</td><td>'+shown(m.bias)+'</td></tr>').join('');
+  const baseline=data.summary.baselines?.trailing3;
+  const baselineText=baseline?.n?'<p>Trailing three played games: '+shown(baseline.mae)+' MAE vs '+
+    shown(baseline.matchedMarketMae)+' market MAE on the same '+baseline.n+' players.</p>':'';
+  const weekly=Object.entries(data.summary.weeks??{}).map(([week,m])=>{
+    const best=Object.entries(m.categories??{}).filter(([,v])=>v.n>=10&&Number.isFinite(v.relativeMae))
+      .sort((a,b)=>a[1].relativeMae-b[1].relativeMae)[0];
+    return '<tr><th scope="row">'+esc(week)+'</th><td>'+m.n+'</td><td>'+shown(m.mae)+'</td><td>'+
+      (best?esc(best[0])+' ('+shown(best[1].relativeMae*100)+'% relative error)':'Insufficient category samples')+'</td></tr>';}).join('');
+  const categories=Object.entries(data.summary.categories??{}).map(([stat,m])=>
+    '<tr><th scope="row">'+esc(stat)+'</th><td>'+m.n+'</td><td>'+shown(m.mae)+'</td><td>'+shown(m.bias)+'</td><td>'+
+    (Number.isFinite(m.relativeMae)?shown(m.relativeMae*100)+'%':'—')+'</td></tr>').join('');
+  const recent=(data.recent??[]).length?'<details><summary>Recent graded players</summary><div class="table-wrap"><table><thead><tr><th>Player</th><th>Week</th><th>Projected core</th><th>Actual core</th><th>Bias</th></tr></thead><tbody>'+
+    data.recent.map(row=>'<tr><th scope="row">'+safe(row.player??row.playerId,esc)+' · '+safe(row.position,esc)+'</th><td>'+safe(row.season+' W'+row.week,esc)+'</td><td>'+shown(row.projected)+'</td><td>'+shown(row.actual)+'</td><td>'+shown(row.error)+'</td></tr>').join('')+
+    '</tbody></table></div></details>':'';
+  return lead+'<p><strong>'+overall.n+' graded players</strong> · '+shown(overall.mae)+' fantasy-point MAE · '+
+    shown(overall.rmse)+' RMSE · '+(overall.bias>=0?'+':'')+shown(overall.bias)+' average projection bias</p>'+
+    '<p>Latest pregame capture per player and game. Core points exclude scoring rules outside the model; partial estimates contribute only to covered stat errors. Positive bias means overprediction.</p>'+
+    baselineText+'<details><summary>Accuracy by position and week</summary><div class="table-wrap"><table><thead><tr><th>Position</th><th>Players</th><th>MAE</th><th>Bias</th></tr></thead><tbody>'+positions+'</tbody></table></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>Week</th><th>Players</th><th>MAE</th><th>Lowest relative stat error</th></tr></thead><tbody>'+weekly+'</tbody></table></div></details>'+
+    '<details><summary>Stat category errors</summary><p>Relative error divides category MAE by its average actual value. Passing yards and touchdowns retain their own units.</p><div class="table-wrap"><table><thead><tr><th>Stat</th><th>Samples</th><th>MAE</th><th>Bias</th><th>Relative error</th></tr></thead><tbody>'+categories+'</tbody></table></div></details>'+recent+
+    '</div></section>';
+}
+
 if(globalThis.customElements&&!customElements.get('player-market-browser')) {
   customElements.define('player-market-browser',class extends HTMLElement {
     connectedCallback(){

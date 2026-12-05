@@ -1,6 +1,7 @@
 import {renderMarketProfiles} from './market-profiles.js';
 import {buildPlayerProfiles} from './player-market-projection.js';
-import {renderPlayerMarketProfiles} from './player-market-ui.js';
+import {renderPlayerMarketProfiles,renderMarketAccuracy} from './player-market-ui.js';
+import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
 import {weeklyEnvironments} from './week-environments.js';
 import { draftDayGrades } from './draft-day.js';
 import { renderDraftReview } from './draft-review-ui.js';
@@ -175,6 +176,17 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   let marketTab = "slate", history = [], historyError = false;
   let exchange = null, exchangeLoad = null, exchangeAt = 0;
   let sportsbook={markets:[],status:'unavailable'},sportsbookLoad=null,sportsbookAt=0;
+  const accuracyByLeague=new Map();
+  function loadMarketAccuracy(leagueId){
+    const id=String(leagueId??''),entry=accuracyByLeague.get(id);
+    if(!/^\d{10,25}$/.test(id)||entry?.loading||entry&&Date.now()-entry.at<300000)return;
+    const next={loading:true,data:entry?.data??null,at:Date.now()};accuracyByLeague.set(id,next);
+    registerMarketAccuracyLeague(id).then(result=>result.ok?fetch('/api/market-accuracy?leagueId='+encodeURIComponent(id),
+      {signal:AbortSignal.timeout(12000)}):Promise.reject(Error(result.reason)))
+      .then(res=>res.ok?res.json():Promise.reject()).then(data=>{next.data=data;})
+      .catch(error=>{next.data={status:'unavailable',reason:error.message??'Accuracy archive temporarily unavailable.'};})
+      .finally(()=>{next.loading=false;next.at=Date.now();rerender(['market']);});
+  }
   const lineWeeks=new Map();
   let gameFocus=null;
   async function readMarketHistory(){
@@ -250,6 +262,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
     const head=title+controls;
     if(marketTab==='players'){
+      loadMarketAccuracy(D.league.league_id);
       if(!sportsbookLoad&&Date.now()-sportsbookAt>300000){
         sportsbookLoad=fetch('/api/market-consensus',{signal:AbortSignal.timeout(15000)})
           .then(async res=>res.ok?res.json():Promise.reject()).then(data=>{sportsbook=data;})
@@ -270,7 +283,13 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         ' · '+(feed.timestampKind==='provider-observed'?'Provider observed ':'Bookmaker updated ')+esc(feedTime(feed.latestBookmakerUpdate))+
         ' · Captured '+esc(feedTime(feed.lastCapture))+'</p>';
       return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
-        feedNote+renderPlayerMarketProfiles(profiles,esc)+
+        feedNote+
+        (accuracyByLeague.get(String(D.league.league_id))?.data?.status==='unavailable'?'<p class="panel-body">'+
+          esc(accuracyByLeague.get(String(D.league.league_id)).data.reason??'Projection accuracy is temporarily unavailable.')+'</p>':
+          accuracyByLeague.get(String(D.league.league_id))?.data?
+            renderMarketAccuracy(accuracyByLeague.get(String(D.league.league_id)).data,esc):
+            '<p class="panel-body" role="status">Checking projection accuracy…</p>')+
+        renderPlayerMarketProfiles(profiles,esc)+
         '<p class="panel-body">Sportsbook source: '+esc(feed.source??'The Odds API')+
         ' snapshots. Provider observation times are not bookmaker publication times. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }

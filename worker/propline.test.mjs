@@ -43,6 +43,17 @@ test('PropLine normalization preserves verified identity, paired lines and disti
   assert.equal(result.stats.excludedSources,4);
 });
 
+test('derived consensus keeps verified PropLine player position and NFL team',async()=>{
+  const event={...game,bookmakers:[book('draftkings',[market('player_pass_yds')]),
+    book('fanduel',[market('player_pass_yds',100,-120)])]};
+  const normalized=normalizePropLine([event],directory,{now});
+  const {consensus}=await import('./market-consensus.js');
+  const row=consensus(normalized.quotes,{asOf:now})[0];
+  assert.equal(row.playerId,'11560');
+  assert.equal(row.position,'QB');
+  assert.equal(row.playerTeam,'CHI');
+});
+
 test('PropLine rejects stale, suspended, unpaired, mismatched and unverified observations',()=>{
   const stale=market('player_pass_yds');stale.last_update='2026-12-04T15:00:00Z';
   const suspended=market('player_pass_tds');suspended.suspended_at=seen;
