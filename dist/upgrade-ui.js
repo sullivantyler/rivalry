@@ -2,6 +2,7 @@ import {renderMarketProfiles} from './market-profiles.js';
 import {buildPlayerProfiles} from './player-market-projection.js';
 import {renderPlayerMarketProfiles,renderMarketAccuracy} from './player-market-ui.js';
 import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
+import {fetchProjectionArchive} from './market-archive-client.js';
 import {weeklyEnvironments} from './week-environments.js';
 import { draftDayGrades } from './draft-day.js';
 import { renderDraftReview } from './draft-review-ui.js';
@@ -183,10 +184,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     if(entry?.loading||entry&&Date.now()-entry.at<300000)return;
     const next={loading:true,data:entry?.data??null,at:Date.now()};
     projectionSnapshotsByView.set(key,next);
-    const url='/api/market-projections?leagueId='+encodeURIComponent(leagueId)+'&season='+season+'&week='+week;
-    const read=url=>fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)})
-      .then(res=>res.ok?res.json():Promise.reject(Error('Pregame archive unavailable.')));
-    read(url).catch(()=>read(url+'&retry='+Date.now()))
+    fetchProjectionArchive(leagueId,season,week,{signal:AbortSignal.timeout(25000)})
       .then(data=>{next.data=data;})
       .catch(error=>{next.data={status:'unavailable',reason:error.message,snapshots:[]};})
       .finally(()=>{next.loading=false;next.at=Date.now();rerender(['market']);});
