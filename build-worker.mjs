@@ -14,7 +14,7 @@ await collect(root);
 const scoringSource=(await readFile('dist/player-market-projection.js','utf8'))
   .replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'');
 const scoringBundle='const scoreMarketStats=(()=>{'+scoringSource+'\nreturn scoreMarketStats;})();';
-const modules=await Promise.all(['dist/adaptive.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/projection-accuracy.js'].map(f=>readFile(f,'utf8')));
+const modules=await Promise.all(['dist/adaptive.js','dist/nfl-teams.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/projection-accuracy.js'].map(f=>readFile(f,'utf8')));
 const bundle=scoringBundle+'\n'+modules.map(code=>code.replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env,ctx) {
