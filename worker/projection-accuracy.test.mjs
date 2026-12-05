@@ -13,6 +13,14 @@ const markets=[market('rush_yd',95),market('rush_td',.6),market('rec_yd',30),mar
 const context={leagueId:'123456789012345678',leagueName:'Test League',season:2026,scoring};
 const game={gameId:'2026_13_DET_ATL',season:2026,week:13,home:'ATL',away:'DET',kickoff,final:false};
 
+test('archive queries have a kind-and-created index',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(await readFile(new URL('../drizzle/0000_forecast_archive.sql',import.meta.url),'utf8'));
+  db.exec(await readFile(new URL('../drizzle/0001_archive_kind_created.sql',import.meta.url),'utf8'));
+  const indexes=db.prepare("PRAGMA index_list('forecast_archive')").all();
+  assert.ok(indexes.some(i=>i.name==='forecast_archive_kind_created'));
+});
+
 test('pregame prediction captures model, scoring, source times, expected stats and core status',()=>{
   const rows=predictionRows({markets,contexts:[context],games:[game],capturedAt:'2026-12-06T17:01:00.000Z'});
   assert.equal(rows.length,1);
