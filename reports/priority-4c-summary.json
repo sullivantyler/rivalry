@@ -1,0 +1,502 @@
+{
+  "auditedAt": "2026-12-05T03:10:22.724Z",
+  "season": 2026,
+  "week": 13,
+  "leagueId": "1388739529300529152",
+  "leagueName": "2 in the Slot FFL",
+  "poolDefinition": "Sleeper NFL directory: Active QB/RB/WR/TE with a team scheduled this week, plus all matched prop players regardless of status",
+  "games": [
+    {
+      "id": "2026_13_KC_LA",
+      "home": "LA",
+      "away": "KC",
+      "kickoff": "2026-12-04T01:15:00.000Z",
+      "kickedOff": true,
+      "players": 40,
+      "partial": 0,
+      "unavailable": 40
+    },
+    {
+      "id": "2026_13_DET_ATL",
+      "home": "ATL",
+      "away": "DET",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 43,
+      "partial": 18,
+      "unavailable": 25
+    },
+    {
+      "id": "2026_13_JAX_CHI",
+      "home": "CHI",
+      "away": "JAX",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 44,
+      "partial": 19,
+      "unavailable": 25
+    },
+    {
+      "id": "2026_13_CIN_CLE",
+      "home": "CLE",
+      "away": "CIN",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 43,
+      "partial": 21,
+      "unavailable": 22
+    },
+    {
+      "id": "2026_13_GB_NO",
+      "home": "NO",
+      "away": "GB",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 51,
+      "partial": 20,
+      "unavailable": 31
+    },
+    {
+      "id": "2026_13_SF_NYG",
+      "home": "NYG",
+      "away": "SF",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 46,
+      "partial": 20,
+      "unavailable": 26
+    },
+    {
+      "id": "2026_13_LAC_TB",
+      "home": "TB",
+      "away": "LAC",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 46,
+      "partial": 18,
+      "unavailable": 28
+    },
+    {
+      "id": "2026_13_WAS_TEN",
+      "home": "TEN",
+      "away": "WAS",
+      "kickoff": "2026-12-06T18:00:00.000Z",
+      "kickedOff": false,
+      "players": 49,
+      "partial": 18,
+      "unavailable": 31
+    },
+    {
+      "id": "2026_13_PHI_ARI",
+      "home": "ARI",
+      "away": "PHI",
+      "kickoff": "2026-12-06T21:05:00.000Z",
+      "kickedOff": false,
+      "players": 46,
+      "partial": 17,
+      "unavailable": 29
+    },
+    {
+      "id": "2026_13_MIA_DEN",
+      "home": "DEN",
+      "away": "MIA",
+      "kickoff": "2026-12-06T21:05:00.000Z",
+      "kickedOff": false,
+      "players": 46,
+      "partial": 19,
+      "unavailable": 27
+    },
+    {
+      "id": "2026_13_CAR_MIN",
+      "home": "MIN",
+      "away": "CAR",
+      "kickoff": "2026-12-06T21:25:00.000Z",
+      "kickedOff": false,
+      "players": 47,
+      "partial": 21,
+      "unavailable": 26
+    },
+    {
+      "id": "2026_13_BUF_NE",
+      "home": "NE",
+      "away": "BUF",
+      "kickoff": "2026-12-06T21:25:00.000Z",
+      "kickedOff": false,
+      "players": 42,
+      "partial": 21,
+      "unavailable": 21
+    },
+    {
+      "id": "2026_13_HOU_PIT",
+      "home": "PIT",
+      "away": "HOU",
+      "kickoff": "2026-12-07T01:20:00.000Z",
+      "kickedOff": false,
+      "players": 49,
+      "partial": 20,
+      "unavailable": 29
+    },
+    {
+      "id": "2026_13_DAL_SEA",
+      "home": "SEA",
+      "away": "DAL",
+      "kickoff": "2026-12-08T01:15:00.000Z",
+      "kickedOff": false,
+      "players": 45,
+      "partial": 17,
+      "unavailable": 28
+    }
+  ],
+  "liveFeed": {
+    "status": "current",
+    "source": "PropLine",
+    "timestampKind": "provider-observed",
+    "latestBookmakerUpdate": "2026-12-05T03:00:53.076Z",
+    "lastCapture": "2026-12-05T03:01:01.013Z",
+    "coverage": {
+      "events": 13,
+      "bundles": 4273,
+      "pairedQuotes": 25094,
+      "excludedSources": 0,
+      "unverifiedPlayers": 565,
+      "missingMarkets": null
+    },
+    "bookmakerCount": 10,
+    "originalBookTimestampCount": 3356
+  },
+  "observedFeed": {
+    "status": "current",
+    "source": "PropLine",
+    "timestampKind": "provider-observed",
+    "latestBookmakerUpdate": "2026-12-05T03:00:53.076Z",
+    "lastCapture": "2026-12-05T03:01:01.013Z",
+    "coverage": {
+      "events": 13,
+      "bundles": 4273,
+      "pairedQuotes": 25094,
+      "excludedSources": 0,
+      "unverifiedPlayers": 565,
+      "missingMarkets": null
+    },
+    "bookmakerCount": 10,
+    "originalBookTimestampCount": 3356
+  },
+  "marketRowsAtCapture": 767,
+  "playerCount": 637,
+  "counts": {
+    "QB": {
+      "denominator": 93,
+      "complete": 0,
+      "partial": 26,
+      "unavailable": 67,
+      "coreComplete": 7,
+      "stats": {
+        "pass_yd": {
+          "available": 25,
+          "partial": 0,
+          "missing": 68,
+          "denominator": 93,
+          "availablePct": 26.9
+        },
+        "pass_td": {
+          "available": 24,
+          "partial": 1,
+          "missing": 68,
+          "denominator": 93,
+          "availablePct": 25.8
+        },
+        "pass_int": {
+          "available": 25,
+          "partial": 0,
+          "missing": 68,
+          "denominator": 93,
+          "availablePct": 26.9
+        },
+        "rush_yd": {
+          "available": 7,
+          "partial": 18,
+          "missing": 68,
+          "denominator": 93,
+          "availablePct": 7.5
+        },
+        "rush_td": {
+          "available": 25,
+          "partial": 0,
+          "missing": 68,
+          "denominator": 93,
+          "availablePct": 26.9
+        },
+        "rec_yd": {
+          "available": 0,
+          "partial": 0,
+          "missing": 93,
+          "denominator": 93,
+          "availablePct": 0
+        },
+        "rec_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 93,
+          "denominator": 93,
+          "availablePct": 0
+        },
+        "rec": {
+          "available": 0,
+          "partial": 0,
+          "missing": 93,
+          "denominator": 93,
+          "availablePct": 0
+        }
+      }
+    },
+    "RB": {
+      "denominator": 139,
+      "complete": 0,
+      "partial": 60,
+      "unavailable": 79,
+      "coreComplete": 24,
+      "stats": {
+        "pass_yd": {
+          "available": 0,
+          "partial": 0,
+          "missing": 139,
+          "denominator": 139,
+          "availablePct": 0
+        },
+        "pass_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 139,
+          "denominator": 139,
+          "availablePct": 0
+        },
+        "pass_int": {
+          "available": 0,
+          "partial": 0,
+          "missing": 139,
+          "denominator": 139,
+          "availablePct": 0
+        },
+        "rush_yd": {
+          "available": 34,
+          "partial": 15,
+          "missing": 90,
+          "denominator": 139,
+          "availablePct": 24.5
+        },
+        "rush_td": {
+          "available": 56,
+          "partial": 0,
+          "missing": 83,
+          "denominator": 139,
+          "availablePct": 40.3
+        },
+        "rec_yd": {
+          "available": 29,
+          "partial": 16,
+          "missing": 94,
+          "denominator": 139,
+          "availablePct": 20.9
+        },
+        "rec_td": {
+          "available": 39,
+          "partial": 0,
+          "missing": 100,
+          "denominator": 139,
+          "availablePct": 28.1
+        },
+        "rec": {
+          "available": 44,
+          "partial": 1,
+          "missing": 94,
+          "denominator": 139,
+          "availablePct": 31.7
+        }
+      }
+    },
+    "WR": {
+      "denominator": 253,
+      "complete": 0,
+      "partial": 100,
+      "unavailable": 153,
+      "coreComplete": 59,
+      "stats": {
+        "pass_yd": {
+          "available": 0,
+          "partial": 0,
+          "missing": 253,
+          "denominator": 253,
+          "availablePct": 0
+        },
+        "pass_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 253,
+          "denominator": 253,
+          "availablePct": 0
+        },
+        "pass_int": {
+          "available": 0,
+          "partial": 0,
+          "missing": 253,
+          "denominator": 253,
+          "availablePct": 0
+        },
+        "rush_yd": {
+          "available": 0,
+          "partial": 3,
+          "missing": 250,
+          "denominator": 253,
+          "availablePct": 0
+        },
+        "rush_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 253,
+          "denominator": 253,
+          "availablePct": 0
+        },
+        "rec_yd": {
+          "available": 67,
+          "partial": 14,
+          "missing": 172,
+          "denominator": 253,
+          "availablePct": 26.5
+        },
+        "rec_td": {
+          "available": 100,
+          "partial": 0,
+          "missing": 153,
+          "denominator": 253,
+          "availablePct": 39.5
+        },
+        "rec": {
+          "available": 79,
+          "partial": 2,
+          "missing": 172,
+          "denominator": 253,
+          "availablePct": 31.2
+        }
+      }
+    },
+    "TE": {
+      "denominator": 152,
+      "complete": 0,
+      "partial": 63,
+      "unavailable": 89,
+      "coreComplete": 25,
+      "stats": {
+        "pass_yd": {
+          "available": 0,
+          "partial": 0,
+          "missing": 152,
+          "denominator": 152,
+          "availablePct": 0
+        },
+        "pass_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 152,
+          "denominator": 152,
+          "availablePct": 0
+        },
+        "pass_int": {
+          "available": 0,
+          "partial": 0,
+          "missing": 152,
+          "denominator": 152,
+          "availablePct": 0
+        },
+        "rush_yd": {
+          "available": 0,
+          "partial": 0,
+          "missing": 152,
+          "denominator": 152,
+          "availablePct": 0
+        },
+        "rush_td": {
+          "available": 0,
+          "partial": 0,
+          "missing": 152,
+          "denominator": 152,
+          "availablePct": 0
+        },
+        "rec_yd": {
+          "available": 26,
+          "partial": 15,
+          "missing": 111,
+          "denominator": 152,
+          "availablePct": 17.1
+        },
+        "rec_td": {
+          "available": 61,
+          "partial": 0,
+          "missing": 91,
+          "denominator": 152,
+          "availablePct": 40.1
+        },
+        "rec": {
+          "available": 41,
+          "partial": 0,
+          "missing": 111,
+          "denominator": 152,
+          "availablePct": 27
+        }
+      }
+    }
+  },
+  "marketRowsInPool": 767,
+  "unaccountedMarketRows": 0,
+  "potentialSnapshotRows": 249,
+  "potentialSnapshotExamples": [
+    {
+      "gameId": "2026_13_JAX_CHI",
+      "playerId": "2359",
+      "player": "Ameer Abdullah",
+      "model": "market-consensus-4a-v1",
+      "created": "2026-12-05T03:01:02.013Z",
+      "sourceCapturedAt": "2026-12-05T03:01:01.013Z",
+      "coreStatus": "partial",
+      "fullStatus": "partial",
+      "expected": {
+        "rec": 1.6393859024178945,
+        "rec_td": 0.07032531672072867,
+        "rec_yd": 6.93846154600627,
+        "rush_td": 0.1431081752608525
+      },
+      "scoringRuleCount": 130
+    },
+    {
+      "gameId": "2026_13_JAX_CHI",
+      "playerId": "11560",
+      "player": "Caleb Williams",
+      "model": "market-consensus-4a-v1",
+      "created": "2026-12-05T03:01:02.013Z",
+      "sourceCapturedAt": "2026-12-05T03:01:01.013Z",
+      "coreStatus": "partial",
+      "fullStatus": "partial",
+      "expected": {
+        "pass_int": 0.7135977910312374,
+        "pass_td": 1.4242297037301421,
+        "pass_yd": 219.52136391046614,
+        "rush_td": 0.20585205420414776
+      },
+      "scoringRuleCount": 130
+    },
+    {
+      "gameId": "2026_13_JAX_CHI",
+      "playerId": "10219",
+      "player": "Chris Rodriguez Jr.",
+      "model": "market-consensus-4a-v1",
+      "created": "2026-12-05T03:01:02.013Z",
+      "sourceCapturedAt": "2026-12-05T03:01:01.013Z",
+      "coreStatus": "partial",
+      "fullStatus": "partial",
+      "expected": {
+        "rec": 1.0062424038948268,
+        "rush_yd": 48.824782230244
+      },
+      "scoringRuleCount": 130
+    }
+  ]
+}
