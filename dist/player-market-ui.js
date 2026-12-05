@@ -116,13 +116,13 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
       p.touchdowns.length&&p.touchdowns.length+' TD contract'+(p.touchdowns.length===1?'':'s')].filter(Boolean).join(' · ');
     const state=p.projectedPoints===null&&projected?'Partial projection':corePoints!==null?'Core projection':projected?'Partial projection':
       p.sportsbook.some(m=>m.freshness==='stale')?'Market data stale':'Unavailable';
-    const statusCaption=[state,featured?.archived?'Pregame capture '+when(p.archived.created):
+    const statusCaption=[state,featured?.archived?'Pregame capture '+when(p.archived.expectedCaptures?.[featured.stat]??p.archived.created):
       corePoints!==null&&projected?projected:null,!projected?thresholdLabel:null,cover].filter(Boolean).join(' · ');
     const currentStats=new Set(p.sportsbook.filter(m=>Number.isFinite(m.expected)&&m.expected>=0&&
       m.status==='available'&&m.freshness==='current').map(m=>m.stat));
     const allProps=[...Object.entries(p.archived?.expected??{}).filter(([stat,value])=>
       Object.hasOwn(projectedStat,stat)&&Number.isFinite(value)&&value>=0&&!currentStats.has(stat))
-      .map(([stat,value])=>({stat,value,kind:'Pregame projected mean · captured '+when(p.archived.created)})),
+      .map(([stat,value])=>({stat,value,kind:'Pregame projected mean · captured '+when(p.archived.expectedCaptures?.[stat]??p.archived.created)})),
       ...p.sportsbook.flatMap(m=>Number.isFinite(m.expected)&&m.expected>=0&&m.status==='available'&&m.freshness==='current'?
         [{stat:m.stat,value:m.expected,kind:'Projected statistical mean'+(m.estimationBasis?' · '+m.estimationBasis:''),books:m.bookmakerCount}]:
         Number.isFinite(m.consensusLine)?[{stat:m.stat,value:m.consensusLine,

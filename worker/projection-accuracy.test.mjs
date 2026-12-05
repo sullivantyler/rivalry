@@ -90,7 +90,7 @@ test('player market endpoint returns only latest genuine pregame estimates for i
   const sourceCapturedAt='2026-12-06T17:00:00.000Z';
   const row=predictionRows({markets,contexts:[context],games:[game],
     capturedAt:'2026-12-06T17:01:00.000Z',sourceCapturedAt})[0];
-  const later={...row,id:row.id+'-later',created:'2026-12-06T17:02:00.000Z',expected:{rec:4.202}};
+  const later={...row,id:row.id+'-later',created:'2026-12-06T17:02:00.000Z',expected:{rush_yd:88.582}};
   for(const item of [row,later,{...row,id:'other-league',leagueId:'223456789012345678'},
     {...row,id:'postkickoff',created:kickoff}])
     insert.run(item.id,item.season,item.kind,item.created,item.kickoff,JSON.stringify(item));
@@ -100,7 +100,10 @@ test('player market endpoint returns only latest genuine pregame estimates for i
   const response=await marketProjectionSnapshotsAPI(request,{DB},{now:Date.parse('2026-12-06T17:03:00Z')});
   const data=await response.json();
   assert.equal(data.snapshots.length,1);
-  assert.equal(data.snapshots[0].expected.rec,4.202);
+  assert.equal(data.snapshots[0].expected.rec,row.expected.rec);
+  assert.equal(data.snapshots[0].expected.rush_yd,88.582);
+  assert.equal(data.snapshots[0].expectedCaptures.rec,row.created);
+  assert.equal(data.snapshots[0].expectedCaptures.rush_yd,later.created);
   assert.equal(data.snapshots[0].playerId,'123');
   assert.equal(data.snapshots[0].gameId,game.gameId);
   assert.equal(data.snapshots[0].sourceCapturedAt,sourceCapturedAt);

@@ -369,20 +369,30 @@ export async function marketProjectionSnapshotsAPI(request,env,{now=Date.now()}=
     " AND json_extract(payload,'$.leagueId')=? AND kickoff>?"+
     " AND created<kickoff AND created<=? ORDER BY created DESC LIMIT 2001")
     .bind(season,week,leagueId,new Date(now).toISOString(),new Date(now).toISOString()).all();
-  const seen=new Set(),snapshots=[];
+  const seen=new Map(),snapshots=[];
   for(const item of results.slice(0,2000)){
     const row=JSON.parse(item.payload),key=row.gameId+'/'+row.playerId;
-    if(seen.has(key)||!/^\d+$/.test(String(row.playerId??''))||
+    if(!/^\d+$/.test(String(row.playerId??''))||
       !Number.isFinite(Date.parse(row.sourceCapturedAt))||
       Date.parse(row.sourceCapturedAt)>Date.parse(row.created))continue;
-    seen.add(key);
-    snapshots.push({gameId:row.gameId,playerId:row.playerId,player:row.player,
+    let snapshot=seen.get(key);
+    if(snapshot&&(snapshot.player!==row.player||snapshot.playerTeam!==row.playerTeam||
+      snapshot.kickoff!==row.kickoff))continue;
+    if(!snapshot){
+      snapshot={gameId:row.gameId,playerId:row.playerId,player:row.player,
       position:row.position,playerTeam:row.playerTeam,home:row.home,away:row.away,
       kickoff:row.kickoff,created:row.created,sourceCapturedAt:row.sourceCapturedAt,
       providerObservedAt:row.providerObservedAt,model:row.model,
       coreStatus:row.coreStatus,fullStatus:row.fullStatus,
-      expected:Object.fromEntries(Object.entries(row.expected??{}).filter(([stat,value])=>
-        stats.includes(stat)&&finite(value)&&value>=0))});
+      expected:{},expectedCaptures:{}};
+      seen.set(key,snapshot);snapshots.push(snapshot);
+    }
+    for(const [stat,value] of Object.entries(row.expected??{})){
+      if(stats.includes(stat)&&finite(value)&&value>=0&&!Object.hasOwn(snapshot.expected,stat)){
+        snapshot.expected[stat]=value;
+        snapshot.expectedCaptures[stat]=row.created;
+      }
+    }
   }
   return Response.json({status:'available',leagueId,season,week,
     truncated:results.length>2000,snapshots},{headers:{'cache-control':'public, max-age=120'}});
