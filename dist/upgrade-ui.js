@@ -297,7 +297,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         ' · '+(feed.timestampKind==='provider-observed'?'Provider observed ':'Bookmaker updated ')+esc(feedTime(feed.latestBookmakerUpdate))+
         ' · Captured '+esc(feedTime(feed.lastCapture))+'</p>';
       return head+(sportsbookLoad?'<p class="panel-body" role="status">Checking archived sportsbook quotes…</p>':'')+
-        (snapshotState?.status==='unavailable'?'<p class="panel-body" role="status">Pregame projection archive unavailable; only current market estimates can appear.</p>':'')+
+        (snapshotState?.status==='unavailable'?'<p class="panel-body" role="status">Pregame projection archive unavailable. '+esc(snapshotState.reason??'Only current market estimates can appear.')+'</p>':'')+
         feedNote+
         (accuracyByLeague.get(String(D.league.league_id))?.data?.status==='unavailable'?'<p class="panel-body">'+
           esc(accuracyByLeague.get(String(D.league.league_id)).data.reason??'Projection accuracy is temporarily unavailable.')+'</p>':
