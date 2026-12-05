@@ -357,7 +357,7 @@ export function evaluationOffset(pending,now){
   return (Math.floor(now/3600000)%Math.ceil(pending/500))*500;
 }
 export async function marketProjectionSnapshotsAPI(request,env,{now=Date.now()}={}){
-  if(!env.DB)return Response.json({status:'unavailable',snapshots:[]},{status:503});
+  if(!env.DB)return Response.json({status:'unavailable',reason:'database-unbound',snapshots:[]},{status:503});
   const params=new URL(request.url).searchParams;
   const leagueId=params.get('leagueId'),season=Number(params.get('season')),week=Number(params.get('week'));
   if(!/^\d{10,25}$/.test(String(leagueId??''))||!Number.isInteger(season)||
