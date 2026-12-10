@@ -1,0 +1,69 @@
+import {spawn} from 'node:child_process';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {resolve} from 'node:path';
+
+const profile=resolve('.ui-browser-'+Date.now()),shots=resolve('ui-screenshots');
+await mkdir(profile,{recursive:true});await mkdir(shots,{recursive:true});
+const server=spawn(process.execPath,['server.mjs'],{windowsHide:true,stdio:'ignore'});
+const browser=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',['--headless=new','--disable-gpu','--no-sandbox','--disable-extensions',`--user-data-dir=${profile}`,'--remote-debugging-port=0','about:blank'],{windowsHide:true,stdio:'ignore'});
+let ws;
+try{
+ let port;for(let i=0;i<100;i++){try{port=Number((await readFile(resolve(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break}catch{}await new Promise(r=>setTimeout(r,100))}
+ if(!port)throw Error('Browser debugging port unavailable');
+ const target=(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(tab=>tab.type==='page');
+ ws=new WebSocket(target.webSocketDebuggerUrl);const pending=new Map(),errors=[];let serial=1;
+ ws.onmessage=e=>{const message=JSON.parse(e.data);if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);const request=pending.get(message.id);if(request){pending.delete(message.id);message.error?request.reject(Error(message.error.message)):request.resolve(message.result)}};
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+ const call=(method,params={})=>new Promise((resolve,reject)=>{const id=serial++;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}))});
+ const evalJs=async expression=>{const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result.value};
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const snap=async name=>writeFile(resolve(shots,name),Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await call('Page.enable');await call('Runtime.enable');
+ await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await call('Page.navigate',{url:'http://127.0.0.1:4173/'});
+ for(let i=0;i<70;i++){if(await evalJs('!!document.querySelector("[data-action=sample-league]")'))break;await pause(100)}
+ if(!await evalJs('!!document.querySelector("[data-action=sample-league]")'))throw Error('Onboarding did not render');
+ await snap('onboarding-desktop.png');
+ await evalJs('document.querySelector("[data-action=sample-league]").click()');
+ for(let i=0;i<70;i++){if(await evalJs('!!document.querySelector(".rv-home")'))break;await pause(100)}
+ if(!await evalJs('!!document.querySelector(".rv-home")'))throw Error('Sample league did not load');
+ await pause(350);
+ const routes=['overview','matchups','standings','managers','roster','players','trades','boom','lab','market','history','rivalries'];
+ const audit=async size=>{
+   const rows=[];
+   for(const route of routes){
+     const clicked=await evalJs(`!!document.querySelector('[data-page="${route}"]')`);
+     if(!clicked){rows.push({route,missingControl:true});continue}
+     await evalJs(`document.querySelector('[data-page="${route}"]').click()`);await pause(230);
+     const state=JSON.parse(await evalJs(`JSON.stringify({route:document.querySelector('#main')?.className,content:document.querySelector('#main')?.textContent?.trim().length||0,viewport:innerWidth,scroll:document.documentElement.scrollWidth,nav:!!document.querySelector('.premium-sidebar'),dock:!!document.querySelector('.mobile-dock')})`));
+     rows.push({route,...state});
+     if(['overview','matchups','standings','players','market','history'].includes(route))await snap(`${route}-${size}.png`);
+   }
+   return rows;
+ };
+ const desktop=await audit('desktop');
+ console.log('desktop audit',JSON.stringify(desktop));
+ await evalJs('document.querySelector("[data-page=market]").click()');await pause(250);
+ const game=await evalJs('!!document.querySelector(".market-game summary")');
+ if(game){await evalJs('document.querySelector(".market-game summary").click()');if(!await evalJs('document.querySelector(".market-game").open'))throw Error('Market matchup did not expand')}
+ await evalJs('document.querySelector("[data-page=standings]").click()');await pause(200);
+ const chart=await evalJs('!!document.querySelector("svg.rv-spark")');
+ if(chart){await evalJs('document.querySelector("svg.rv-spark").focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});if(!await evalJs('!!document.querySelector(".rv-chart-tooltip")'))throw Error('Chart keyboard tooltip missing')}
+ await evalJs('document.querySelector("[data-page=overview]").click()');await pause(200);
+ const starter=await evalJs('document.querySelector(".rv-player-card")?.dataset.player||null');
+ if(starter){await evalJs('document.querySelector(".rv-player-card").click()');await pause(250);await snap('player-desktop.png');const opened=await evalJs('document.querySelector("#dialog").open');console.log('player desktop',await evalJs('JSON.stringify({open:document.querySelector("#dialog").open,logo:!!document.querySelector(".premium-player-logo"),portrait:!!document.querySelector(".premium-player-photo img:not(.premium-player-logo)"),tabs:document.querySelectorAll("[data-profile-tab]").length})'));if(opened){await evalJs('document.querySelector("svg.rv-spark")?.focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});if(await evalJs('!!document.querySelector("svg.rv-spark")')&&!await evalJs('!!document.querySelector(".rv-chart-tooltip")'))throw Error('Player chart keyboard tooltip missing');await evalJs('document.querySelector("#dialog [data-profile-tab=logs]")?.click()');console.log('player log tab',await evalJs('!document.querySelector("[data-profile-panel=logs]")?.hidden'));await evalJs('document.querySelector("#dialog [data-action=close]")?.click()')}else console.log('player exceptions',errors)}
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(350);
+ const mobile=await audit('mobile');
+ await evalJs('document.querySelector("[data-page=overview]").click()');await pause(250);
+ await evalJs('document.querySelector(".rv-player-card")?.click()');await pause(200);
+ if(!await evalJs('document.querySelector(".rv-player-dialog")?.open'))throw Error('Mobile player profile did not open');
+ await snap('player-mobile.png');
+ await evalJs('document.querySelector(".rv-player-dialog [data-profile-tab=markets]")?.click()');await pause(150);
+ if(await evalJs('document.querySelector("[data-profile-panel=markets]")?.hidden'))throw Error('Mobile market profile tab stayed hidden');
+ await evalJs('document.querySelector("#dialog [data-action=close]")?.click()');await pause(150);
+ const dock=JSON.parse(await evalJs('JSON.stringify({buttons:document.querySelectorAll(".mobile-dock button").length,bottom:Math.round(innerHeight-document.querySelector(".mobile-dock").getBoundingClientRect().bottom),logos:[...document.querySelectorAll(".rv-player-card .rv-team-mark")].filter(img=>img.complete&&img.naturalWidth>0).length})'));
+ const narrow=[];for(const width of [375,430]){await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});await pause(180);narrow.push(JSON.parse(await evalJs(`JSON.stringify({width:innerWidth,scroll:document.documentElement.scrollWidth,dockBottom:Math.round(innerHeight-document.querySelector('.mobile-dock').getBoundingClientRect().bottom)})`)))}
+ console.log('narrow screens',JSON.stringify(narrow));
+ console.log(JSON.stringify({desktop,mobile,dock,errors},null,2));
+ if(errors.length||desktop.some(row=>row.missingControl||row.content<100||row.scroll>row.viewport+2)||mobile.some(row=>row.missingControl||row.content<100||row.scroll>row.viewport+2)||narrow.some(row=>row.scroll>row.width+2||row.dockBottom<0||row.dockBottom>30))process.exitCode=1;
+}finally{ws?.close();browser.kill();server.kill()}

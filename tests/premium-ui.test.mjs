@@ -26,7 +26,7 @@ test('missing player points remain unavailable while the starter stays visible',
 test('NFL slate uses the flat team schedule returned by the import pipeline',()=>{
  const html=premiumHome(context());
  assert.match(html,/ATL @ DET/);
- assert.equal((html.match(/class="premium-nfl-game"/g)||[]).length,1);
+ assert.equal((html.match(/class="rv-game-card premium-nfl-game"/g)||[]).length,1);
 });
 test('scheduled score placeholders do not appear as played points',()=>{
  const d=structuredClone(data);

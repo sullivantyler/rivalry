@@ -16,3 +16,5 @@ work/
 backups/
 *.bundle
 *.log
+.ui-browser-*/
+ui-screenshots/
