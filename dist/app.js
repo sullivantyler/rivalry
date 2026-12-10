@@ -81,6 +81,7 @@ let D,
   selected = 0,
   other = 0,
   asOf = 0,
+  homeWeekPinned = false,
   matchWeek = 1,
   matchWeekPinned = false,
   locks = {},
@@ -412,7 +413,7 @@ function navigation(compact = false) {
       '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
   }).join('');
 }
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -1221,9 +1222,9 @@ async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={})
     history = linked;
     D = next;
     archives.set(D.league.league_id, D);
-    asOf = weekSelection.asOf;
+    asOf = homeWeekPinned&&!changedLeague?Math.min(asOf,completed(next)):weekSelection.asOf;
     matchWeek = weekSelection.matchWeek;
-    if(changedLeague)matchWeekPinned=false;
+    if(changedLeague){matchWeekPinned=false;homeWeekPinned=false}
     if(changedView){
       selected=0;other=0;page='overview';view='actual';search='';
       myOwner=saved('rivalry-manager:'+id,null);
@@ -1335,6 +1336,7 @@ document.addEventListener("click", async (e) => {
       const cached = archives.get(d.season);
       D = cached;
       asOf = completed(D);
+      homeWeekPinned = false;
       matchWeek = asOf;
       selected = 0;
       other = 0;
@@ -1367,7 +1369,7 @@ document.addEventListener("click", async (e) => {
         await sync();
         break;
       case "current-week":
-        asOf=completed(D);matchWeek=nflWeek(D);matchWeekPinned=false;recompute();shell();
+        asOf=completed(D);homeWeekPinned=false;matchWeek=nflWeek(D);matchWeekPinned=false;recompute();shell();
         break;
       case "market-current":
         upgrade.currentWeek();
@@ -1528,7 +1530,10 @@ document.addEventListener("change", (e) => {
     shell();
   }
   if (e.target.id === "asof") {
-    asOf = Number(e.target.value);
+    homeWeekPinned=e.target.value!=="current";
+    asOf=homeWeekPinned?Number(e.target.value):completed(D);
+    matchWeek=homeWeekPinned?asOf:nflWeek(D);
+    matchWeekPinned=homeWeekPinned;
     recompute();
     shell();
   }

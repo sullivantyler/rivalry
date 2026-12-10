@@ -11,7 +11,8 @@ test('production homepage uses imported starter scores and shows team logos behi
  const html=rivalryHome(c);
  assert.match(html,/Breece Hall/);
  assert.match(html,/13\.5/);
- assert.match(html,/Actual points/);
+ assert.match(html,/>Points<\/em>/);
+ assert.match(html,/rv-player-fallback.*onload="this\.parentElement\.querySelector/);
  assert.match(html,/rv-team-mark/);
  assert.match(html,/rv-player-cutout/);
  assert.match(html,/data-nfl-team="NYJ"/);
@@ -26,4 +27,31 @@ test('missing score remains unavailable rather than becoming a projection',()=>{
  assert.match(html,/No verified score/);
  assert.match(html,/Final · scores unavailable/);
  assert.doesNotMatch(html,/>0\.0<\/b>/);
+});
+
+test('selecting the latest completed week shows its actual results instead of the current slate',()=>{
+ const historical=structuredClone(data);
+ historical.league.season='2026';historical.state={season:'2026',week:14};
+ historical.weeks=Array.from({length:13},()=>[]);historical.weeks[12]=data.weeks[0];
+ const base={...c,completed:()=>13};
+ const current=rivalryHome({...base,state:()=>({...c.state(),D:historical,asOf:13,homeWeekPinned:false})});
+ const selected=rivalryHome({...base,state:()=>({...c.state(),D:historical,asOf:13,homeWeekPinned:true})});
+ assert.match(current,/Your matchup · Week 14/);
+ assert.match(selected,/Your matchup · Week 13/);
+ assert.match(selected,/91\.0/);
+ assert.match(selected,/13\.5/);
+});
+
+test('upcoming games display only valid league and week projections, including zero',()=>{
+ const upcoming=structuredClone(data);upcoming.league.league_id='league-1';upcoming.league.season='2026';upcoming.state={season:'2026',week:2};
+ upcoming.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:null},{roster_id:2,matchup_id:5,starters:[],points:null}]);
+ const pack={league:'league-1',season:'2026',week:2,source:'Verified test source',points:{'8155':0}};
+ const context={...c,state:()=>({...c.state(),D:upcoming,projectionPack:pack})};
+ const html=rivalryHome(context);
+ assert.match(html,/0\.0<\/b><em>Projected points/);
+ assert.match(html,/Projected points<\/span>/);
+ assert.match(html,/Verified test source/);
+ const wrongWeek=rivalryHome({...context,state:()=>({...context.state(),projectionPack:{...pack,week:3}})});
+ assert.match(wrongWeek,/Projected points unavailable/);
+ assert.doesNotMatch(wrongWeek,/Verified test source/);
 });

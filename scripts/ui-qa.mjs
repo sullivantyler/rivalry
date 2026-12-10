@@ -28,6 +28,8 @@ try{
  for(let i=0;i<70;i++){if(await evalJs('!!document.querySelector(".rv-home")'))break;await pause(100)}
  if(!await evalJs('!!document.querySelector(".rv-home")'))throw Error('Sample league did not load');
  await pause(350);
+ const latest=Number(await evalJs('document.querySelector("#asof option:last-child")?.value||0'));
+ if(latest>0){await evalJs(`{const selector=document.querySelector('#asof');selector.value='${latest}';selector.dispatchEvent(new Event('change',{bubbles:true}))}`);await pause(180);if(!await evalJs(`document.querySelector('.rv-matchup')?.textContent.includes('Week ${latest}')`))throw Error('Latest completed week did not appear on Home');await snap('last-completed-week-desktop.png');await evalJs(`{const selector=document.querySelector('#asof');selector.value='current';selector.dispatchEvent(new Event('change',{bubbles:true}))}`);await pause(180)}
  const routes=['overview','matchups','standings','managers','roster','players','trades','boom','lab','market','history','rivalries'];
  const audit=async size=>{
    const rows=[];

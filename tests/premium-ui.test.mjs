@@ -33,7 +33,7 @@ test('scheduled score placeholders do not appear as played points',()=>{
  d.weeks[0][0].points=0;d.weeks[0][1].points=0;
  d.weeks[0][0].players_points={123:0};
  const html=premiumHome(context({D:d,asOf:1,completed:()=>0}));
- assert.match(html,/Awaiting kickoff/);
+ assert.match(html,/Projection unavailable/);
  assert.doesNotMatch(html,/0\.0<\/b><span>Actual points/);
 });
 
