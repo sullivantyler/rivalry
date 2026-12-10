@@ -1,4 +1,7 @@
 import {makeCourtside} from './courtside.js';
+import {teamIdentity} from './nfl-teams.js';
+import {headshotUrl} from './player-market-projection.js';
+import {fetchProjectionArchive} from './market-archive-client.js';
 import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
 import {nflWeek,retainWeekSelections,needsLeagueRefresh} from './week-refresh.js';
 import {installPageUsability,jumpPageFromHash,publicPage,revealCurrentRoute} from './page-jumps.js';
@@ -95,6 +98,9 @@ let D,
   lookupResults = [],
   recentLeagues = saved('rivalry-recent-leagues', []),
   search = "",
+  playerPosition = 'ALL',
+  playerNflTeam = 'ALL',
+  playerOrder = 'average',
   swing = 5,
   rooting = [],
   simulationBusy = false,
@@ -144,7 +150,9 @@ const regularEnd = () =>
 const weeks = () => D.weeks.slice(0, Math.min(asOf, regularEnd()));
 const record = (t) => `${t.wins}–${t.losses}${t.ties ? "–" + t.ties : ""}`;
 function avatar(t, large = false) {
-  return `<span class="avatar ${large ? "large" : ""}" style="--h:${(t.id * 47) % 360}">${esc(t.manager.slice(0, 2).toUpperCase())}</span>`;
+  const owner=D?.users?.find(user=>String(user.user_id)===String(t.owner_id));
+  const image=/^[a-zA-Z0-9_-]{8,}$/.test(String(owner?.avatar??''))?`https://sleepercdn.com/avatars/thumbs/${owner.avatar}`:null;
+  return `<span class="avatar ${large ? "large" : ""}" style="--h:${(t.id * 47) % 360}">${esc(t.manager.slice(0, 2).toUpperCase())}${image?`<img src="${image}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
 }
 function downloadCSV(filename, rows) {
   const safe = (v) => {
@@ -402,7 +410,7 @@ function navigation(compact = false) {
       '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
   }).join('');
 }
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -414,6 +422,8 @@ function shell(){
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
+ if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
+ if(page==='overview') setFeedFilter('mine');
  for(const key of openGames)for(const node of document.querySelectorAll('.market-game'))if(node.dataset.gameKey===key)node.open=true;
  removePageUsability=installPageUsability(document.querySelector('#main'),page);
  revealCurrentRoute(document.querySelector('.section-nav'));
@@ -429,6 +439,56 @@ function shell(){
  if(!pageChanged&&oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
  if(['history','rivalries','boom','draft'].includes(page)&&!historyLoading&&history.some(l=>!archives.has(l.league_id)&&!historyFailures.has(l.league_id))) void ensureHistoricalSeasons();
 }
+function setFeedFilter(kind){
+ const feed=document.querySelector('.premium-feed-list');
+ if(!feed)return;
+ for(const button of document.querySelectorAll('[data-feed-filter]'))button.setAttribute('aria-pressed',String(button.dataset.feedFilter===kind));
+ for(const row of feed.querySelectorAll('[data-feed-kind]'))row.hidden=kind==='nfl'||(kind==='mine'&&row.dataset.feedKind!=='mine');
+ let empty=feed.querySelector('.premium-feed-empty');
+ if(!empty){empty=document.createElement('p');empty.className='premium-feed-empty';feed.append(empty);}
+ empty.textContent=kind==='nfl'?'Verified NFL news is not connected yet.':kind==='mine'?'No recent verified events for this team.':'No verified league activity yet.';
+ empty.hidden=!!feed.querySelector('[data-feed-kind]:not([hidden])');
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button');if(!button)return;
+ if(button.dataset.feedFilter){setFeedFilter(button.dataset.feedFilter);return;}
+ if(button.dataset.action==='toggle-sidebar'){
+   const app=document.querySelector('.premium-app');if(!app)return;
+   if(matchMedia('(max-width:700px)').matches){const open=app.classList.toggle('sidebar-open');button.setAttribute('aria-expanded',String(!!open));}
+   else{const collapsed=app.classList.toggle('sidebar-collapsed');save('rivalry-sidebar-collapsed',collapsed);button.setAttribute('aria-expanded',String(!collapsed));}
+   return;
+ }
+ if(button.dataset.action==='feed'){
+   if(page!=='overview'){page='overview';shell();}
+   document.querySelector('.premium-feed')?.scrollIntoView({block:'start',behavior:'smooth'});return;
+ }
+ if(button.dataset.action==='global-search'){
+   modal('Search RIVALRY',`<label for="global-player-search">Players and league teams</label><input id="global-player-search" class="premium-global-search" type="search" autocomplete="off" placeholder="Search a player or team…"><div id="global-search-results" class="premium-search-results" aria-live="polite"></div>`);
+   document.querySelector('#global-player-search')?.focus();return;
+ }
+ if(button.dataset.action==='open-player-market'){
+   const id=button.dataset.playerId;document.querySelector('#dialog')?.close();page='market';shell();
+   const input=document.querySelector('[data-player-search]');if(input){input.value=player(id);input.dispatchEvent(new Event('input',{bubbles:true}));input.scrollIntoView({block:'center'});}return;
+ }
+ if(button.dataset.profileTab){
+   const dialog=document.querySelector('#dialog');for(const tab of dialog.querySelectorAll('[data-profile-tab]'))tab.setAttribute('aria-selected',String(tab===button));
+   for(const panel of dialog.querySelectorAll('[data-profile-panel]'))panel.hidden=panel.dataset.profilePanel!==button.dataset.profileTab;return;
+ }
+ if(button.dataset.page)document.querySelector('.premium-app')?.classList.remove('sidebar-open');
+});
+document.addEventListener('input',e=>{
+ if(e.target.id!=='global-player-search'||!D)return;
+ const query=e.target.value.trim().toLowerCase(),target=document.querySelector('#global-search-results');if(!target)return;
+ if(query.length<2){target.innerHTML='<p>Type at least two letters.</p>';return;}
+ const rostered=new Set(T.flatMap(t=>t.players||[]));
+ const players=Object.entries(D.players||{}).filter(([id,p])=>rostered.has(id)&&(p.full_name||`${p.first_name||''} ${p.last_name||''}`).toLowerCase().includes(query)).slice(0,12);
+ const teams=T.filter(t=>t.name.toLowerCase().includes(query)||t.manager.toLowerCase().includes(query)).slice(0,6);
+ target.innerHTML=players.map(([id,p])=>`<button data-player="${esc(id)}">${esc(p.full_name||`${p.first_name||''} ${p.last_name||''}`)} <small>${esc(p.position||'')} · ${esc(p.team||'FA')}</small></button>`).join('')+teams.map(t=>`<button data-team="${t.id}">${esc(t.name)} <small>${esc(t.manager)}</small></button>`).join('')||'<p>No rostered players or league teams match.</p>';
+});
+document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.querySelector('[data-action="global-search"]')?.click();}
+ if(e.key==='Escape')document.querySelector('.premium-app')?.classList.remove('sidebar-open');
+});
 window.addEventListener('hashchange',()=>{
  const linkedPage=jumpPageFromHash(location.hash);
  if(!linkedPage) return;
@@ -1021,8 +1081,12 @@ function players() {
         map.set(id, p);
       }
   const rows = [...map.values()]
-    .filter((p) => player(p.id).toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => mean(b.values) - mean(a.values));
+    .filter((p) => player(p.id).toLowerCase().includes(search.toLowerCase()) &&
+      (playerPosition==='ALL'||D.players?.[p.id]?.position===playerPosition) &&
+      (playerNflTeam==='ALL'||D.players?.[p.id]?.team===playerNflTeam))
+    .sort((a, b) => playerOrder==='peak'?Math.max(...b.values)-Math.max(...a.values):
+      playerOrder==='starts'?b.starts-a.starts:mean(b.values)-mean(a.values));
+  const nflTeams=[...new Set([...map.keys()].map(id=>D.players?.[id]?.team).filter(Boolean))].sort();
   return (
     heading(
       "Find the player behind the points.",
@@ -1039,13 +1103,13 @@ function players() {
     notice(
       "Averages below are per recorded roster-week, including recorded zeros. They are not healthy per-game averages: historical bye and injury classifications are unavailable. Current injury labels come from the latest player snapshot.",
     ) +
-    `<div class="controls"><input class="search" id="player-search" value="${esc(search)}" placeholder="Search a player…" aria-label="Search players"></div>${panel(
+    `<div class="controls premium-player-filters"><label>Search<input class="search" id="player-search" value="${esc(search)}" placeholder="Search a player…" aria-label="Search players"></label><label>Position<select id="player-position"><option value="ALL">All positions</option>${['QB','RB','WR','TE','K','DEF'].map(pos=>`<option value="${pos}" ${playerPosition===pos?'selected':''}>${pos}</option>`).join('')}</select></label><label>NFL team<select id="player-nfl-team"><option value="ALL">All teams</option>${nflTeams.map(code=>`<option value="${esc(code)}" ${playerNflTeam===code?'selected':''}>${esc(teamIdentity(code).name)}</option>`).join('')}</select></label><label>Sort<select id="player-order"><option value="average" ${playerOrder==='average'?'selected':''}>Roster-week average</option><option value="peak" ${playerOrder==='peak'?'selected':''}>Highest week</option><option value="starts" ${playerOrder==='starts'?'selected':''}>Starts</option></select></label></div>${panel(
       "The player room",
-      `<div class="table-wrap" style="margin-top:20px"><table><thead><tr><th>Pos</th><th>Player</th><th>Roster-week avg</th><th>Peak</th><th>Deviation</th><th>Starts</th><th>Weeks</th></tr></thead><tbody>${rows
+      `<div class="table-wrap" style="margin-top:20px"><table><thead><tr><th>Pos</th><th>Player</th><th>Current league owner</th><th>Roster-week avg</th><th>Peak</th><th>Deviation</th><th>Starts</th><th>Weeks</th></tr></thead><tbody>${rows
         .slice(0, 100)
         .map(
           (p) =>
-            `<tr><td>${esc(D.players?.[p.id]?.position || "?")}</td><td><button class="text-button" data-player="${esc(p.id)}">${esc(player(p.id))} ↗</button><span class="team-sub">${esc(D.players?.[p.id]?.team || "FA")} ${esc(D.players?.[p.id]?.injury_status || "")}</span></td><td>${f(mean(p.values))}</td><td>${f(Math.max(...p.values))}</td><td>${f(sd(p.values))}</td><td>${p.starts}</td><td>${p.values.length}</td></tr>`,
+            `<tr><td>${esc(D.players?.[p.id]?.position || "?")}</td><td><button class="text-button" data-player="${esc(p.id)}">${esc(player(p.id))} ↗</button><span class="team-sub">${esc(D.players?.[p.id]?.team || "FA")} ${esc(D.players?.[p.id]?.injury_status || "")}</span></td><td>${esc(T.find(t=>t.players?.includes(p.id))?.name||'Available')}</td><td>${f(mean(p.values))}</td><td>${f(Math.max(...p.values))}</td><td>${f(sd(p.values))}</td><td>${p.starts}</td><td>${p.values.length}</td></tr>`,
         )
         .join("")}</tbody></table></div>`,
       "",
@@ -1066,13 +1130,16 @@ function playerDialog(id) {
           started: g.raw.starters?.includes(id),
         })),
     ).sort((a, b) => a.week - b.week);
-  modal(
-    esc(player(id)),
-    `<p>${esc(info.position || "Unknown position")} · ${esc(info.team || "Free agent")} · Current status: ${esc(info.injury_status || info.status || "Unavailable")}<br>Current league owner: ${owner ? esc(owner.name) : "Unrostered"}</p>${spark(
-      rows.map((g) => g.points),
-      "var(--blue)",
-    )}<div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Points</th><th>Usage</th></tr></thead><tbody>${rows.map((g) => `<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points, 2)}</td><td>${g.started ? "Started" : "Bench"}</td></tr>`).join("")}</tbody></table></div><p>Scoring follows this league’s settings. Recorded zeros are retained; historical injury/bye reasons and pregame projections are unavailable.</p>`,
-  );
+  const identity=teamIdentity(info.team),photo=info.position==='DEF'?identity.logo:headshotUrl(id),initials=player(id).split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
+  modal(esc(player(id)),`<div class="premium-player-head"><span class="premium-player-photo"><span>${esc(initials)}</span>${photo?`<img src="${esc(photo)}" alt="" onerror="this.remove()">`:''}</span><div><strong>${esc(player(id))}</strong><small>${esc(info.position||'Position unavailable')} · ${esc(identity.name||'Free agent')} · ${owner?`Owned by ${esc(owner.manager)}`:'Available in this league'}</small>${info.injury_status?`<em>${esc(info.injury_status)}</em>`:''}</div></div><div class="premium-profile-tabs" role="tablist" aria-label="Player profile"><button role="tab" data-profile-tab="overview" aria-selected="true">Overview</button><button role="tab" data-profile-tab="markets" aria-selected="false">Markets</button><button role="tab" data-profile-tab="injury" aria-selected="false">Injury</button><button role="tab" data-profile-tab="logs" aria-selected="false">Game logs</button></div><section data-profile-panel="overview"><div class="premium-player-summary"><div><small>Recorded roster-week average</small><strong>${rows.length?f(mean(rows.map(g=>g.points))):'—'}</strong></div><div><small>League starts</small><strong>${rows.filter(g=>g.started).length}</strong></div><div><small>Current owner</small><strong>${owner?esc(owner.name):'Available'}</strong></div></div><p>Historical points use this league’s scoring. Missing weeks do not enter the average.</p>${spark(rows.map(g=>g.points),'var(--accent)')}</section><section data-profile-panel="markets" hidden><div id="premium-player-archive"><p>Loading eligible pregame market estimates…</p></div><button data-action="open-player-market" data-player-id="${esc(id)}">Explore player markets →</button></section><section data-profile-panel="injury" hidden><p><strong>Current Sleeper designation:</strong> ${esc(info.injury_status||info.status||'No designation reported')}</p><p>Practice history and availability probabilities are unavailable. RIVALRY does not infer them from an undated status.</p></section><section data-profile-panel="logs" hidden><div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Actual points</th><th>Usage</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points,2)}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div><p>Actual Sleeper points are shown. Historical pregame projections are not inferred.</p></section>`);
+  const archiveTarget=document.querySelector('#premium-player-archive'),leagueId=D.league.league_id,season=D.league.season,week=Math.max(1,asOf);
+  void fetchProjectionArchive(leagueId,season,week).then(data=>{
+    if(!archiveTarget?.isConnected)return;
+    const row=data.snapshots.filter(r=>String(r.playerId)===String(id)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))[0];
+    if(!row){archiveTarget.innerHTML='<p>No eligible pregame estimate is archived for this player and week.</p>';return;}
+    const labels={pass_yd:'Passing yards',pass_td:'Passing TDs',pass_int:'Interceptions',rush_yd:'Rushing yards',rush_td:'Rushing TDs',rec_yd:'Receiving yards',rec_td:'Receiving TDs',rec:'Receptions'};
+    archiveTarget.innerHTML=`<p>Week ${week} · Pregame estimates captured ${esc(new Date(row.created).toLocaleString())}. Historical estimates, not live quotes.</p><div class="premium-archive-stats">${Object.entries(row.expected||{}).filter(([key,val])=>Object.hasOwn(labels,key)&&Number.isFinite(val)).map(([key,val])=>`<div><small>${labels[key]}</small><strong>${f(val)}</strong><span>Projected mean</span></div>`).join('')||'<p>No supported statistical means.</p>'}</div>`;
+  }).catch(error=>{if(archiveTarget?.isConnected)archiveTarget.innerHTML=`<p>Pregame projection archive unavailable: ${esc(error.message)}</p>`;});
 }
 function modal(title, body) {
   const d = $("#dialog");
@@ -1431,6 +1498,9 @@ document.addEventListener("click", async (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if(e.target.id==='player-position'){playerPosition=e.target.value;shell();return;}
+  if(e.target.id==='player-nfl-team'){playerNflTeam=e.target.value;shell();return;}
+  if(e.target.id==='player-order'){playerOrder=e.target.value;shell();return;}
   if (e.target.matches("[data-playoff-match]")) {
     const key = "bracket:" + e.target.dataset.playoffMatch;
     if (e.target.value) locks[key] = Number(e.target.value);

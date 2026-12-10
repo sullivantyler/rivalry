@@ -7,8 +7,10 @@ import {marketConsensusAPI} from './market-consensus.js';
 import {ledgerAPI} from './ledger.js';
 import worker from '../dist/server/index.js';
 
-const now=Date.parse('2026-12-03T12:00:00Z');
-const updated='2026-12-03T11:55:00Z';
+// Keep the synthetic slate ahead of wall time so the public endpoint's
+// real-clock upcoming-game filter remains a meaningful assertion.
+const now=Date.parse('2030-12-03T12:00:00Z');
+const updated='2030-12-03T11:55:00Z';
 const event=i=>({id:'event-'+i,sport_key:'americanfootball_nfl',
   commence_time:new Date(now+3*86_400_000+i*3600_000).toISOString(),
   home_team:'Home '+i,away_team:'Away '+i});

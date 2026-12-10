@@ -165,7 +165,7 @@ export function renderPlayerMarketProfiles({profiles=[],rankedCount=0},esc) {
       (rank?'<span class="player-market-rank">#'+rank+'</span>':'')+portrait+'<span class="player-market-name"><strong>'+safe(p.name,esc)+'</strong><small>'+safe(p.position??'Unverified position',esc)+' · '+
       '<span class="player-market-team">'+logo+safe(team.name||'Team unverified',esc)+'</span> · vs '+safe(opponent.name||'opponent unverified',esc)+'</small></span>'+
       '<span class="player-market-score"><strong>'+status+'</strong><small>'+safe(statusCaption,esc)+'</small></span><span class="player-market-arrow" aria-hidden="true">⌄</span></summary>'+
-      '<div class="player-market-body"><section class="player-market-detail player-market-expectations"><h3>Market expectations</h3>'+breakdown+missing+unsupported+fullNote+
+      '<div class="player-market-body">'+(p.playerId?'<button class="player-market-open-profile" data-player="'+safe(p.playerId,esc)+'">Open full player profile →</button>':'')+'<section class="player-market-detail player-market-expectations"><h3>Market expectations</h3>'+breakdown+missing+unsupported+fullNote+
       (!p.playerId?'<p>Player identity could not be verified against Sleeper; no fantasy points are assigned.</p>':'')+
       (!p.includedStats.length?'<p>'+(p.archived?'Archived pregame statistics are shown below. Current fantasy points need fresh sportsbook means.':'Fantasy points need supported sportsbook statistical means.')+'</p>':'')+'</section>'+propDetails+historical+technical+'</div></details>';
   };
