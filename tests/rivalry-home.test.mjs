@@ -21,6 +21,21 @@ test('production homepage uses imported starter scores and shows team logos behi
  assert.doesNotMatch(html,/Illustrative proj|Projected PPR/);
 });
 
+test('roster shows actual bench players separately without counting reserves or bench points as starters',()=>{
+ const league=structuredClone(data);
+ league.rosters[0].players=['8155','9001','9002'];
+ league.rosters[0].reserve=['9002'];
+ league.players['9001']={full_name:'Bench Runner',position:'RB',team:'MIA'};
+ league.players['9002']={full_name:'Reserve Runner',position:'RB',team:'BUF'};
+ const html=rivalryHome({...c,state:()=>({...c.state(),D:league})});
+ assert.match(html,/data-scroll-target="bench"/);
+ assert.match(html,/rv-bench-badge">Bench/);
+ assert.match(html,/Bench Runner/);
+ assert.doesNotMatch(html,/Reserve Runner/);
+ assert.match(html,/1 starter · 1 bench/);
+ assert.equal((html.match(/class="rv-player-card/g)||[]).length,2);
+});
+
 test('missing score remains unavailable rather than becoming a projection',()=>{
  const pending=structuredClone(data);pending.weeks[0][0].players_points={};pending.weeks[0][0].points=null;pending.weeks[0][1].points=null;
  const html=rivalryHome({...c,state:()=>({...c.state(),D:pending})});

@@ -48,11 +48,14 @@ try{
  console.log('desktop audit',JSON.stringify(desktop));
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(200);
  if(!await evalJs('document.querySelectorAll("[data-scroll-row=players]").length===2&&document.querySelectorAll("[data-scroll-row=slate]").length===2'))throw Error('Home carousel arrows missing');
- if(!await evalJs('Number(document.querySelector(".rv-lineup .rv-section-count")?.textContent.match(/\\d+/)?.[0])===document.querySelectorAll(".rv-player-card").length'))throw Error('Lineup count does not match displayed starters');
+ if(!await evalJs('Number(document.querySelector(".rv-lineup .rv-section-count")?.textContent.match(/\\d+/)?.[0])===document.querySelectorAll("[data-scroll-target=players] .rv-player-card").length'))throw Error('Lineup count does not match displayed starters');
+ if(!await evalJs('Number(document.querySelector(".rv-lineup .rv-section-count")?.textContent.match(/· (\\d+) bench/)?.[1])===document.querySelectorAll("[data-scroll-target=bench] .rv-player-card").length'))throw Error('Bench count does not match displayed bench');
+ if(!await evalJs('!document.querySelector(".rv-carousel .rv-scroll-controls button:not(:disabled)")||Math.abs((()=>{const a=document.querySelector(".rv-carousel .rv-scroll-controls button:not(:disabled)").getBoundingClientRect(),b=document.querySelector(".rv-carousel").getBoundingClientRect();return (a.top+a.bottom-b.top-b.bottom)/2})())<2'))throw Error('Carousel arrow is not vertically centered');
  if(!await evalJs('Number(document.querySelector(".rv-slate .rv-section-count")?.textContent.match(/\\d+ games/)?.[0].split(" ")[0])===document.querySelectorAll(".rv-market-card").length'))throw Error('NFL slate count does not match game cards');
  await evalJs('document.querySelectorAll("[data-scroll-row=players]")[1].click()');await pause(350);
  if(await evalJs('document.querySelector(".rv-player-scroller").scrollWidth>document.querySelector(".rv-player-scroller").clientWidth')&&!await evalJs('document.querySelector(".rv-player-scroller").scrollLeft>0'))throw Error('Player carousel arrow did not scroll');
  await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-desktop.png');
+ await evalJs('document.querySelector(".rv-bench-group")?.scrollIntoView({block:"center"})');await pause(100);await snap('overview-bench-desktop.png');
  await evalJs('document.querySelector("[data-feed-filter=nfl]")?.click()');await pause(80);
  if(await evalJs('document.querySelectorAll(".rv-slate .rv-market-card").length>0')&&!await evalJs('document.querySelector("[data-feed-filter=nfl]")?.getAttribute("aria-pressed")==="true"'))throw Error('NFL slate feed filter did not activate');
  await evalJs('document.querySelector("[data-page=market]").click()');await pause(250);
@@ -75,6 +78,8 @@ try{
  if(!await evalJs('document.querySelector(".screen-lab")'))throw Error('Playoff route was inaccessible after mobile dock update');
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(250);
  await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-mobile.png');
+ await evalJs('document.querySelector(".rv-bench-group")?.scrollIntoView({block:"center"})');await pause(100);await snap('overview-bench-mobile.png');
+ if(await evalJs('!!document.querySelector(".rv-bench-card")')){await evalJs('document.querySelector(".rv-bench-card").click()');await pause(180);if(!await evalJs('document.querySelector(".rv-player-dialog")?.open'))throw Error('Bench player profile did not open');await evalJs('document.querySelector("#dialog [data-action=close]")?.click()')}
  if(await evalJs('!!document.querySelector(".rv-market-card")')&&!await evalJs('getComputedStyle(document.querySelector(".rv-market-teams")).display!=="none"&&document.querySelector(".rv-market-implied").getBoundingClientRect().width>0'))throw Error('Mobile scoring card hides its teams or implied scores');
  await evalJs('window.scrollTo(0,0)');await pause(100);
  await evalJs('document.querySelector(".rv-player-card")?.click()');await pause(200);
