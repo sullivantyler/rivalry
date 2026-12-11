@@ -37,6 +37,8 @@ jobs:
           fi
       - name: Refresh dated kicker depth-chart snapshot
         run: node scripts/build-kdst-kickers.mjs
+      - name: Refresh individual kicking attribution
+        run: node scripts/build-kdst-player-kicking.mjs
       - name: Promote only validated model components
         if: steps.history.outputs.changed == 'true'
         run: node scripts/train-kdst.mjs
@@ -51,7 +53,7 @@ jobs:
       - name: Publish changed artifacts
         shell: bash
         run: |
-          git add data/kdst-games.json data/kdst-grade-report.json data/kdst-snapshots dist/data/kdst-model.json dist/data/kdst-kickers.json
+          git add data/kdst-games.json data/kdst-grade-report.json data/kdst-snapshots data/kdst-player-kicking-2026.json dist/data/kdst-model.json dist/data/kdst-kickers.json
           if git diff --cached --quiet; then
             echo 'No new games, projections, or grades.'
             exit 0
