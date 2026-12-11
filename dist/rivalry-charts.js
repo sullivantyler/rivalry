@@ -14,9 +14,11 @@ function show(svg,index){
   svg.dataset.index=String(index);
 }
 function hide(svg){svg.querySelector('.rv-spark-crosshair')?.setAttribute('opacity','0');svg.querySelector('.rv-spark-focus')?.setAttribute('opacity','0');tooltip?.remove();tooltip=null}
-function inspect(svg,clientX){const box=svg.getBoundingClientRect(),length=svg.dataset.values.split(',').length,index=Math.max(0,Math.min(length-1,Math.round((clientX-box.left)/box.width*(length-1))));show(svg,index)}
+function inspect(svg,clientX){const box=svg.getBoundingClientRect(),length=svg.dataset.values.split(',').length;if(!box.width||!length)return;const dots=[...svg.querySelectorAll('circle:not(.rv-spark-focus)')],localX=(clientX-box.left)/box.width*svg.viewBox.baseVal.width;let index=dots.reduce((best,dot,i)=>Math.abs(Number(dot.getAttribute('cx'))-localX)<Math.abs(Number(dots[best].getAttribute('cx'))-localX)?i:best,0);show(svg,index)}
 document.addEventListener('pointermove',event=>{const svg=event.target.closest?.('svg.rv-spark');if(svg)inspect(svg,event.clientX)});
 document.addEventListener('pointerdown',event=>{const svg=event.target.closest?.('svg.rv-spark');if(!svg)return;svg.setPointerCapture?.(event.pointerId);inspect(svg,event.clientX)});
+document.addEventListener('pointerup',event=>{const svg=event.target.closest?.('svg.rv-spark');if(svg&&event.pointerType==='touch')hide(svg)});
+document.addEventListener('pointercancel',event=>{const svg=event.target.closest?.('svg.rv-spark');if(svg)hide(svg)});
 document.addEventListener('pointerleave',event=>{const svg=event.target.closest?.('svg.rv-spark');if(svg)hide(svg)},true);
 document.addEventListener('keydown',event=>{const svg=event.target.closest?.('svg.rv-spark');if(!svg||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const next=Number(svg.dataset.index??0)+(event.key==='ArrowRight'?1:-1),last=svg.dataset.values.split(',').length-1;show(svg,Math.max(0,Math.min(last,next)))});
 document.addEventListener('focusout',event=>{if(event.target.matches?.('svg.rv-spark'))hide(event.target)});

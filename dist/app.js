@@ -1,5 +1,6 @@
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
+import {fetchMarkets} from './markets.js';
 import './rivalry-charts.js';
 import {teamIdentity} from './nfl-teams.js';
 import {headshotUrl} from './player-market-projection.js';
@@ -370,7 +371,7 @@ function spark(values, color = "var(--lime)", height = 140, labels = values.map(
     12 + (i * 376) / Math.max(values.length - 1, 1),
     height - 12 - ((v - lo) / (hi - lo || 1)) * (height - 30),
   ]);
-  return `<svg class="rv-spark" viewBox="0 0 400 ${height}" role="img" tabindex="0" data-values="${values.map(Number).join(',')}" data-labels="${labels.map(Number).join(',')}" aria-label="Weekly scores: ${values.map((v) => f(v)).join(", ")}"><path d="M12 ${height - 12}H388 M12 ${height / 2}H388 M12 12H388" stroke="#40576a" stroke-dasharray="3 5" fill="none"/><path d="M${points.map((p) => p.join(",")).join("L")}" stroke="${color}" stroke-width="2.5" fill="none"/><line class="rv-spark-crosshair" x1="12" x2="12" y1="10" y2="${height-12}" opacity="0"/><circle class="rv-spark-focus" cx="12" cy="${points[0][1]}" r="6" opacity="0"/>${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${color}"><title>Week ${labels[i]}: ${f(values[i])}</title></circle>`).join("")}</svg>`;
+  return `<div class="rv-chart-wrap"><div class="rv-chart-scale"><span>${f(hi,0)} pts</span><span>${f(lo,0)} pts</span></div><svg class="rv-spark" viewBox="0 0 400 ${height}" role="img" tabindex="0" data-values="${values.map(Number).join(',')}" data-labels="${labels.map(Number).join(',')}" aria-label="Weekly scores: ${values.map((v) => f(v)).join(", ")}"><path d="M12 ${height - 12}H388 M12 ${height / 2}H388 M12 12H388" stroke="#40576a" stroke-dasharray="3 5" fill="none"/><path d="M${points.map((p) => p.join(",")).join("L")}" stroke="${color}" stroke-width="2.5" fill="none"/><line class="rv-spark-crosshair" x1="12" x2="12" y1="10" y2="${height-12}" opacity="0"/><circle class="rv-spark-focus" cx="12" cy="${points[0][1]}" r="6" opacity="0"/>${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${color}"><title>Week ${labels[i]}: ${f(values[i])}</title></circle>`).join("")}</svg><div class="rv-chart-weeks"><span>Week ${labels[0]}</span><span>${labels.length>1?'Week '+labels.at(-1):'Actual points'}</span></div></div>`;
 }
 function bar(label, value, max = 100, text = f(value), color = "var(--lime)") {
   return `<div class="bar-row"><span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, (value / max) * 100))}%;background:${color}"></div></div><span class="mono">${text}</span></div>`;
@@ -413,7 +414,17 @@ function navigation(compact = false) {
       '<div class="nav-group"><span>' + section + '</span>' + links + '</div>';
   }).join('');
 }
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
+const homeMarketCache=new Map();
+function requestHomeMarkets(season){
+ const entry=homeMarketCache.get(season);
+ if(entry&&(entry.loading||Date.now()-entry.at<1800000))return;
+ homeMarketCache.set(season,{...entry,loading:true,at:Date.now()});
+ fetchMarkets(season).then(games=>homeMarketCache.set(season,{games,at:Date.now()}))
+  .catch(error=>homeMarketCache.set(season,{games:entry?.games||[],error:error.message,at:Date.now()}))
+  .finally(()=>{if(page==='overview'&&D?.league.season===season)shell()});
+}
+let homeOddsAttemptedKey='';
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -424,6 +435,7 @@ function shell(){
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
+ if(page==='overview')requestHomeMarkets(D.league.season);
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
  if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
  if(page==='overview') setFeedFilter('mine');
@@ -441,15 +453,16 @@ function shell(){
  }
  if(!pageChanged&&oldFocus&&document.getElementById(oldFocus)){const node=document.getElementById(oldFocus);node.focus();if(node.setSelectionRange&&typeof cursor==='number')node.setSelectionRange(cursor,cursor);}
  if(['history','rivalries','boom','draft'].includes(page)&&!historyLoading&&history.some(l=>!archives.has(l.league_id)&&!historyFailures.has(l.league_id))) void ensureHistoricalSeasons();
+ if(page==='overview'&&!homeWeekPinned&&!sim&&!simulationBusy){const key=D.league.league_id+':'+asOf;if(homeOddsAttemptedKey!==key){homeOddsAttemptedKey=key;queueMicrotask(()=>{if(page==='overview'&&D.league.league_id+':'+asOf===key)runScenario()})}}
 }
 function setFeedFilter(kind){
  const feed=document.querySelector('.premium-feed-list');
  if(!feed)return;
  for(const button of document.querySelectorAll('[data-feed-filter]'))button.setAttribute('aria-pressed',String(button.dataset.feedFilter===kind));
- for(const row of feed.querySelectorAll('[data-feed-kind]'))row.hidden=kind==='nfl'||(kind==='mine'&&row.dataset.feedKind!=='mine');
+ for(const row of feed.querySelectorAll('[data-feed-kind]'))row.hidden=kind==='nfl'?row.dataset.feedKind!=='nfl':kind==='mine'&&row.dataset.feedKind!=='mine';
  let empty=feed.querySelector('.premium-feed-empty');
  if(!empty){empty=document.createElement('p');empty.className='premium-feed-empty';feed.append(empty);}
- empty.textContent=kind==='nfl'?'Verified NFL news is not connected yet.':kind==='mine'?'No recent verified events for this team.':'No verified league activity yet.';
+ empty.textContent=kind==='nfl'?'No verified NFL slate observations available.':kind==='mine'?'No recent verified events for this team.':'No verified league activity yet.';
  empty.hidden=!!feed.querySelector('[data-feed-kind]:not([hidden])');
 }
 document.addEventListener('click',e=>{
@@ -1370,6 +1383,17 @@ document.addEventListener("click", async (e) => {
         break;
       case "current-week":
         asOf=completed(D);homeWeekPinned=false;matchWeek=nflWeek(D);matchWeekPinned=false;recompute();shell();
+        break;
+      case "week-previous":
+        if(!completed(D))break;
+        asOf=homeWeekPinned?Math.max(1,asOf-1):completed(D);homeWeekPinned=true;
+        matchWeek=asOf;matchWeekPinned=true;recompute();shell();
+        break;
+      case "week-next":
+        if(!homeWeekPinned)break;
+        if(asOf>=completed(D)){asOf=completed(D);homeWeekPinned=false;matchWeek=nflWeek(D);matchWeekPinned=false}
+        else{asOf++;matchWeek=asOf;matchWeekPinned=true}
+        recompute();shell();
         break;
       case "market-current":
         upgrade.currentWeek();

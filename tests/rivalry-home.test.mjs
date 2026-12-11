@@ -55,3 +55,25 @@ test('upcoming games display only valid league and week projections, including z
  assert.match(wrongWeek,/Projected points unavailable/);
  assert.doesNotMatch(wrongWeek,/Verified test source/);
 });
+
+test('real slate observations supply kickoff, totals, implied scores, and NFL feed',()=>{
+ const live=structuredClone(data);live.state={season:'2026',week:1};live.league.season='2026';
+ const marketGames=[{week:1,away:'NYJ',home:'MIA',date:'2026-12-13',time:'13:00',total:47.5,spread:2.5,awayTotal:22.5,homeTotal:25}];
+ const html=rivalryHome({...c,state:()=>({...c.state(),D:live,marketGames})});
+ assert.match(html,/Sun, Dec 13 · 1:00 PM ET/);
+ assert.match(html,/Posted O\/U<\/small><b>47\.5/);
+ assert.match(html,/NYJ <b>22\.5/);
+ assert.match(html,/MIA <b>25\.0/);
+ assert.match(html,/data-feed-kind="nfl"/);
+ assert.match(html,/original posting time is unavailable/);
+});
+
+test('homepage labels the existing historical-score forecast separately from roster projections',()=>{
+ const league=structuredClone(data);league.league.season='2026';league.state={season:'2026',week:5};
+ league.weeks=Array.from({length:4},(_,i)=>[{roster_id:1,matchup_id:i+1,points:110+i*2},{roster_id:2,matchup_id:i+1,points:101+i}]);
+ league.weeks.push([{roster_id:1,matchup_id:5,points:null,starters:['8155']},{roster_id:2,matchup_id:5,points:null}]);
+ const html=rivalryHome({...c,completed:()=>4,state:()=>({...c.state(),D:league,asOf:4,forecastModel:'adaptive'})});
+ assert.match(html,/Historical-score chance/);
+ assert.match(html,/score outlook · 4 prior weeks each · excludes current roster changes/);
+ assert.match(html,/Projected points unavailable/);
+});

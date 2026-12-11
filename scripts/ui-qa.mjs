@@ -29,6 +29,7 @@ try{
  if(!await evalJs('!!document.querySelector(".rv-home")'))throw Error('Sample league did not load');
  await pause(350);
  const latest=Number(await evalJs('document.querySelector("#asof option:last-child")?.value||0'));
+ if(latest>0){await evalJs('document.querySelector("[data-action=week-previous]").click()');await pause(150);if(!await evalJs(`document.querySelector('.rv-matchup')?.textContent.includes('Week ${latest}')`))throw Error('Previous week control did not show completed results');await evalJs('document.querySelector("[data-action=week-next]").click()');await pause(150);if(!await evalJs('document.querySelector("#asof").value==="current"'))throw Error('Next week control did not return to current week')}
  if(latest>0){await evalJs(`{const selector=document.querySelector('#asof');selector.value='${latest}';selector.dispatchEvent(new Event('change',{bubbles:true}))}`);await pause(180);if(!await evalJs(`document.querySelector('.rv-matchup')?.textContent.includes('Week ${latest}')`))throw Error('Latest completed week did not appear on Home');await snap('last-completed-week-desktop.png');await evalJs(`{const selector=document.querySelector('#asof');selector.value='current';selector.dispatchEvent(new Event('change',{bubbles:true}))}`);await pause(180)}
  const routes=['overview','matchups','standings','managers','roster','players','trades','boom','lab','market','history','rivalries'];
  const audit=async size=>{
@@ -45,6 +46,10 @@ try{
  };
  const desktop=await audit('desktop');
  console.log('desktop audit',JSON.stringify(desktop));
+ await evalJs('document.querySelector("[data-page=overview]").click()');await pause(200);
+ await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-desktop.png');
+ await evalJs('document.querySelector("[data-feed-filter=nfl]")?.click()');await pause(80);
+ if(await evalJs('document.querySelectorAll(".rv-slate .rv-market-card").length>0')&&!await evalJs('document.querySelector("[data-feed-filter=nfl]")?.getAttribute("aria-pressed")==="true"'))throw Error('NFL slate feed filter did not activate');
  await evalJs('document.querySelector("[data-page=market]").click()');await pause(250);
  const game=await evalJs('!!document.querySelector(".market-game summary")');
  if(game){await evalJs('document.querySelector(".market-game summary").click()');if(!await evalJs('document.querySelector(".market-game").open'))throw Error('Market matchup did not expand')}
@@ -53,10 +58,19 @@ try{
  if(chart){await evalJs('document.querySelector("svg.rv-spark").focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});if(!await evalJs('!!document.querySelector(".rv-chart-tooltip")'))throw Error('Chart keyboard tooltip missing')}
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(200);
  const starter=await evalJs('document.querySelector(".rv-player-card")?.dataset.player||null');
- if(starter){await evalJs('document.querySelector(".rv-player-card").click()');await pause(250);await snap('player-desktop.png');const opened=await evalJs('document.querySelector("#dialog").open');console.log('player desktop',await evalJs('JSON.stringify({open:document.querySelector("#dialog").open,logo:!!document.querySelector(".premium-player-logo"),portrait:!!document.querySelector(".premium-player-photo img:not(.premium-player-logo)"),tabs:document.querySelectorAll("[data-profile-tab]").length})'));if(opened){await evalJs('document.querySelector("svg.rv-spark")?.focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});if(await evalJs('!!document.querySelector("svg.rv-spark")')&&!await evalJs('!!document.querySelector(".rv-chart-tooltip")'))throw Error('Player chart keyboard tooltip missing');await evalJs('document.querySelector("#dialog [data-profile-tab=logs]")?.click()');console.log('player log tab',await evalJs('!document.querySelector("[data-profile-panel=logs]")?.hidden'));await evalJs('document.querySelector("#dialog [data-action=close]")?.click()')}else console.log('player exceptions',errors)}
+ if(starter){await evalJs('document.querySelector(".rv-player-card").click()');await pause(400);await snap('player-desktop.png');const opened=await evalJs('document.querySelector("#dialog").open');console.log('player desktop',await evalJs('JSON.stringify({open:document.querySelector("#dialog").open,logo:!!document.querySelector(".premium-player-logo"),portrait:!!document.querySelector(".premium-player-photo img:not(.premium-player-logo)"),tabs:document.querySelectorAll("[data-profile-tab]").length})'));if(opened){if(!await evalJs('document.querySelector(".rv-player-dialog").getBoundingClientRect().right>=document.documentElement.clientWidth-2'))throw Error('Desktop player profile is not anchored as a drawer');await evalJs('document.querySelector("svg.rv-spark")?.focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});if(await evalJs('!!document.querySelector("svg.rv-spark")')&&!await evalJs('!!document.querySelector(".rv-chart-tooltip")'))throw Error('Player chart keyboard tooltip missing');await evalJs('document.querySelector("#dialog [data-profile-tab=logs]")?.click()');console.log('player log tab',await evalJs('!document.querySelector("[data-profile-panel=logs]")?.hidden'));await evalJs('document.querySelector("#dialog [data-action=close]")?.click()')}else console.log('player exceptions',errors)}
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(350);
  const mobile=await audit('mobile');
+ await evalJs('document.querySelector(".mobile-dock [data-page=market]").click()');await pause(160);
+ if(!await evalJs('document.querySelector(".screen-market")&&document.querySelector(".mobile-dock [data-page=market]").getAttribute("aria-current")==="page"'))throw Error('Mobile Markets dock route or active state failed');
+ await evalJs('document.querySelector(".premium-menu")?.click()');
+ if(!await evalJs('document.querySelector(".premium-app.sidebar-open")'))throw Error('Mobile sidebar did not open');
+ await evalJs('document.querySelector(".premium-sidebar [data-page=lab]")?.click()');await pause(160);
+ if(!await evalJs('document.querySelector(".screen-lab")'))throw Error('Playoff route was inaccessible after mobile dock update');
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(250);
+ await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-mobile.png');
+ if(await evalJs('!!document.querySelector(".rv-market-card")')&&!await evalJs('getComputedStyle(document.querySelector(".rv-market-teams")).display!=="none"&&document.querySelector(".rv-market-implied").getBoundingClientRect().width>0'))throw Error('Mobile scoring card hides its teams or implied scores');
+ await evalJs('window.scrollTo(0,0)');await pause(100);
  await evalJs('document.querySelector(".rv-player-card")?.click()');await pause(200);
  if(!await evalJs('document.querySelector(".rv-player-dialog")?.open'))throw Error('Mobile player profile did not open');
  await snap('player-mobile.png');
