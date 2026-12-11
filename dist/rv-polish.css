@@ -72,3 +72,117 @@ svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}
 @media(prefers-reduced-transparency:reduce){
   .premium-sidebar,.premium-search,.premium-top-actions button,.premium-week-glass,.rv-lab-tabs,.rv-viewing,.mobile-dock,.rv-chart-tooltip{-webkit-backdrop-filter:none;backdrop-filter:none;background:#18212d}
 }
+/* Standings: the manager name already opens the profile, so the per-row View button is redundant */
+.premium-app main .league-ladder li>button[aria-label^="Open"]{display:none!important}
+@media(min-width:1101px){.premium-app main .league-ladder li{grid-template-columns:34px minmax(190px,1fr) minmax(220px,1fr) 110px}}
+/* "A season in scores": the chart already prints first/last week; keep only the summary line */
+.chart-labels span:first-child,.chart-labels span:last-child{display:none}
+.chart-labels{justify-content:center}
+/* Markets slate: two-up cards, day filters, your-starter chips */
+.market-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.market-filter{position:relative;cursor:pointer}
+.market-filter input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.market-filter span{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--rv-line-2,#2c3a4a);background:var(--rv-bg-2,#101a26);color:var(--rv-ink-1,#b9c8d8);font:600 13px var(--rv-f-ui,inherit);transition:background .2s,color .2s,border-color .2s}
+.market-filter input:checked+span{background:var(--rv-ice,#8ed4ff);border-color:var(--rv-ice,#8ed4ff);color:#06121c}
+.market-filter input:focus-visible+span{outline:2px solid var(--rv-ice,#8ed4ff);outline-offset:2px}
+.market-filters:has(input[value=mine]:checked)~.panel .market-game:not([data-mine="1"]){display:none}
+.market-filters:has(input[value=Thu]:checked)~.panel .market-game:not([data-day=Thu]),
+.market-filters:has(input[value=Fri]:checked)~.panel .market-game:not([data-day=Fri]),
+.market-filters:has(input[value=Sat]:checked)~.panel .market-game:not([data-day=Sat]),
+.market-filters:has(input[value=Sun]:checked)~.panel .market-game:not([data-day=Sun]),
+.market-filters:has(input[value=Mon]:checked)~.panel .market-game:not([data-day=Mon]),
+.market-filters:has(input[value=Tue]:checked)~.panel .market-game:not([data-day=Tue]),
+.market-filters:has(input[value=Wed]:checked)~.panel .market-game:not([data-day=Wed]){display:none}
+.market-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.market-chips:empty{display:none}
+.market-mine,.market-flag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font:700 10px var(--rv-f-ui,inherit);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.market-mine{background:rgba(142,212,255,.16);color:var(--rv-ice,#8ed4ff)}
+.market-flag.hi{background:rgba(255,196,92,.14);color:#ffc45c}
+.market-flag.lo{background:rgba(160,175,195,.14);color:#a9b7c8}
+@media(min-width:1100px){
+  .premium-app main.screen-market .market-slate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+  .premium-app main.screen-market .market-game{width:auto;min-width:0}
+  .screen-market .market-game>summary{grid-template-columns:minmax(0,1fr) auto 20px;gap:10px 12px;padding:16px 18px}
+  .screen-market .market-game-date{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  .screen-market .market-game-date .market-chips{margin:0 0 0 auto}
+  .screen-market .market-matchup{grid-column:1;gap:8px}
+  .screen-market .market-game[open]{grid-column:1/-1}
+  .screen-market .market-game>summary .market-team{gap:8px;min-width:0}
+  .screen-market .market-game>summary .market-logo{width:34px;height:34px;flex:none}
+  .screen-market .market-game>summary .market-team strong{font-size:13px;line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:none}
+  .screen-market .market-game>summary .market-final-score{font-size:12px}
+  .screen-market .market-game>summary .market-matchup{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+}
+@media(max-width:800px){.screen-market .market-game-date{flex-wrap:wrap}.screen-market .market-game-date .market-chips{flex-basis:100%;margin:2px 0 0}}
+/* Distinct sidebar icons: My team = one person, Boom tracker = bolt (were shared with Managers / Markets) */
+.premium-sidebar button[data-page=profile] svg,.premium-sidebar button[data-page=boom] svg{display:none}
+.premium-sidebar button[data-page=profile]::before,.premium-sidebar button[data-page=boom]::before{content:"";flex:none;width:20px;height:20px;background:currentColor;-webkit-mask:var(--rv-ico) center/contain no-repeat;mask:var(--rv-ico) center/contain no-repeat}
+.premium-sidebar button[data-page=profile]{--rv-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1'/%3E%3C/svg%3E")}
+.premium-sidebar button[data-page=boom]{--rv-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7l1-8Z'/%3E%3C/svg%3E")}
+/* Markets controls: segmented switch + glass week pill */
+.rv-seg{display:inline-flex;gap:2px;padding:4px;border-radius:999px;border:1px solid var(--rv-line-2,#2c3a4a);background:rgba(16,26,38,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);align-self:flex-end}
+.rv-seg label{position:relative;cursor:pointer;margin:0}
+.rv-seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.rv-seg span{display:inline-flex;align-items:center;min-height:34px;padding:0 16px;border-radius:999px;font:600 13px var(--rv-f-ui,inherit);color:var(--rv-ink-1,#b9c8d8);transition:background .25s,color .25s;white-space:nowrap}
+.rv-seg input:checked+span{background:var(--rv-ice,#8ed4ff);color:#06121c}
+.rv-seg input:focus-visible+span{outline:2px solid var(--rv-ice,#8ed4ff);outline-offset:2px}
+.premium-app main .market-controls select{background:rgba(16,26,38,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.premium-app main .market-controls select:focus-visible{outline:2px solid var(--rv-ice,#8ed4ff);outline-offset:2px}
+/* Player profiles tab: quiet notices, flat intro, Home-style cards */
+.screen-market p.panel-body[role=status],.screen-market .player-market-page~p.panel-body,.screen-market>p.panel-body{margin:0 0 4px;padding:0 4px;font:500 12px/1.5 var(--rv-f-ui,inherit);color:var(--rv-ink-2,#7f93a8)}
+.screen-market p.panel-body[role=status] strong{color:var(--rv-ink-1,#b9c8d8);font-weight:600}
+.player-market-intro{padding:6px 4px 0;border:0;background:none;align-items:flex-end}
+.player-market-intro h2{font-size:22px;margin:2px 0 4px;letter-spacing:-.02em}
+.player-market-intro p{color:var(--rv-ink-1,#b9c8d8);font-size:13px}
+.player-market-intro>span{color:var(--rv-ink-2,#7f93a8);font-size:12px}
+.premium-app main .player-market-controls{border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2));margin:14px 0 18px}
+.premium-app main .player-position-filters button{border-radius:999px;background:var(--rv-bg-2);border-color:var(--rv-line-2);color:var(--rv-ink-1);min-height:36px}
+.premium-app main .player-position-filters button[aria-pressed=true]{background:var(--rv-ice);border-color:var(--rv-ice);color:#06121c}
+.premium-app main .player-search-row input,.premium-app main .player-search-row select{border-radius:999px;background:var(--rv-bg-2);border-color:var(--rv-line-2);padding:0 16px;color:var(--rv-ink-0)}
+.premium-app main .player-market-card,.premium-app main .player-market-empty{border-radius:20px;border-color:var(--rv-line);background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.premium-app main .player-market-card[open]{border-color:var(--rv-ice)}
+.premium-app main .player-market-card>summary:hover,.premium-app main .player-market-card[open]>summary{background:rgba(142,212,255,.05)}
+.premium-app main .player-market-portrait{border-radius:50%;border-color:var(--rv-line-2);background:var(--rv-bg-2)}
+.premium-app main .player-market-score>strong,.premium-app main .player-market-rank{color:var(--rv-ice)}
+@media(max-width:650px){.rv-seg{width:100%}.rv-seg label{flex:1}.rv-seg span{justify-content:center;width:100%}}
+.premium-app main .market-controls .rv-seg label{display:block;flex:none;font:inherit;letter-spacing:0;text-transform:none;color:inherit}
+.premium-app main .market-controls .rv-seg span{text-transform:none;letter-spacing:0;font:600 13px var(--rv-f-ui,inherit)}
+/* Game popout stat strip: same value size in every tile, labels reserve two lines so values align */
+.rv-gd-strip>div strong,.rv-gd-strip>div:last-child strong{font-size:26px!important;line-height:1;white-space:nowrap}
+.rv-gd-strip .rv-k{align-content:flex-start;min-height:26px}
+@media(max-width:700px){.rv-gd-strip>div strong,.rv-gd-strip>div:last-child strong{font-size:24px!important}}
+/* Game popout "Lines & weather": Home glass cards instead of the old purple panels */
+.rv-game-dialog .rv-gd-more{border:0;background:none;box-shadow:none}
+.rv-game-dialog .market-game-details{padding:4px 0 8px;border:0}
+.rv-game-dialog .market-game-details>p,.rv-game-dialog .slate-final-note{margin:0 0 14px;padding:0 4px;font-size:12px;line-height:1.5;color:var(--rv-ink-2,#7f93a8)}
+.rv-game-dialog .slate-weather,.rv-game-dialog .market-team-stat,.rv-game-dialog .market-game-context,.rv-game-dialog .market-movement{border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.rv-game-dialog .market-game-context{gap:0;background:var(--rv-bg-2)}
+.rv-game-dialog .market-game-context>div{background:transparent;border-left:1px solid var(--rv-line)}
+.rv-game-dialog .market-game-context>div:first-child{border-left:0}
+.rv-game-dialog .market-game-context small{font:700 10px var(--rv-f-ui,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2,#7f93a8)}
+.rv-game-dialog .market-game-context strong{font-size:22px;color:var(--rv-ink-0)}
+.rv-game-dialog .market-movement{padding:16px 20px;margin-top:14px}
+.rv-game-dialog .market-movement h3,.rv-game-dialog .slate-weather h3{font:700 11px var(--rv-f-ui,inherit);letter-spacing:.1em;text-transform:uppercase;color:var(--rv-ink-2,#7f93a8);margin:0 0 8px}
+.rv-game-dialog .slate-weather{padding:16px 20px}
+.rv-game-dialog .slate-weather-hero{border-color:var(--rv-line-2);background:rgba(142,212,255,.06)}
+.rv-game-dialog .market-team-stat{padding:16px 18px}
+@media(max-width:700px){.rv-game-dialog .market-game-context:has(>div:nth-child(4)){grid-template-columns:1fr 1fr}.rv-game-dialog .market-game-context>div:nth-child(3){border-left:0}.rv-game-dialog .market-game-context>div:nth-child(n+3){border-top:1px solid var(--rv-line)}}
+/* Player profile: week-by-week bars */
+.rv-bars{margin:0 0 14px;padding:16px 18px 12px;border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.rv-bars-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.rv-bars-head .rv-k{margin:0}
+.rv-bars-head span{font:500 12px var(--rv-f-ui,inherit);color:var(--rv-ink-2,#7f93a8)}
+.rv-bars-plot{position:relative;height:120px}
+.rv-bars-plot ol{position:absolute;inset:0 0 18px;display:flex;align-items:flex-end;gap:4px;margin:0;padding:0;list-style:none}
+.rv-bars-plot li{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.rv-bars-plot li i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:var(--rv-ice,#8ed4ff);transform-origin:bottom;animation:rv-bar-grow .5s var(--rv-ease,ease) both}
+.rv-bars-plot li.bench i{background:rgba(142,212,255,.35)}
+.rv-bars-plot li.off::before{content:"";position:absolute;left:50%;bottom:0;width:10px;height:2px;margin-left:-5px;background:var(--rv-line-2,#2c3a4a)}
+.rv-bars-plot li span{position:absolute;left:0;right:0;bottom:-18px;text-align:center;font:600 10px var(--rv-f-ui,inherit);color:var(--rv-ink-2,#7f93a8)}
+.rv-bars-avg{position:absolute;left:0;right:0;bottom:calc(18px + (100% - 18px) * var(--avg,0) / 100);border-top:1px dashed rgba(255,255,255,.28);pointer-events:none}
+@keyframes rv-bar-grow{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){.rv-bars-plot li i{animation:none}}
+/* Popups open and close instantly; the blurred backdrop was the main source of mobile lag */
+dialog,dialog[open],dialog::backdrop,.rv-player-dialog,.rv-player-dialog[open],.rv-player-dialog::backdrop{animation:none!important}
+dialog::backdrop,.rv-player-dialog::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(2,5,10,.82)!important;transition:none!important}
+.rv-player-dialog [data-profile-panel],.rv-game-dialog [data-profile-panel]{animation:none!important}

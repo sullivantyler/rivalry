@@ -276,7 +276,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       'Kalshi bid/ask midpoints interpolate a median yardage threshold. The comparison uses recent player yardage and league scoring. Matchup sensitivity changes only that stat in historical team score pairs. Matched pregame accuracy samples are still needed to establish which forecast is more reliable.');
   }
   function market() {
-    const { D } = getState();
+    const { D, selected } = getState();
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
@@ -287,7 +287,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
     const tabs=[['slate','NFL slate'],['players','Player profiles']];
-    const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
+    const seg='<div class="rv-seg" role="radiogroup" aria-label="Explore">'+tabs.map(([v,l])=>'<label><input type="radio" name="market-section" value="'+v+'"'+(marketTab===v?' checked':'')+'><span>'+esc(l)+'</span></label>').join('')+'</div>';
+    const controls='<div class="controls upgrade-controls market-controls">'+seg+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+'</div>';
     let head=(marketTab==='players'?marketHero('Player profiles.','Available player props and league-scored market outlooks.',''):'')+controls;
     if(marketTab==='players'){
       loadMarketAccuracy(D.league.league_id);
@@ -332,7 +333,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const games = state.games.filter(g=>g.week===week).sort((a,b)=>(b.total??-1)-(a.total??-1));
     const owners=new Map((D.rosters??[]).map(roster=>[roster.roster_id,
       (D.users??[]).find(user=>user.user_id===roster.owner_id)]));
-    const starters=(D.weeks[week-1]??[]).flatMap(row=>(row.starters??[]).map(id=>({id,
+    const starters=(D.weeks[week-1]??[]).flatMap(row=>(row.starters??[]).map(id=>({id,rid:row.roster_id,
       team:D.players[id]?.team,manager:owners.get(row.roster_id)?.username??owners.get(row.roster_id)?.display_name??null})));
     const value=n=>n==null?'Unavailable':f(n);
     const badge=code=>{const team=teamIdentity(code);return '<span class="market-team"><span class="market-logo"><span class="market-logo-fallback">'+esc(team.abbr)+'</span>'+(team.logo?'<img src="'+esc(team.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span><span><strong>'+esc(team.name)+'</strong><small>'+esc(team.abbr)+'</small></span></span>';};
@@ -351,7 +352,11 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       const totalTag=bettingResult?'<span class="market-ou-result market-ou-'+bettingResult.status+'" aria-label="Total points '+bettingResult.status+' the posted pregame line of '+esc(bettingResult.line)+'">'+bettingResult.status.toUpperCase()+' '+esc(bettingResult.line)+'</span>':'';
       const score=final?'<span class="market-final-score"><span>'+esc(g.away)+' '+g.awayScore+'</span><span>'+esc(g.home)+' '+g.homeScore+'</span></span>':'';
       const weather=g.id?'<section class="slate-weather"><h3>Game weather</h3><game-weather data-season="'+esc(season)+'" data-game-id="'+esc(g.id)+'"><p>Open to check game weather.</p></game-weather></section>':'';
-      return '<details class="market-game" data-game-key="'+esc(week+'-'+g.away+'-'+g.home)+'"><summary><span class="market-game-date">'+esc(gameDate)+'<small>Week '+week+(final?' · Final':'')+'</small></span><span class="market-matchup">'+badge(g.away)+'<span class="market-at">'+(final?score:'at')+'</span>'+badge(g.home)+'</span><span class="market-total"><small>'+(final?'Final total':'Posted total')+'</small><strong>'+value(final?g.homeScore+g.awayScore:g.total)+'</strong>'+totalTag+'</span><span class="market-chevron" aria-hidden="true">⌄</span></summary><div class="market-game-details">'+(final?'<p class="slate-final-note">Final score from the NFL game archive. Betting lines below are historical pregame context, not current forecasts.</p>':'')+weather+'<div class="market-team-stats">'+comparisons+'</div><div class="market-game-context"><div><small>'+(final?'Pregame posted total':'Posted total')+'</small><strong>'+value(g.total)+'</strong></div><div><small>'+(final?'Pregame home spread':'Home spread')+' · positive favors home</small><strong>'+value(g.spread)+'</strong></div><div><small>'+(final?'Pregame no-vig home chance':'Home win chance · no-vig')+'</small><strong>'+(g.homeWin==null?'Unavailable':pct(g.homeWin))+'</strong></div><div><small>'+(final?'Pregame no-vig away chance':'Away win chance · no-vig')+'</small><strong>'+(g.awayWin==null?'Unavailable':pct(g.awayWin))+'</strong></div></div><div class="market-movement"><h3>Line movement</h3>'+movement+'</div><div class="market-players"><div><h3>League starters</h3>'+explore+'</div>'+renderLeagueStarters(players,D.players,player,esc)+'</div></div></details>';
+      const dayKey=/^\d{4}-\d{2}-\d{2}$/.test(g.date)?new Date(g.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'}):'';
+      const mine=players.filter(p=>p.rid===selected).length;
+      const rank=games.indexOf(g),flag=g.total==null?'':rank<2?'<span class="market-flag hi">Top total</span>':rank>=games.length-2&&games.length>4?'<span class="market-flag lo">Low total</span>':'';
+      const mineChip=mine?'<span class="market-mine" title="Your starters in this game">'+mine+' of your starter'+(mine===1?'':'s')+'</span>':'';
+      return '<details class="market-game" data-day="'+esc(dayKey)+'" data-mine="'+(mine?1:0)+'" data-game-key="'+esc(week+'-'+g.away+'-'+g.home)+'"><summary><span class="market-game-date"><span>'+esc(gameDate)+'</span><small>Week '+week+(final?' · Final':'')+'</small><span class="market-chips">'+mineChip+flag+'</span></span><span class="market-matchup">'+badge(g.away)+'<span class="market-at">'+(final?score:'at')+'</span>'+badge(g.home)+'</span><span class="market-total"><small>'+(final?'Final total':'Posted total')+'</small><strong>'+value(final?g.homeScore+g.awayScore:g.total)+'</strong>'+totalTag+'</span><span class="market-chevron" aria-hidden="true">⌄</span></summary><div class="market-game-details">'+(final?'<p class="slate-final-note">Final score from the NFL game archive. Betting lines below are historical pregame context, not current forecasts.</p>':'')+weather+'<div class="market-team-stats">'+comparisons+'</div><div class="market-game-context"><div><small>'+(final?'Pregame posted total':'Posted total')+'</small><strong>'+value(g.total)+'</strong></div><div><small>'+(final?'Pregame home spread':'Home spread')+' · positive favors home</small><strong>'+value(g.spread)+'</strong></div><div><small>'+(final?'Pregame no-vig home chance':'Home win chance · no-vig')+'</small><strong>'+(g.homeWin==null?'Unavailable':pct(g.homeWin))+'</strong></div><div><small>'+(final?'Pregame no-vig away chance':'Away win chance · no-vig')+'</small><strong>'+(g.awayWin==null?'Unavailable':pct(g.awayWin))+'</strong></div></div><div class="market-movement"><h3>Line movement</h3>'+movement+'</div><div class="market-players"><div><h3>League starters</h3>'+explore+'</div>'+renderLeagueStarters(players,D.players,player,esc)+'</div></div></details>';
     };
     const priced=environments.filter(t=>t.implied!=null),featured=[priced[0],priced.at(-1)].filter(Boolean);
     const favorite=games.filter(g=>Number.isFinite(g.spread)&&g.spread!==0).sort((a,b)=>Math.abs(b.spread)-Math.abs(a.spread))[0];
@@ -362,7 +367,11 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     head=marketHero('The NFL slate.','Game environments and the starters they affect.',heroTiles)+controls;
     const leads='';
     const _unusedLeads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
-    return head+leads+panel('Scoring environments','<div class="market-slate">'+games.map(gameRow).join('')+'</div>','','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
+    const dayOrder=['Thu','Fri','Sat','Sun','Mon','Tue','Wed'],days=dayOrder.filter(d=>games.some(g=>/^\d{4}-\d{2}-\d{2}$/.test(g.date)&&new Date(g.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})===d));
+    const hasMine=starters.some(p=>p.rid===selected);
+    const chip=(v,label,on)=>'<label class="market-filter"><input type="radio" name="market-day" value="'+esc(v)+'"'+(on?' checked':'')+'><span>'+esc(label)+'</span></label>';
+    const filters=games.length>3?'<div class="market-filters" role="radiogroup" aria-label="Filter games">'+chip('all','All games',true)+(hasMine?chip('mine','My starters',false):'')+days.map(d=>chip(d,d,false)).join('')+'</div>':'';
+    return head+leads+filters+panel('Scoring environments','<div class="market-slate">'+games.map(gameRow).join('')+'</div>','','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
   }
   function change(target) {
     if (target.id === 'draft-replay-pick') { replayPick = +target.value; rerender(['draft']); return true; }
@@ -371,7 +380,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       threshold = +target.value;
     } else if (target.id === 'boom-source') bench = target.value === '1';
     else if (target.id === 'boom-manager') boomManager = +target.value;
-    else if (target.id === 'market-section') {marketTab = target.value==='players'?'players':'slate';gameFocus=null;}
+    else if (target.id === 'market-section' || target.name === 'market-section') {marketTab = target.value==='players'?'players':'slate';gameFocus=null;}
     else if (target.id === 'market-week') {marketWeek = +target.value;gameFocus=null;}
     else return false;
     rerender(['boom', 'market']);
