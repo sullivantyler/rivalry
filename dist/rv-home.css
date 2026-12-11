@@ -705,3 +705,52 @@
 @media(max-width:900px){.rv-boom-split{grid-template-columns:1fr}.rv-boom-lb li{grid-template-columns:30px minmax(0,1fr) auto;row-gap:6px}.rv-boom-bar{grid-column:2/-1}.rv-boom-meta{display:none}.rv-boom-row{grid-template-columns:36px minmax(0,1fr) auto}.rv-boom-res{display:none}}
 .rv-th-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}.rv-th-grid .rv-player-card.rv-pc{width:auto;flex:none}
 @media(max-width:900px){.rv-boom-lb li .rv-boom-rank{grid-row:1;grid-column:1}.rv-boom-lb li .rv-boom-mgr{grid-row:1;grid-column:2}.rv-boom-lb li .rv-boom-rate{grid-row:1;grid-column:3;text-align:right}.rv-boom-lb li .rv-boom-bar{grid-row:2;grid-column:2/-1}}
+
+/* ---- Compare two players ---- */
+.rv-ph-compare,.rv-cmp-open{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--rv-line-2);background:#ffffff14;color:var(--rv-ink-0);font:600 12px var(--rv-f-ui);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.rv-ph-compare{position:absolute;z-index:6;right:20px;bottom:18px}
+.rv-cmp-open{align-self:flex-end;min-height:44px}
+.rv-cmp-head{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:stretch;min-height:300px!important;padding:0!important;overflow:hidden;background:#0a0f17!important}
+.rv-cmp-side{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:300px;padding:22px 24px;background:radial-gradient(ellipse 90% 80% at 50% 100%,color-mix(in srgb,var(--c) 70%,transparent),transparent 75%),linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,#0a0f17),#0a0f17)}
+.rv-cmp-side.right{text-align:right;align-items:flex-end}
+.rv-cmp-photo{position:absolute;inset:auto 0 0 0;margin:auto;width:78%;max-height:86%;object-fit:contain;object-position:50% 100%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.rv-cmp-photo.logo{width:50%;opacity:.5;bottom:20%}
+.rv-cmp-id{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 12px #000}
+.rv-cmp-id small{font:700 11px var(--rv-f-ui);letter-spacing:.1em;color:var(--rv-ink-1)}
+.rv-cmp-id strong{font:800 clamp(24px,4vw,38px)/.95 var(--rv-f-display);font-variation-settings:"wdth" 78;text-transform:uppercase}
+.rv-cmp-id strong i{display:block;font:500 13px var(--rv-f-ui);font-style:normal;text-transform:none;letter-spacing:0;margin-bottom:3px}
+.rv-cmp-id em{font:500 12px var(--rv-f-ui);font-style:normal;color:var(--rv-ink-1)}
+.rv-cmp-vs{align-self:center;z-index:3;margin:0 -22px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0a0f17;border:1px solid var(--rv-line-2);font:800 11px var(--rv-f-ui);letter-spacing:.08em}
+.rv-cmp-change{position:absolute;z-index:4;top:16px;left:16px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--rv-line-2);background:#00000055;color:var(--rv-ink-0);font:600 11px var(--rv-f-ui);cursor:pointer}
+.rv-cmp-side.right .rv-cmp-change{left:auto;right:64px}
+.rv-cmp-body{padding-top:18px}
+.rv-cmp-stats{display:flex;flex-direction:column;border:1px solid var(--rv-line);border-radius:var(--rv-r-card);overflow:hidden;margin-bottom:14px}
+.rv-cmp-row{display:grid;grid-template-columns:1fr 150px 1fr;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--rv-line)}
+.rv-cmp-row:first-child{border-top:0}
+.rv-cmp-row>small{text-align:center;font:600 10px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2)}
+.rv-cmp-val{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;color:var(--rv-ink-2)}
+.rv-cmp-val.right{align-items:flex-end}
+.rv-cmp-val b{font:800 22px var(--rv-f-display);font-variant-numeric:tabular-nums}
+.rv-cmp-val i{display:block;height:4px;border-radius:2px;background:#ffffff26;min-width:3px}
+.rv-cmp-val.win{color:var(--rv-ink-0)}.rv-cmp-val.win b{color:var(--rv-good)}.rv-cmp-val.win i{background:var(--rv-good)}
+.rv-cmp-chart{display:flex;align-items:flex-end;gap:6px;height:128px;margin-top:14px}
+.rv-cmp-chart>span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.rv-cmp-bars{display:flex;align-items:flex-end;gap:2px;height:100px}
+.rv-cmp-bars i{display:block;width:8px;border-radius:3px 3px 1px 1px}
+.rv-cmp-bars .a,.rv-cmp-key .a{background:var(--rv-ice)}.rv-cmp-bars .b,.rv-cmp-key .b{background:#ffb86b}.rv-cmp-bars i.off{opacity:.35}
+.rv-cmp-chart small{font:500 9px var(--rv-f-ui);color:var(--rv-ink-3)}
+.rv-cmp-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rv-cmp-key i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.rv-cmp-picker{padding:22px 0}.rv-cmp-picker h3{margin:0 0 12px;font:800 24px var(--rv-f-display)}
+.rv-cmp-results{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:60vh;overflow:auto}
+.rv-cmp-pick{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--rv-line);border-radius:14px;background:#ffffff08;color:var(--rv-ink-0);text-align:left;cursor:pointer}
+.rv-cmp-pick strong{display:block;font:700 14px var(--rv-f-ui)}.rv-cmp-pick small{font-size:11px;color:var(--rv-ink-2)}
+.rv-cmp-pick em{font:800 18px var(--rv-f-display);font-style:normal;text-align:right}.rv-cmp-pick em small{display:block}
+@media(max-width:700px){.rv-cmp-head{grid-template-columns:1fr 1fr}.rv-cmp-vs{position:absolute;left:50%;top:50%;margin:-22px 0 0 -22px}.rv-cmp-side{min-height:260px;padding:16px 14px}.rv-cmp-head{min-height:260px!important}.rv-cmp-row{grid-template-columns:1fr 92px 1fr;padding:10px 12px}.rv-cmp-row>small{font-size:9px}.rv-cmp-side.right .rv-cmp-change{right:14px}.rv-cmp-change{left:10px}.rv-cmp-bars i{width:5px}}
+.rv-compare-dialog .rv-cmp-head{margin:0 -25px;width:auto;display:grid;grid-template-columns:1fr 1fr;position:relative}
+.rv-cmp-side{min-width:0;overflow:hidden}
+.rv-cmp-id strong{overflow-wrap:anywhere}
+.rv-cmp-vs{position:absolute;left:50%;top:50%;margin:-22px 0 0 -22px}
+@media(max-width:700px){.rv-compare-dialog .rv-cmp-head{margin:0 -16px}}
+.rv-compare-dialog .rv-cmp-head{width:calc(100% + 50px)!important;max-width:none!important;box-sizing:border-box}
+@media(max-width:700px){.rv-compare-dialog .rv-cmp-head{width:calc(100% + 32px)!important}}
+@media(max-width:700px){.rv-cmp-side.right .rv-cmp-change{right:62px!important}}
