@@ -8,6 +8,11 @@ export function portraitUrl(player) {
   return /^\d+$/.test(String(id??''))?`https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`:null;
 }
 
+export function missingPortraitMetadataIds(players={}) {
+  return Object.entries(players).filter(([,player])=>player?.position!=='DEF'&&
+    (player?.espn_id==null||player?.number==null)).map(([id])=>id);
+}
+
 // "Josh Allen" -> {first:"Josh", last:"Allen"}; "Marvin Harrison Jr." -> {first:"Marvin", last:"Harrison Jr."}
 export function splitName(name='') {
   const parts=String(name).trim().split(/\s+/).filter(Boolean);

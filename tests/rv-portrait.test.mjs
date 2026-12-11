@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portraitUrl,splitName,injuryCode,slotLabel} from '../dist/rv-portrait.js';
+import {portraitUrl,missingPortraitMetadataIds,splitName,injuryCode,slotLabel} from '../dist/rv-portrait.js';
 import {rivalryHome} from '../dist/rivalry-home.js';
 
 test('portrait uses the ESPN transparent cutout only when an espn_id exists',()=>{
   assert.equal(portraitUrl({espn_id:'3918298'}),'https://a.espncdn.com/i/headshots/nfl/players/full/3918298.png');
   assert.equal(portraitUrl({espn_id:3918298}),'https://a.espncdn.com/i/headshots/nfl/players/full/3918298.png');
   for(const bad of [{},{espn_id:null},{espn_id:'abc'},{espn_id:'12/../x'},null,undefined])assert.equal(portraitUrl(bad),null);
+});
+test('cold-load backfill includes missing player IDs even when other portraits exist',()=>{
+  assert.deepEqual(missingPortraitMetadataIds({
+    complete:{position:'TE',espn_id:'123',number:87},
+    noPortrait:{position:'QB',number:1},
+    noNumber:{position:'RB',espn_id:'456'},
+    defense:{position:'DEF'}
+  }),['noPortrait','noNumber']);
 });
 test('names split into a small first name and a large surname, keeping suffixes',()=>{
   assert.deepEqual(splitName('Josh Allen'),{first:'Josh',last:'Allen'});

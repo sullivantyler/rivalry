@@ -1,5 +1,6 @@
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
+import {missingPortraitMetadataIds} from './rv-portrait.js';
 import {fetchMarkets} from './markets.js';
 import {fetchSleeperProjections} from './sleeper-projections.js';
 import {fetchNflGames} from './live-projection.js';
@@ -1668,8 +1669,8 @@ window.addEventListener("keydown", (e) => {
 // Snapshot players omit espn_id/number; fetch them once so portraits and jersey numbers show on cold load.
 async function backfillPlayerIds(data) {
   try {
-    const ids = Object.keys(data.players || {});
-    if (!ids.length || ids.some((id) => data.players[id].espn_id)) return;
+    const ids = missingPortraitMetadataIds(data.players);
+    if (!ids.length) return;
     const full = await get("players/nfl");
     let changed = false;
     for (const id of ids) {
