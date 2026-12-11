@@ -403,7 +403,7 @@ function recompute() {
 }
 function leagueSelector() {
   const recent = recentLeagues.filter((league) => league?.id && league?.name).slice(0, 5);
-  return `<main id="main" class="league-selector"><div class="selector-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>RIVALRY</div><div class="selector-layout"><div><span class="eyebrow">YOUR LEAGUE STARTS HERE</span><h1>Find your league.</h1><p>Enter your Sleeper username to choose from your 2026 NFL leagues, or import a league by ID. No account or password needed.</p></div><div class="selector-panel"><div class="selector-methods"><form id="username-form"><label for="sleeper-username">Sleeper username</label><div class="selector-input"><input id="sleeper-username" autocomplete="username" required placeholder="Your Sleeper username"><button class="primary" type="submit" ${busy?'disabled':''}>Find leagues</button></div></form><form id="import-form"><label for="league-id">Sleeper league ID</label><div class="selector-input"><input id="league-id" inputmode="numeric" pattern="[0-9]{15,22}" required placeholder="Numeric league ID"><button type="submit" ${busy?'disabled':''}>Import by ID</button></div></form></div><p id="selector-status" role="status">${esc(selectorMessage)}</p>${lookupResults.length?`<div class="selector-results"><h2>Choose a league</h2>${lookupResults.map((l)=>`<button data-import-league="${esc(l.league_id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${Number(l.total_rosters)||0} teams · ${esc(l.status||'Unknown status')}</span></button>`).join('')}</div>`:''}${recent.length?`<div class="selector-results"><h2>Recent leagues</h2>${recent.map((l)=>`<button data-import-league="${esc(l.id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${esc(l.id)}</span></button>`).join('')}</div>`:''}<div class="selector-footer"><button data-action="sample-league">Explore the sample league</button>${hasActiveLeague?'<button data-action="cancel-selector">Back to league</button>':''}</div></div></div></main>`;
+  return `<main id="main" class="league-selector"><div class="selector-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>RIVALRY</div><div class="selector-layout"><div><span class="eyebrow">YOUR LEAGUE STARTS HERE</span><h1>Find your league.</h1><p>Enter your Sleeper username to choose from your 2026 NFL leagues, or import a league by ID. No account or password needed.</p></div><div class="selector-panel"><div class="selector-methods"><form id="username-form"><label for="sleeper-username">Sleeper username</label><div class="selector-input"><input id="sleeper-username" autocomplete="username" required placeholder="Your Sleeper username"><button class="primary" type="submit" ${busy?'disabled':''}>Find leagues</button></div></form><form id="import-form"><label for="league-id">Sleeper league ID</label><div class="selector-input"><input id="league-id" inputmode="numeric" pattern="[0-9]{15,22}" required placeholder="Numeric league ID"><button type="submit" ${busy?'disabled':''}>Import by ID</button></div></form></div><p id="selector-status" role="status">${esc(selectorMessage)}</p>${lookupResults.length?`<div class="selector-results"><h2>Choose a league</h2>${lookupResults.map((l)=>`<button data-import-league="${esc(l.league_id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${Number(l.total_rosters)||0} teams · ${esc(l.status||'Unknown status')}</span></button>`).join('')}</div>`:''}${recent.length?`<div class="selector-results"><h2>Recent leagues</h2>${recent.map((l)=>`<button data-import-league="${esc(l.id)}"><strong>${esc(l.name)}</strong><span>${esc(l.season)} · ${esc(l.id)}</span></button>`).join('')}</div>`:''}<div class="selector-footer">${linkedUser?`<span class="selector-linked">Linked to <strong>${esc(linkedUser.name)}</strong></span><button data-action="unlink-sleeper">Unlink account</button>`:''}<button data-action="sample-league">Explore the sample league</button>${hasActiveLeague?'<button data-action="cancel-selector">Back to league</button>':''}</div></div></div></main>`;
 }
 const sections = [
   ["Game week", ["overview", "matchups", "market", "lab"]],
@@ -450,7 +450,7 @@ function requestHomeMarkets(season){
   .finally(()=>{if(page==='overview'&&D?.league.season===season)shell()});
 }
 let homeOddsAttemptedKey='';
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,sleeperPack:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.pack,sleeperProjectionError:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.error,liveGames:liveGamesCache.get(`${D?.league.season}:${nflWeek(D)}`)?.games,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,me:myTeamId(),asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,sleeperPack:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.pack,sleeperProjectionError:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.error,liveGames:liveGamesCache.get(`${D?.league.season}:${nflWeek(D)}`)?.games,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -740,7 +740,7 @@ function profile() {
       .filter((x) => x.games.length)
       .sort((a, b) => b.games.length - a.games.length);
   const rank = [...T].sort((a, b) => b.wins + 0.5 * b.ties - a.wins - 0.5 * a.ties || b.pf - a.pf).findIndex((x) => x.id === t.id) + 1;
-  return `${myTeamHtml({ D, T, t, rank, eff: e, esc, f, pct, record, avatar })}<div class="split">${panel(
+  return `${t.id !== myTeamId() ? `<div class="rv-viewing"><span>Viewing <strong>${esc(t.name)}</strong></span><button data-action="back-to-me">Back to my team</button></div>` : ''}${myTeamHtml({ D, T, t, rank, eff: e, esc, f, pct, record, avatar })}<div class="split">${panel(
     "A season in scores",
     `<div class="panel-body">${spark(
       t.games.map((g) => g.points),
@@ -1372,6 +1372,8 @@ function stepPlayer(dir) {
 }
 let cmp = { a: null, b: null };
 let labTab = 'overview';
+let linkedUser = saved('rivalry-sleeper-user', null);
+const myTeamId = () => T.find((t) => t.owner_id === myOwner)?.id ?? T[0]?.id;
 function comparePickerHtml(slot, query = "") {
   const other = slot === "a" ? cmp.b : cmp.a, pos = D.players?.[other]?.position, stats = recordedPpg(T), q = query.trim().toLowerCase();
   const rostered = new Set(T.flatMap((t) => t.players || []));
@@ -1524,6 +1526,11 @@ async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={})
       bookmarks=saved('rivalry-bookmarks:'+id,[]);
       projectionPack=saved('rivalry-projections:'+id,null);projectionManager=0;projectionCSV='';
     }
+    if (linkedUser && (D.users ?? []).some((u) => String(u.user_id) === String(linkedUser.id))) {
+      myOwner = String(linkedUser.id);
+      save('rivalry-manager:' + id, myOwner);
+      if (!changedView) { recompute(); if (page !== 'profile') selected = myTeamId(); }
+    }
     save("rivalry-last-id", id);
     void registerMarketAccuracyLeague(D.league.league_id);
     recentLeagues=[{id,name:D.league.name,season:D.league.season},...recentLeagues.filter((league)=>league.id!==id)].slice(0,5);
@@ -1582,6 +1589,7 @@ document.addEventListener("click", async (e) => {
   }
   if (d.page) {
     page = d.page;
+    selected = myTeamId() ?? selected;
     if(d.view) view=d.view;
     search = "";
     shell();
@@ -1699,6 +1707,17 @@ document.addEventListener("click", async (e) => {
         break;
       case "import":
         onboarding=true;selectorMessage='';lookupResults=[];shell();window.scrollTo(0,0);
+        break;
+      case "unlink-sleeper":
+        linkedUser = null;
+        localStorage.removeItem('rivalry-sleeper-user');
+        for (const k of Object.keys(localStorage)) if (k.startsWith('rivalry-manager:')) localStorage.removeItem(k);
+        myOwner = null; selected = 0; recompute(); selected = myTeamId();
+        toast('Sleeper account unlinked. Pick a league to link another.');
+        shell();
+        break;
+      case "back-to-me":
+        selected = myTeamId(); page = 'profile'; shell(); window.scrollTo(0, 0);
         break;
       case "cancel-selector":
         onboarding=false;selectorMessage='';shell();
@@ -1904,7 +1923,7 @@ document.addEventListener("submit", async (e) => {
     if(busy)return;
     const username=e.target.querySelector('input').value;
     busy=true;selectorMessage='Looking up 2026 NFL leagues…';shell();
-    try {lookupResults=await leaguesForUsername(username);selectorMessage=lookupResults.length?'Select the league you want to import.':'No 2026 NFL leagues were found for this username.';}
+    try {lookupResults=await leaguesForUsername(username);if(lookupResults.user){linkedUser={id:lookupResults.user.user_id,name:lookupResults.user.name};save('rivalry-sleeper-user',linkedUser);}selectorMessage=lookupResults.length?'Select the league you want to import.':'No 2026 NFL leagues were found for this username.';}
     catch(error){lookupResults=[];selectorMessage=error.message;}
     finally{busy=false;shell();}
     return;

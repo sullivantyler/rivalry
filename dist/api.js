@@ -41,7 +41,9 @@ export async function leaguesForUsername(username, request = get) {
   try { leagues = await request(`user/${encodeURIComponent(user.user_id)}/leagues/nfl/2026`); }
   catch { throw Error('Sleeper league lookup is unavailable. Please try again.'); }
   if (!Array.isArray(leagues)) throw Error('Sleeper returned an invalid league list.');
-  return leagues.filter((league) => league?.league_id && league.sport === 'nfl');
+  const result = leagues.filter((league) => league?.league_id && league.sport === 'nfl');
+  Object.defineProperty(result, 'user', { value: { user_id: String(user.user_id), name: user.display_name || user.username || name } });
+  return result;
 }
 export async function loadLeague(id, progress = () => {}) {
   if (!/^\d{15,22}$/.test(id))

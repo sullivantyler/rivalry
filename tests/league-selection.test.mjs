@@ -19,3 +19,11 @@ test('username lookup distinguishes missing users, empty leagues and failures', 
   assert.deepEqual(await leaguesForUsername('found', async (path) => path.startsWith('user/found') ? { user_id: '123' } : []), []);
   await assert.rejects(() => leaguesForUsername('error', async () => { throw Error('network'); }), /lookup is unavailable/);
 });
+
+test('username lookup reports which Sleeper user was found, so the app can stay on that manager', async () => {
+  const leagues = await leaguesForUsername('footballfan', async (path) => path === 'user/footballfan'
+    ? { user_id: 123, display_name: 'FootballFan' }
+    : [{ league_id: '900', sport: 'nfl' }]);
+  assert.deepEqual(leagues.user, { user_id: '123', name: 'FootballFan' });
+  assert.equal(leagues.length, 1);
+});

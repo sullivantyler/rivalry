@@ -946,3 +946,8 @@
 .rv-mu-hero{margin-bottom:18px}
 .screen-matchups .rv-mu-title h2{font-size:20px}
 .screen-matchups .notice{display:none}
+/* viewing-another-manager banner + linked account */
+.rv-viewing{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:10px 12px 10px 16px;border:1px solid var(--rv-line-2);border-radius:999px;background:#ffffff08;font-size:13px;color:var(--rv-ink-1)}
+.rv-viewing strong{color:var(--rv-ink-0)}
+.rv-viewing button{min-height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--rv-ice);background:transparent;color:var(--rv-ice);font:600 12px var(--rv-f-ui)}
+.selector-linked{align-self:center;color:var(--rv-ink-1);font-size:13px;margin-right:auto}
