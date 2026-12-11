@@ -5,6 +5,7 @@ import {fetchSleeperProjections} from './sleeper-projections.js';
 import {fetchNflGames} from './live-projection.js';
 import './rivalry-charts.js';
 import {teamIdentity} from './nfl-teams.js';
+import {renderKdst} from './kdst-ui.js';
 import {headshotUrl} from './player-market-projection.js';
 import {fetchProjectionArchive} from './market-archive-client.js';
 import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
@@ -131,6 +132,7 @@ const pages = [
   ["matchups", "⚑", "Matchup center"],
   ["lab", "⤨", "Weekly Scenarios"],
   ["roster", "◉", "Current Teams"],
+  ["kdst", "◈", "D/ST & Kicker"],
   ["boom", "✦", "Boom Tracker"],
   ["market", "▥", "Market Intelligence"],
   ["rivalries", "⇄", "Rivalry atlas"],
@@ -446,6 +448,14 @@ function requestHomeMarkets(season){
 let homeOddsAttemptedKey='';
 const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,sleeperPack:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.pack,sleeperProjectionError:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.error,liveGames:liveGamesCache.get(`${D?.league.season}:${nflWeek(D)}`)?.games,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
+let kdstArtifact=null,kdstLoad=null,kdstWeek=0;
+function requestKdst(){
+ if(kdstArtifact||kdstLoad)return;
+ kdstLoad=fetch('/data/kdst-model.json').then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);return response.json()})
+ .then(data=>{kdstArtifact=data;if(page==='kdst'||page==='overview')shell()})
+ .catch(error=>{kdstArtifact={error:error.message};if(page==='kdst')shell()})
+ .finally(()=>{kdstLoad=null});
+}
 let removePageUsability = null;
 let handledSectionHash = null;
 function shell(){
@@ -456,6 +466,7 @@ function shell(){
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  if(page==='overview'){requestHomeMarkets(D.league.season);if(!homeWeekPinned&&nflWeek(D)>completed(D)){requestSleeperProjection(D.league.season,nflWeek(D),D.league.scoring_settings);requestLiveGames(D.league.season,nflWeek(D));}}
+ if(page==='kdst'||page==='overview'&&nflWeek(D)>=Number(D.league.settings.playoff_week_start||19))requestKdst();
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
  if(page==='overview')requestAnimationFrame(()=>document.querySelectorAll('[data-scroll-target]').forEach(syncCarousel));
  if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
@@ -546,7 +557,8 @@ function render() {
     return '<div class="empty"><h2>No rosters available</h2><p>Import a league with assigned rosters to explore its history.</p></div>';
   return (
     {
-      overview: court.home,
+      overview: () => court.home()+(kdstArtifact?.projections?.some(p=>String(p.season)===String(D.league.season))&&nflWeek(D)>=Number(D.league.settings.playoff_week_start||19)?'<aside class="kdst-home-link"><div><span>PLAYOFF STREAMING</span><h2>Make every roster spot count.</h2><p>Compare D/ST and kicking opportunities for the remaining playoff weeks, with league scoring and ownership in view.</p></div><button data-page="kdst">Open playoff planner →</button></aside>':''),
+      kdst: () => kdstArtifact?.error?`<div class="empty"><h2>D/ST & Kicker Intelligence unavailable</h2><p>${esc(kdstArtifact.error)}</p><button data-action="kdst-retry">Try again</button></div>`:kdstArtifact?renderKdst({artifact:kdstArtifact,data:D,week:kdstWeek||Math.max(nflWeek(D),Number(D.league.settings.playoff_week_start)||1),selected,esc}):'<div class="empty"><h2>Loading D/ST & Kicker Intelligence</h2><p>Reading the validated model artifact.</p></div>',
       standings: court.standings,
       managers: court.managers,
       profile,
@@ -1573,6 +1585,7 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (upgrade.change(e.target)) return;
+  if (e.target.id === 'kdst-week') { kdstWeek=Number(e.target.value); shell(); return; }
   if (["upgrade-manager", "draft-grade-manager"].includes(e.target.id)) {
     selected = Number(e.target.value);
     shell();
@@ -1913,6 +1926,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("click", (e) => {
   const action = e.target.closest("button")?.dataset.action;
+  if(action==='kdst-retry'){kdstArtifact=null;requestKdst();shell();return;}
   if (action === "roster-lab") exchangeDialog();
   if (action === "calculate-exchange") {
     const a = team($("#exchange-a").value),
