@@ -753,7 +753,17 @@ function pairs(w) {
 }
 function matchCard(pair, w) {
   const final = w <= completed(D);
-  return `<div class="match"><div class="match-meta"><span>WEEK ${w} · ${final ? "COMPLETED" : w === Number(D.league.settings.leg) ? "IN PROGRESS / UNVERIFIED" : "SCHEDULED"}</span><button class="text-button" data-match="${w}:${pair[0].matchup_id}">Box score ↗</button></div>${pair.map((m) => `<div class="match-line">${teamLink(team(m.roster_id))}<span class="match-score ${final && score(m) === Math.max(...pair.map(score)) ? "lime" : ""}">${f(score(m), 2)}</span></div>`).join("")}</div>`;
+  const live = !final && w === Number(D.league.settings.leg);
+  const top = Math.max(...pair.map(score));
+  const gap = Math.abs(score(pair[0]) - score(pair[1]));
+  const side = (m, i) => {
+    const t = team(m.roster_id);
+    const win = final && score(m) === top && gap > 0;
+    return `<div class="rv-mc-side ${win ? "win" : ""} ${i ? "right" : ""}">${avatar(t, true)}<button class="team-button rv-mc-name" data-team="${t.id}"><span class="team-name">${esc(t.name)}</span>${t.manager !== t.name ? `<span class="team-sub">${esc(t.manager)}</span>` : ""}</button><b class="rv-mc-score">${f(score(m), 2)}</b></div>`;
+  };
+  const total = score(pair[0]) + score(pair[1]) || 1;
+  const share = (score(pair[0]) / total) * 100;
+  return `<div class="match rv-mc ${final ? "final" : live ? "live" : ""}"><div class="match-meta"><span>${final ? "FINAL" : live ? "IN PROGRESS" : "SCHEDULED"}</span><button class="text-button" data-match="${w}:${pair[0].matchup_id}">Box score ↗</button></div><div class="rv-mc-body">${side(pair[0], 0)}<span class="rv-mc-vs">VS</span>${side(pair[1], 1)}</div><div class="rv-mc-bar" aria-hidden="true"><i style="width:${share.toFixed(1)}%"></i></div><p class="rv-mc-foot">${final && gap > 0 ? `${esc(team(top === score(pair[0]) ? pair[0].roster_id : pair[1].roster_id).name)} by ${f(gap, 2)}` : final ? "Tied" : `${f(gap, 2)} apart`}</p></div>`;
 }
 installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
 function matchups() {
@@ -763,10 +773,10 @@ function matchups() {
       "Open any matchup to trace the result to individual player contributions.",
     ) +
     "<live-matchups></live-matchups>" + forecastView(D, Math.min(asOf, regularEnd()), forecastModel, esc, name) +
-    `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${matchWeek!==nflWeek(D)?'<button data-action="current-week">Return to current week ↗</button>':''}${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="split">${pairs(
+    `<div class="section-title"><h2>The matchup archive</h2><span class="eyebrow">ACTUAL / LIVE SCORES</span></div><div class="week-buttons rv-weeks">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${matchWeek!==nflWeek(D)?'<button data-action="current-week">Return to current week ↗</button>':''}${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="rv-mc-grid">${pairs(
       D.weeks[matchWeek - 1] || [],
     )
-      .map((p) => panel("Matchup " + p[0].matchup_id, matchCard(p, matchWeek)))
+      .map((p) => matchCard(p, matchWeek))
       .join("")}</div>`
   );
 }

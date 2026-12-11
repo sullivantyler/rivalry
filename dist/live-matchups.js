@@ -21,7 +21,7 @@ export function installLiveMatchups(context) {
         const pct=v=>(100*v).toFixed(1)+'%';
         const pairs=new Map();
         for(const row of rows){if(row.matchup_id==null)continue;const p=pairs.get(row.matchup_id)||[];p.push(row);pairs.set(row.matchup_id,p);}
-        this.innerHTML='<section class="panel"><div class="panel-body"><h2>Week '+week+' live scoreboard</h2><p>Sleeper scores checked '+esc(new Date().toLocaleTimeString())+' / refreshes every 45 seconds while open.</p><div class="scoreboard">'+[...pairs.values()].filter(p=>p.length===2).map(([a,b])=>{
+        this.innerHTML='<section class="panel rv-live"><div class="panel-body"><h2>Week '+week+' live scoreboard</h2><p>Sleeper scores checked '+esc(new Date().toLocaleTimeString())+' / refreshes every 45 seconds while open.</p><div class="rv-live-grid">'+[...pairs.values()].filter(p=>p.length===2).map(([a,b])=>{
           const line=r=>'<span><b>'+esc(name(r.roster_id))+'</b><strong>'+Number(r.custom_points??r.points).toFixed(2)+'</strong></span>';
           let outlook='';
           if(race){const x=race.samples.get(a.roster_id),y=race.samples.get(b.roster_id);

@@ -158,3 +158,35 @@
 .rv-player-dialog .premium-profile-tabs button{border-radius:999px;min-height:34px;padding:0 15px;transition:background .25s var(--rv-ease-out),color .2s}
 .rv-player-dialog .premium-profile-tabs button[aria-selected=true]{background:#e3f3fcd9;color:#0d1722;border-color:transparent;box-shadow:0 2px 8px #0005}
 @media(max-width:700px){.rv-player-dialog .premium-player-head{min-height:272px}.rv-pf-num{font-size:140px;left:18px}.rv-player-dialog .premium-player-head strong{font-size:clamp(36px,11vw,50px)}.rv-player-dialog .premium-profile-tabs{margin:0 -16px 17px}}
+
+/* Matchup tab: head-to-head cards, week pills, live scoreboard */
+.rv-weeks{gap:6px;margin:14px 0 18px}
+.rv-weeks button{min-width:46px;padding:8px 12px;border-radius:999px;border:1px solid var(--rv-line-2);background:var(--rv-bg-2);color:var(--rv-ink-1);font:600 12px var(--rv-f-ui);font-variant-numeric:tabular-nums}
+.rv-weeks button:hover{border-color:var(--rv-ice);background:var(--rv-bg-3)}
+.rv-weeks button.active{background:var(--rv-ice);color:#06121c;border-color:var(--rv-ice)}
+.rv-mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.rv-mc{padding:16px 18px 14px;border:1px solid var(--rv-line);border-radius:var(--rv-r-card);background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.rv-mc .match-meta{margin-bottom:12px;font:600 10px var(--rv-f-ui);letter-spacing:.08em;color:var(--rv-ink-2)}
+.rv-mc.live .match-meta span{color:var(--rv-warn)}
+.rv-mc-body{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.rv-mc-side{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;opacity:.72}
+.rv-mc-side.win{opacity:1}
+.rv-mc-side .avatar{width:44px;height:44px}
+.rv-mc-name{display:flex;justify-content:center;max-width:100%;padding:0;border:0;background:none;text-align:center}
+.rv-mc-name>span{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
+.rv-mc-name .team-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px var(--rv-f-ui);color:var(--rv-ink-0)}
+.rv-mc-name .team-sub{font-size:11px;color:var(--rv-ink-2)}
+.rv-mc-score{font:800 30px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;font-variant-numeric:tabular-nums;color:var(--rv-ink-1)}
+.rv-mc-side.win .rv-mc-score{color:var(--rv-good)}
+.rv-mc-vs{align-self:center;font:700 10px var(--rv-f-ui);letter-spacing:.1em;color:var(--rv-ink-3)}
+.rv-mc-bar{height:4px;margin:14px 0 8px;border-radius:2px;background:var(--rv-bg-0);overflow:hidden}
+.rv-mc-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--rv-ice),var(--rv-good));border-radius:2px}
+.rv-mc-foot{margin:0;text-align:center;font-size:11px;color:var(--rv-ink-2)}
+.rv-live .panel-body>h2{font-family:var(--rv-f-display);letter-spacing:-.02em}
+.rv-live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0 18px}
+.rv-live-grid article{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--rv-line);border-radius:16px;background:var(--rv-bg-2)}
+.rv-live-grid article span{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px}
+.rv-live-grid article span b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rv-live-grid article span strong{font:700 17px var(--rv-f-display);font-variant-numeric:tabular-nums}
+.rv-live-grid article small{margin-top:4px;padding-top:7px;border-top:1px solid var(--rv-line);color:var(--rv-ink-2);font-size:11px}
+@media(max-width:600px){.rv-mc-grid{grid-template-columns:1fr}.rv-weeks button{min-width:42px;padding:9px 11px}}
