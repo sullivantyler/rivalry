@@ -1197,6 +1197,7 @@ function playerDialog(id) {
   const identity=teamIdentity(info.team),cutout=info.position==='DEF'?null:portraitUrl(info),photo=info.position==='DEF'?identity.logo:cutout||headshotUrl(id),photoAlt=cutout?headshotUrl(id):null,nameParts=splitName(player(id)),jersey=info.number??info.jersey_number,initials=player(id).split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
   modal(esc(player(id)),`<div class="premium-player-head" data-team="${esc(identity.abbr)}" style="--player-team:${esc(teamColor(identity.abbr))}"><span class="premium-player-photo">${identity.logo?`<img class="premium-player-logo" src="${esc(identity.logo)}" alt="" onerror="this.remove()">`:''}<span>${esc(initials)}</span>${jersey!=null&&info.position!=='DEF'?`<b class="rv-pf-num" aria-hidden="true">${esc(jersey)}</b>`:''}${photo?`<img src="${esc(photo)}"${photoAlt?` data-alt="${esc(photoAlt)}"`:''} alt="" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:''}</span><div><strong aria-label="${esc(player(id))}">${nameParts.first?`<small class="rv-pf-first">${esc(nameParts.first)}</small>`:''}${esc(nameParts.last)}</strong><small>${esc(info.position||'Position unavailable')} · ${esc(identity.name||'Free agent')} · ${owner?`Owned by ${esc(owner.manager)}`:'Available in this league'}</small>${info.injury_status?`<em>${esc(info.injury_status)}</em>`:''}</div></div><div class="premium-profile-tabs" role="tablist" aria-label="Player profile"><button role="tab" data-profile-tab="overview" aria-selected="true">Overview</button><button role="tab" data-profile-tab="markets" aria-selected="false">Markets</button><button role="tab" data-profile-tab="injury" aria-selected="false">Injury</button><button role="tab" data-profile-tab="logs" aria-selected="false">Game logs</button></div><section data-profile-panel="overview"><div class="premium-player-summary"><div><small>Recorded roster-week average <span class="rv-src sleeper">Sleeper</span></small><strong>${rows.length?f(mean(rows.map(g=>g.points))):'—'}</strong></div><div><small>League starts</small><strong>${rows.filter(g=>g.started).length}</strong></div><div><small>Current owner</small><strong>${owner?esc(owner.name):'Available'}</strong></div></div><p>Historical points use this league’s scoring. Missing weeks do not enter the average.</p>${spark(rows.map(g=>g.points),'var(--accent)',140,rows.map(g=>g.week))}</section><section data-profile-panel="markets" hidden><div id="premium-player-archive"><p>Loading eligible pregame market estimates…</p></div><button data-action="open-player-market" data-player-id="${esc(id)}">Explore player markets →</button></section><section data-profile-panel="injury" hidden><p><strong>Current Sleeper designation:</strong> ${esc(info.injury_status||info.status||'No designation reported')}</p><p>Practice history and availability probabilities are unavailable. RIVALRY does not infer them from an undated status.</p></section><section data-profile-panel="logs" hidden><div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Actual points</th><th>Usage</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points,2)}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div><p>Actual Sleeper points are shown. Historical pregame projections are not inferred.</p></section>`);
   document.querySelector('#dialog')?.classList.add('rv-player-dialog');
+  sheetDrag(document.querySelector('#dialog'));
   const archiveTarget=document.querySelector('#premium-player-archive'),leagueId=D.league.league_id,season=D.league.season,week=Math.max(1,asOf);
   void fetchProjectionArchive(leagueId,season,week).then(data=>{
     if(!archiveTarget?.isConnected)return;
@@ -1205,6 +1206,41 @@ function playerDialog(id) {
     const labels={pass_yd:'Passing yards',pass_td:'Passing TDs',pass_int:'Interceptions',rush_yd:'Rushing yards',rush_td:'Rushing TDs',rec_yd:'Receiving yards',rec_td:'Receiving TDs',rec:'Receptions'};
     archiveTarget.innerHTML=`<p>Week ${week} · Pregame estimates captured ${esc(new Date(row.created).toLocaleString())}. Historical estimates, not live quotes.</p><div class="premium-archive-stats">${Object.entries(row.expected||{}).filter(([key,val])=>Object.hasOwn(labels,key)&&Number.isFinite(val)).map(([key,val])=>`<div><small>${labels[key]}</small><strong>${f(val)}</strong><span>Projected mean</span></div>`).join('')||'<p>No supported statistical means.</p>'}</div>`;
   }).catch(error=>{if(archiveTarget?.isConnected)archiveTarget.innerHTML=`<p>Pregame projection archive unavailable: ${esc(error.message)}</p>`;});
+}
+function sheetDrag(d) {
+  if (!d.querySelector(".rv-grab")) d.insertAdjacentHTML("afterbegin", '<span class="rv-grab" aria-hidden="true"></span>');
+  if (d._sheet) return;
+  d._sheet = true;
+  let y0 = 0, dy = 0, t0 = 0, on = false;
+  const sheet = () => matchMedia("(max-width:700px)").matches && d.classList.contains("rv-player-dialog");
+  d.addEventListener("touchstart", (e) => {
+    if (!sheet() || e.touches.length !== 1) return;
+    y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; on = d.scrollTop <= 0;
+  }, { passive: true });
+  d.addEventListener("touchmove", (e) => {
+    if (!on) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { if (d.scrollTop <= 0) { d.style.transform = ""; } return; }
+    if (d.scrollTop > 0) { on = false; return; }
+    d.style.transition = "none";
+    d.style.transform = "translateY(" + dy + "px)";
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const end = (e) => {
+    if (!on) return;
+    on = false;
+    const v = dy / Math.max(1, e.timeStamp - t0);
+    d.style.transition = "transform .28s cubic-bezier(.2,.8,.2,1)";
+    if (dy > 110 || (dy > 30 && v > 0.6)) {
+      d.style.transform = "translateY(100%)";
+      setTimeout(() => { d.close(); d.style.transition = ""; d.style.transform = ""; }, 260);
+    } else {
+      d.style.transform = "";
+      setTimeout(() => (d.style.transition = ""), 300);
+    }
+  };
+  d.addEventListener("touchend", end);
+  d.addEventListener("touchcancel", end);
 }
 function modal(title, body) {
   const d = $("#dialog");
