@@ -149,3 +149,17 @@ test('the game browser includes the entire known slate',()=>{
  assert.equal((html.match(/class="rv-market-card"/g)||[]).length,8);
  assert.match(html,/8 games/);
 });
+
+test('homepage v2 layout: one scoreboard with labelled sources, roster switch, slate row, feed then standings',()=>{
+ const html=rivalryHome({...c,state:()=>({...c.state(),D:{...data,rosters:[{roster_id:1,starters:['8155'],players:['8155','9']}],players:{...data.players,'9':{full_name:'Bench Guy',position:'WR',team:'MIA'}}}})});
+ assert.doesNotMatch(html,/rv-team-overview/);
+ assert.match(html,/<dl class="rv-statstrip">/);
+ assert.match(html,/Playoff odds <span class="rv-src model">Model<\/span>/);
+ assert.match(html,/rv-src sleeper">Sleeper<\/span>/);
+ assert.match(html,/data-roster-tab="starters" aria-pressed="true"/);
+ assert.match(html,/data-roster-group="bench" hidden/);
+ assert.match(html,/rv-src market">Market/);
+ const at=name=>html.indexOf(name);
+ assert.ok(at('class="rv-matchup')<at('class="rv-lineup')&&at('class="rv-lineup')<at('class="rv-slate')&&at('class="rv-slate')<at('class="premium-feed rv-feed')&&at('class="premium-feed rv-feed')<at('class="rv-standings'));
+ assert.equal((html.match(/<div/g)||[]).length,(html.match(/<\/div>/g)||[]).length);
+});

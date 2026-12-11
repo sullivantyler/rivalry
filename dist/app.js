@@ -497,6 +497,11 @@ document.addEventListener('scroll',event=>{if(event.target?.matches?.('[data-scr
 document.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button)return;
  if(button.dataset.scrollRow){const row=document.querySelector(`[data-scroll-target="${button.dataset.scrollRow}"]`);if(row)row.scrollBy({left:Number(button.dataset.direction)*Math.max(150,row.clientWidth*.78),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}
+ if(button.dataset.rosterTab){
+  const kind=button.dataset.rosterTab;
+  for(const tab of document.querySelectorAll('[data-roster-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.rosterTab===kind));
+  for(const group of document.querySelectorAll('[data-roster-group]'))group.hidden=group.dataset.rosterGroup!==kind;
+  document.querySelectorAll('[data-scroll-target]').forEach(syncCarousel);return;}
  if(button.dataset.feedFilter){setFeedFilter(button.dataset.feedFilter);return;}
  if(button.dataset.action==='toggle-sidebar'){
    const app=document.querySelector('.premium-app');if(!app)return;

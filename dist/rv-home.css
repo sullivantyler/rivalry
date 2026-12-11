@@ -1,0 +1,88 @@
+/* Homepage layout v2: one scoreboard, one lineup row, one slate row; feed and standings in a quiet side column.
+   Loaded last so it refines the earlier sheets without rewriting them. See DESIGN_SYSTEM.md. */
+.rv-src{--c:var(--rv-src-sleeper);margin-left:6px;vertical-align:1px}
+.rv-matchup-caption{display:flex;align-items:center;justify-content:center;gap:4px}.rv-matchup-caption .rv-src{margin:0}
+
+.rv-home-head{margin-bottom:10px}
+.rv-home-head h1{font-family:var(--rv-f-display);font-variation-settings:"wdth" 88;font-size:clamp(26px,2.3vw,34px);letter-spacing:-.03em}
+.rv-home-grid{grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+.rv-side{display:flex;flex-direction:column;gap:18px;min-width:0;position:sticky;top:13px;align-self:start}
+
+/* Scoreboard */
+.rv-matchup{min-height:0;padding:14px 24px 0;border-radius:var(--rv-r-panel)}
+.rv-matchup-body{padding:4px 0 0}
+.rv-matchup-body>b,.rv-matchup-score b{font-family:var(--rv-f-display);font-variation-settings:"wdth" 82;font-weight:800;font-size:clamp(44px,4.6vw,66px);line-height:.95;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.rv-matchup-score small{font-size:11px}
+.rv-matchup-body>i{opacity:.5;font-size:11px}
+.rv-matchup>p{margin:4px 0 0;text-align:center;color:var(--rv-ink-1);font-size:11px}
+.rv-statstrip{display:grid;grid-template-columns:repeat(4,1fr);margin:12px -24px 0;padding:0;border-top:1px solid var(--rv-line)}
+.rv-statstrip>div{padding:10px 24px 11px;border-left:1px solid var(--rv-line)}
+.rv-statstrip>div:first-child{border-left:0}
+.rv-statstrip dt{display:flex;align-items:center;gap:6px;margin:0 0 3px;color:var(--rv-ink-2);font-size:11px;white-space:nowrap}
+.rv-statstrip dt .rv-src{margin:0;font-size:9px}
+.rv-statstrip dd{margin:0;font:700 22px/1.1 var(--rv-f-display);font-variation-settings:"wdth" 88;font-variant-numeric:tabular-nums;color:var(--rv-ink-0)}
+.rv-statstrip dd small{font:500 12px var(--rv-f-ui);color:var(--rv-ink-2)}
+.rv-history-context{margin:0;padding:6px 0 0;border:0}
+
+/* Lineup */
+.rv-lineup{margin-top:14px}
+.rv-lineup header{display:flex;align-items:center;gap:10px}
+.rv-lineup>small{display:block;margin-top:2px;color:var(--rv-ink-2);font-size:11px}
+.rv-lineup .rv-roster-group{margin-top:8px}.rv-lineup .rv-roster-group h3{display:none}
+.rv-lineup .rv-roster-group[hidden]{display:none}
+.rv-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #d3e8f04a;border-radius:999px;background:linear-gradient(150deg,#d5eafa25,#799bb321);backdrop-filter:blur(20px) saturate(1.7);-webkit-backdrop-filter:blur(20px) saturate(1.7);box-shadow:inset 0 1px #ffffff40,0 6px 20px #0004}
+.rv-seg button{min-height:26px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:var(--rv-ink-1);font-size:12px;font-weight:600;transition:background .25s var(--rv-ease-out),color .2s}
+.rv-seg button b{margin-left:3px;font-weight:600;opacity:.65}
+.rv-seg button[aria-pressed=true]{background:#e3f3fcd9;color:#0d1722;box-shadow:0 2px 8px #0005}
+.rv-seg button:not([aria-pressed=true]):hover{background:#ffffff1a}
+
+/* Slate: small cards in one row */
+.rv-slate{margin-top:14px;padding:0;border:0;background:none;box-shadow:none}
+.rv-slate>small{display:none}
+.rv-slate header{margin-bottom:6px}.rv-slate header h2{font-size:15px;display:flex;align-items:center;gap:7px}
+.rv-slate .rv-market-card{flex:0 0 172px;min-height:0;gap:3px;padding:9px 11px;border-radius:16px}
+.rv-slate .rv-market-names,.rv-slate .rv-market-caption{display:none}
+.rv-slate .rv-market-total{display:flex;align-items:baseline;gap:5px}.rv-slate .rv-market-total small{font-size:9px}.rv-slate .rv-market-total b{font-size:18px}
+.rv-slate .rv-market-skeleton{min-height:84px}.rv-slate .rv-market-skeleton i{flex-basis:172px}
+
+/* Side column: quiet feed, then standings */
+.rv-feed{position:static;max-height:min(46dvh,420px);padding:2px 0 0;border:0;border-radius:0;background:none;box-shadow:none}
+.rv-feed header h2,.rv-standings header h2{font-size:15px}
+.rv-feed .premium-feed-row{border:0;border-top:1px solid var(--rv-line);border-radius:0;background:none;box-shadow:none;padding:9px 2px}
+.rv-feed .premium-feed-row:first-child{border-top:0}
+.rv-feed .premium-feed-row:hover{background:#ffffff08}
+.rv-feed .premium-feed-note{display:none}
+.rv-standings{padding:0;border:0;background:none;box-shadow:none}
+.rv-standings header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.rv-standings .rv-standing-row{border:0;border-top:1px solid var(--rv-line);border-radius:0;background:none;padding:6px 2px}
+.rv-standings .rv-standing-row.selected{background:#8ed4ff14;border-radius:10px}
+
+@media(max-width:1200px){.rv-home-grid{grid-template-columns:minmax(0,1fr)}.rv-side{position:static}.rv-feed{max-height:none}}
+@media(max-width:700px){
+  .rv-matchup{padding:12px 14px 0}
+  .rv-statstrip{grid-template-columns:1fr 1fr;margin:10px -14px 0}
+  .rv-statstrip>div{padding:8px 14px}.rv-statstrip>div:nth-child(odd){border-left:0}.rv-statstrip>div:nth-child(n+3){border-top:1px solid var(--rv-line)}
+  .rv-statstrip dd{font-size:19px}
+  .rv-lineup header{flex-wrap:wrap}.rv-lineup header .rv-section-count{display:none}.rv-seg{margin-left:auto}.rv-lineup header>button:last-child{margin-left:0}
+  .rv-slate .rv-market-card{flex-basis:160px}
+}
+@media(prefers-reduced-transparency:reduce){.rv-seg{background:#1a2432;backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Desktop: fit the scoreboard, one lineup row and the slate on a laptop screen. */
+@media(min-width:1201px){
+  .rv-home-head>div{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .rv-home-head p{margin:0}
+  .rv-home-head{margin-bottom:8px}
+  .rv-matchup{padding-top:10px}
+  .rv-matchup>header{margin-bottom:0}
+  .rv-matchup-body .avatar{width:44px;height:44px}
+  .rv-matchup-body>b,.rv-matchup-score b{font-size:clamp(40px,4vw,58px)}
+  .rv-statstrip{margin-top:8px}.rv-statstrip>div{padding:7px 24px 8px}.rv-statstrip dd{font-size:20px}
+  .rv-lineup{margin-top:10px}
+  .rv-lineup .rv-player-card{height:190px;flex-basis:140px}
+  .rv-lineup .rv-pc .rv-player-art{height:148px}
+  .rv-lineup>small{display:none}
+  .rv-slate{margin-top:8px}
+  .rv-slate .rv-market-card{padding:8px 11px}
+  .rv-feed{max-height:min(40dvh,360px)}
+}
