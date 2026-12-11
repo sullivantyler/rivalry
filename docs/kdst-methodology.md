@@ -10,6 +10,8 @@ The model predicts stat means, not player availability. Its range resamples **jo
 
 ## Out-of-sample results
 
+**Feature cutoff:** Historical model features now use games from earlier NFL weeks only. This prevents file order from leaking same-week outcomes into a pregame prediction. Thursday results intentionally do not revise a Sunday forecast from that same week. The model artifact and scores below were regenerated with this cutoff.
+
 The 2026 final test includes 388 team-games completed by the data capture. Stat MAE (model vs expanding-league baseline): sacks 1.382 vs 1.399, interceptions 0.686 vs 0.687, opponent points 7.951 vs 8.014, opponent gross yards 63.714 vs 64.892, PAT makes 1.144 vs 1.161. FG makes at 40–49 yards were 0.597 vs 0.597; the baseline is retained. On the 2026 sample-league scoring rules, a supported-scoring retrospective had D/ST MAE 5.54 vs 5.64 baseline and team kicking MAE 3.63 vs 3.63 baseline (388 team-games each). These **are not full Sleeper fantasy-point accuracy claims**. The ranking accuracy and percentile calibration requested in the specification have not yet been measured.
 
 For direct scoring parity in the imported sample league's Weeks 1–11, kicker reconstruction matched 124/125 starter scores (MAE 0.008). D/ST subtotal differed from Sleeper by 0.581 points MAE across 130 starters. Weeks 12–13 in that snapshot contain zero player score rows inconsistent with completed team games and were excluded pending verification.

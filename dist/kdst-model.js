@@ -9,6 +9,9 @@ function teamHistory(history,team,field,side){
   }).filter(Number.isFinite);
 }
 export function pregameFeatures(game,team,field,history){
+  // Weekly forecasts are frozen before the slate. File order must not make
+  // another game in the same week look like pregame evidence.
+  history=history.filter(prior=>prior.season<game.season||prior.season===game.season&&prior.week<game.week);
   const opponent=game.away===team?game.home:game.away;
   const own=teamHistory(history,team,field,'own');
   const against=teamHistory(history,opponent,field,'opponent');
@@ -52,7 +55,7 @@ export function fitKdst(history,trainEnd=2024){
     }
     models[field]={weights:best.weights,trainGames:rows.length,trainingRmse:Number.isFinite(best.mse)?Math.sqrt(best.mse):null};
   }
-  return {version:'kdst-rolling-2026-12-11',trainThrough:trainEnd,models};
+  return {version:'kdst-rolling-2026-12-11-weekly-cutoff',trainThrough:trainEnd,models};
 }
 export function projectKdst(game,team,history,model){
   const stats={},coverage={};
