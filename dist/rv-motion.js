@@ -62,3 +62,22 @@ export function installDialogMotion(dialog) {
   dialog.addEventListener("cancel", (e) => { if (dialog.classList.contains("rv-player-dialog") && origin) { e.preventDefault(); closeToCard(dialog); } });
   dialog.addEventListener("close", () => { restoreCard(origin?.id); origin = null; });
 }
+
+/* ---- Prev/next player inside the profile ---- */
+let list = [];
+export function setPlayerList(card) {
+  const scope = card.closest(".rv-lineup, .rv-prooms");
+  list = scope ? [...new Set([...scope.querySelectorAll("[data-player]")].filter((e) => e.offsetParent !== null || e === card).map((e) => e.dataset.player))] : [];
+}
+export function adjacentPlayer(id, dir) {
+  const i = list.indexOf(String(id));
+  if (i < 0 || list.length < 2) return null;
+  const j = (i + dir + list.length) % list.length;
+  const nextId = list[j];
+  if (dir) {
+    const el = document.querySelector(`[data-player="${CSS.escape(nextId)}"]`);
+    origin = el && (el.classList.contains("rv-player-card") || el.classList.contains("rv-prow")) ? { id: nextId, el } : null;
+    el?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }
+  return { id: nextId, index: j, total: list.length };
+}

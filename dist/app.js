@@ -41,7 +41,7 @@ import {
   outcome,
   duel,
 } from "./analytics.js";
-import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, installDialogMotion } from "./rv-motion.js";
+import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
 import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
 import { linkedSnapshots, historyCoverage, ownerMeetings } from './history-data.js';
 const $ = (s) => document.querySelector(s),
@@ -1185,7 +1185,40 @@ function players() {
     )}`
   );
 }
-function playerDialog(id) {
+function formBlock(rows) {
+  const done = rows.filter((g) => Number.isFinite(g.points));
+  if (done.length < 2) return '<div class="rv-form"><small class="rv-k">Recent form</small><p>Not enough recorded weeks yet.</p></div>';
+  const last = done.slice(-3), avg = mean(done.map((g) => g.points)), recent = mean(last.map((g) => g.points));
+  const diff = recent - avg, rel = avg > 0 ? diff / avg : 0;
+  const tone = diff >= 2 && rel >= 0.15 ? "hot" : diff <= -2 && rel <= -0.15 ? "cold" : "steady";
+  const top = Math.max(...last.map((g) => g.points), 1);
+  return `<div class="rv-form ${tone}"><small class="rv-k">Recent form <span class="rv-src sleeper">Sleeper</span></small><div class="rv-form-head"><b class="rv-form-arrow" aria-hidden="true">${tone === "hot" ? "↑" : tone === "cold" ? "↓" : "→"}</b><span class="rv-form-tag">${tone === "hot" ? "Hot" : tone === "cold" ? "Cold" : "Steady"}</span><span class="rv-form-avg">${f(recent)} <small>last ${last.length} avg</small></span></div><div class="rv-form-bars">${last.map((g) => `<span><i style="height:${Math.max(5, Math.round((Math.max(g.points, 0) / top) * 46))}px"></i><b>${f(g.points)}</b><small>W${g.week}</small></span>`).join("")}</div><p>${diff >= 0 ? "+" : "−"}${f(Math.abs(diff))} vs season average of ${f(avg)}. Recorded roster weeks only.</p></div>`;
+}
+function nextGameHtml(info) {
+  const season = D.league.season, abbr = info.team;
+  if (!abbr || abbr === "FA") return '<div class="rv-next"><small class="rv-k">Next game</small><p>No NFL team on file.</p></div>';
+  const week = Math.max(1, homeWeekPinned ? asOf : nflWeek(D));
+  const priced = (homeMarketCache.get(season)?.games || []).filter((g) => g.week === week);
+  let game = priced.find((g) => [g.away, g.home].includes(abbr));
+  if (!game) {
+    const sch = D.nflSchedule?.weeks?.[week] || [];
+    for (let i = 0; i + 1 < sch.length; i += 2) if ([sch[i], sch[i + 1]].includes(abbr)) game = { away: sch[i], home: sch[i + 1] };
+  }
+  if (!game) return `<div class="rv-next"><small class="rv-k">Week ${week}</small><p>${esc(teamIdentity(abbr).name)} are on a bye or no game is listed.</p></div>`;
+  const home = game.home === abbr, oppAbbr = home ? game.away : game.home, opp = teamIdentity(oppAbbr), mine = teamIdentity(abbr);
+  const spread = Number.isFinite(game.spread) && game.spread !== 0 ? (game.spread > 0 ? game.home : game.away) + " −" + f(Math.abs(game.spread)) : null;
+  const implied = Number.isFinite(game[home ? "homeTotal" : "awayTotal"]) ? f(game[home ? "homeTotal" : "awayTotal"]) : null;
+  let when = "Kickoff time unavailable";
+  if (game.date) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(game.date) ? new Date(game.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : game.date;
+    let t = "";
+    if (/^\d{1,2}:\d{2}$/.test(game.time || "")) { const [h, m] = game.time.split(":").map(Number); t = ` · ${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"} ET`; }
+    when = day + t;
+  }
+  const priced1 = Number.isFinite(game.total) || spread;
+  return `<div class="rv-next"><small class="rv-k">Next game · Week ${week} ${priced1 ? '<span class="rv-src market">Market</span>' : ""}</small><div class="rv-next-vs">${opp.logo ? `<img src="${esc(opp.logo)}" alt="" onerror="this.remove()">` : ""}<span><strong>${home ? "vs" : "@"} ${esc(opp.name || oppAbbr)}</strong><small>${esc(when)}</small></span></div><dl class="rv-next-lines"><div><dt>Spread</dt><dd>${spread ? esc(spread) : "—"}</dd></div><div><dt>Total</dt><dd>${Number.isFinite(game.total) ? f(game.total) : "—"}</dd></div><div><dt>${esc(mine.abbr || abbr)} implied</dt><dd>${implied || "—"}</dd></div></dl>${priced1 ? "" : "<p>Betting lines are not posted yet.</p>"}</div>`;
+}
+function playerDialog(id, nav = false) {
   const info = D.players?.[id] || {},
     owner = T.find((t) => t.players?.includes(id)),
     rows = T.flatMap((t) =>
@@ -1199,10 +1232,13 @@ function playerDialog(id) {
         })),
     ).sort((a, b) => a.week - b.week);
   const identity=teamIdentity(info.team),cutout=info.position==='DEF'?null:portraitUrl(info),photo=info.position==='DEF'?identity.logo:cutout||headshotUrl(id),photoAlt=cutout?headshotUrl(id):null,nameParts=splitName(player(id)),jersey=info.number??info.jersey_number,initials=player(id).split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase();
-  modal(esc(player(id)),`<div class="premium-player-head rv-ph" data-team="${esc(identity.abbr)}" style="--player-team:${esc(teamColor(identity.abbr))}"><span class="rv-ph-art" aria-hidden="true">${identity.logo?`<img class="rv-ph-logo" src="${esc(identity.logo)}" alt="" onerror="this.remove()">`:''}${jersey!=null&&info.position!=='DEF'?`<b class="rv-ph-num">${esc(jersey)}</b>`:''}${photo?`<img class="rv-ph-cutout${info.position==='DEF'?' rv-ph-cutout-logo':''}" src="${esc(photo)}"${photoAlt?` data-alt="${esc(photoAlt)}"`:''} alt="" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:`<span class="rv-ph-initials">${esc(initials)}</span>`}</span><span class="rv-ph-tags"><span class="rv-ph-slot">${esc(info.position||'—')}</span>${jersey!=null&&info.position!=='DEF'?`<span class="rv-ph-slot rv-ph-slot-num">#${esc(jersey)}</span>`:''}${info.injury_status?`<span class="rv-ph-status">${esc(info.injury_status)}</span>`:''}</span><span class="rv-ph-info"><strong aria-label="${esc(player(id))}">${nameParts.first?`<span class="rv-pf-first">${esc(nameParts.first)}</span>`:''}${esc(nameParts.last)}</strong><span class="rv-ph-meta">${esc(identity.name||'Free agent')}<i></i>${owner?`Owned by ${esc(owner.manager)}`:'Available in this league'}</span></span></div><div class="premium-profile-tabs" role="tablist" aria-label="Player profile"><button role="tab" data-profile-tab="overview" aria-selected="true">Overview</button><button role="tab" data-profile-tab="markets" aria-selected="false">Markets</button><button role="tab" data-profile-tab="injury" aria-selected="false">Injury</button><button role="tab" data-profile-tab="logs" aria-selected="false">Game logs</button></div><section data-profile-panel="overview"><div class="premium-player-summary"><div><small>Recorded roster-week average <span class="rv-src sleeper">Sleeper</span></small><strong>${rows.length?f(mean(rows.map(g=>g.points))):'—'}</strong></div><div><small>League starts</small><strong>${rows.filter(g=>g.started).length}</strong></div><div><small>Best week</small><strong>${rows.length?f(Math.max(...rows.map(g=>g.points))):'—'}</strong></div><div><small>Current owner</small><strong>${owner?esc(owner.name):'Available'}</strong></div></div><p>Historical points use this league’s scoring. Missing weeks do not enter the average.</p>${spark(rows.map(g=>g.points),'var(--accent)',140,rows.map(g=>g.week))}</section><section data-profile-panel="markets" hidden><div id="premium-player-archive"><p>Loading eligible pregame market estimates…</p></div><button data-action="open-player-market" data-player-id="${esc(id)}">Explore player markets →</button></section><section data-profile-panel="injury" hidden><p><strong>Current Sleeper designation:</strong> ${esc(info.injury_status||info.status||'No designation reported')}</p><p>Practice history and availability probabilities are unavailable. RIVALRY does not infer them from an undated status.</p></section><section data-profile-panel="logs" hidden><div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Actual points</th><th>Usage</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points,2)}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div><p>Actual Sleeper points are shown. Historical pregame projections are not inferred.</p></section>`);
+  modal(esc(player(id)),`<div class="premium-player-head rv-ph" data-team="${esc(identity.abbr)}" style="--player-team:${esc(teamColor(identity.abbr))}"><span class="rv-ph-art" aria-hidden="true">${identity.logo?`<img class="rv-ph-logo" src="${esc(identity.logo)}" alt="" onerror="this.remove()">`:''}${jersey!=null&&info.position!=='DEF'?`<b class="rv-ph-num">${esc(jersey)}</b>`:''}${photo?`<img class="rv-ph-cutout${info.position==='DEF'?' rv-ph-cutout-logo':''}" src="${esc(photo)}"${photoAlt?` data-alt="${esc(photoAlt)}"`:''} alt="" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:`<span class="rv-ph-initials">${esc(initials)}</span>`}</span><span class="rv-ph-nav" hidden><button type="button" data-player-nav="-1" aria-label="Previous player">‹</button><span class="rv-ph-count"></span><button type="button" data-player-nav="1" aria-label="Next player">›</button></span><span class="rv-ph-tags"><span class="rv-ph-slot">${esc(info.position||'—')}</span>${jersey!=null&&info.position!=='DEF'?`<span class="rv-ph-slot rv-ph-slot-num">#${esc(jersey)}</span>`:''}${info.injury_status?`<span class="rv-ph-status">${esc(info.injury_status)}</span>`:''}</span><span class="rv-ph-info"><strong aria-label="${esc(player(id))}">${nameParts.first?`<span class="rv-pf-first">${esc(nameParts.first)}</span>`:''}${esc(nameParts.last)}</strong><span class="rv-ph-meta">${esc(identity.name||'Free agent')}<i></i>${owner?`Owned by ${esc(owner.manager)}`:'Available in this league'}</span></span></div><div class="premium-profile-tabs" role="tablist" aria-label="Player profile"><button role="tab" data-profile-tab="overview" aria-selected="true">Overview</button><button role="tab" data-profile-tab="markets" aria-selected="false">Markets</button><button role="tab" data-profile-tab="injury" aria-selected="false">Injury</button><button role="tab" data-profile-tab="logs" aria-selected="false">Game logs</button></div><section data-profile-panel="overview"><div class="rv-ov-grid">${formBlock(rows)}<div id="rv-next-slot">${nextGameHtml(info)}</div></div><div class="premium-player-summary"><div><small>Recorded roster-week average <span class="rv-src sleeper">Sleeper</span></small><strong>${rows.length?f(mean(rows.map(g=>g.points))):'—'}</strong></div><div><small>League starts</small><strong>${rows.filter(g=>g.started).length}</strong></div><div><small>Best week</small><strong>${rows.length?f(Math.max(...rows.map(g=>g.points))):'—'}</strong></div><div><small>Current owner</small><strong>${owner?esc(owner.name):'Available'}</strong></div></div><p>Historical points use this league’s scoring. Missing weeks do not enter the average.</p>${spark(rows.map(g=>g.points),'var(--accent)',140,rows.map(g=>g.week))}</section><section data-profile-panel="markets" hidden><div id="premium-player-archive"><p>Loading eligible pregame market estimates…</p></div><button data-action="open-player-market" data-player-id="${esc(id)}">Explore player markets →</button></section><section data-profile-panel="injury" hidden><p><strong>Current Sleeper designation:</strong> ${esc(info.injury_status||info.status||'No designation reported')}</p><p>Practice history and availability probabilities are unavailable. RIVALRY does not infer them from an undated status.</p></section><section data-profile-panel="logs" hidden><div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Actual points</th><th>Usage</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points,2)}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div><p>Actual Sleeper points are shown. Historical pregame projections are not inferred.</p></section>`);
   document.querySelector('#dialog')?.classList.add('rv-player-dialog');
+  document.querySelector('#dialog').dataset.pid = id;
   sheetDrag(document.querySelector('#dialog'));
-  expandFromCard(document.querySelector('#dialog'));
+  if (!nav) expandFromCard(document.querySelector('#dialog'));
+  installPlayerNav(id);
+  if (!homeMarketCache.get(D.league.season)?.games) { requestHomeMarkets(D.league.season); let tries = 0; const tick = setInterval(() => { const slot = document.querySelector('#rv-next-slot'); if (!slot || !$('#dialog').open || ++tries > 12) return clearInterval(tick); if (homeMarketCache.get(D.league.season)?.games) { slot.innerHTML = nextGameHtml(D.players?.[id] || {}); clearInterval(tick); } }, 700); }
   const archiveTarget=document.querySelector('#premium-player-archive'),leagueId=D.league.league_id,season=D.league.season,week=Math.max(1,asOf);
   void fetchProjectionArchive(leagueId,season,week).then(data=>{
     if(!archiveTarget?.isConnected)return;
@@ -1213,6 +1249,30 @@ function playerDialog(id) {
   }).catch(error=>{if(archiveTarget?.isConnected)archiveTarget.innerHTML=`<p>Pregame projection archive unavailable: ${esc(error.message)}</p>`;});
 }
 installDialogMotion(document.querySelector("#dialog"));
+function installPlayerNav(id) {
+  const d = $("#dialog"), nav = d.querySelector(".rv-ph-nav");
+  const cur = adjacentPlayer(id, 0);
+  if (!nav || !cur || cur.total < 2) return;
+  nav.hidden = false;
+  nav.querySelector(".rv-ph-count").textContent = cur.index + 1 + " / " + cur.total;
+  if (d._swipe) return;
+  d._swipe = true;
+  let x0 = 0, y0 = 0, ok = false;
+  d.addEventListener("touchstart", (e) => { ok = e.touches.length === 1 && !e.target.closest(".premium-profile-tabs,.table-wrap,svg"); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  d.addEventListener("touchend", (e) => {
+    if (!ok) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) stepPlayer(dx < 0 ? 1 : -1);
+  });
+  d.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") stepPlayer(1); else if (e.key === "ArrowLeft") stepPlayer(-1); });
+}
+function stepPlayer(dir) {
+  const d = $("#dialog"), id = d.dataset.pid, next = adjacentPlayer(id, dir);
+  if (!next) return;
+  playerDialog(next.id, true);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && d.animate)
+    [...d.children].forEach((c) => c.animate?.([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }));
+}
 function sheetDrag(d) {
   if (!d.querySelector(".rv-grab")) d.insertAdjacentHTML("afterbegin", '<span class="rv-grab" aria-hidden="true"></span>');
   if (d._sheet) return;
@@ -1412,8 +1472,11 @@ document.addEventListener("click", async (e) => {
   } else if (d.match) {
     const [w, m] = d.match.split(":").map(Number);
     matchupDialog(w, m);
+  } else if (d.playerNav) {
+    stepPlayer(Number(d.playerNav));
   } else if (d.player) {
     rememberOrigin(b.classList.contains("rv-player-card") || b.classList.contains("rv-prow") ? b : null);
+    setPlayerList(b);
     playerDialog(d.player);
   } else if (d.labTeam) {
     selected = Number(d.labTeam);
