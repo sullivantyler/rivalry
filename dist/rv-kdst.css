@@ -41,3 +41,9 @@
 .kdst-range i{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(142,212,255,.35)}
 .kdst-range-l{display:flex;justify-content:space-between;margin-bottom:14px;font:600 11px var(--rv-f-ui);color:var(--rv-ink-2)}
 @media(max-width:700px){.kdst-dialog .kdst-evidence{grid-template-columns:1fr 1fr}}
+.kdst-evidence em{font:500 11px var(--rv-f-ui);font-style:normal;color:var(--rv-ink-2);margin-left:4px}
+.kdst-dialog .kdst-evidence{grid-template-columns:repeat(4,1fr)}
+.kdst-dialog .kdst-evidence>div{border-top:1px solid var(--rv-line)}
+.kdst-dialog .kdst-evidence>div:nth-child(-n+4){border-top:0}
+.kdst-dialog .kdst-evidence>div:nth-child(4n+1){border-left:0}
+.kdst-pc .kdst-final{background:rgba(127,227,180,.16);color:var(--rv-good)}
