@@ -790,3 +790,94 @@
 /* UI touch-up: game popout stat strip — all four values share one size */
 .rv-gd-strip>div:last-child strong{font-size:28px;line-height:1;white-space:nowrap}
 @media(max-width:700px){.rv-gd-strip>div:last-child strong{font-size:28px}}
+/* Markets redesign: hero, pill controls, game cards */
+.rv-mh{margin-bottom:16px}
+.premium-app main .market-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 18px;padding:0;border:0;background:none;backdrop-filter:none;border-radius:0}
+.premium-app main .market-controls label{display:flex;flex-direction:column;gap:6px;font:700 10px var(--rv-f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--rv-ink-2);min-width:0}
+.premium-app main .market-controls select{min-height:40px;min-width:170px;padding:0 14px;border-radius:999px;border:1px solid var(--rv-line-2);background:var(--rv-bg-2);color:var(--rv-ink-0);font:600 13px var(--rv-f-ui);text-transform:none;letter-spacing:0}
+.premium-app main .market-controls>button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--rv-ice);background:transparent;color:var(--rv-ice);font:600 13px var(--rv-f-ui)}
+.screen-market .market-slate{display:grid;gap:10px}
+.screen-market .market-game{border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2));overflow:hidden;transition:border-color .2s,transform .2s}
+.screen-market .market-game:hover{border-color:var(--rv-line-2)}
+.screen-market .market-game[open]{border-color:var(--rv-ice)}
+.screen-market .market-game>summary{display:grid;grid-template-columns:120px minmax(0,1fr) auto 24px;align-items:center;gap:18px;padding:16px 20px;cursor:pointer;list-style:none}
+.screen-market .market-game>summary::-webkit-details-marker{display:none}
+.screen-market .market-game-date{display:flex;flex-direction:column;gap:3px;font:600 13px var(--rv-f-ui);color:var(--rv-ink-0)}
+.screen-market .market-game-date small{font:600 10px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2)}
+.screen-market .market-matchup{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px}
+.screen-market .market-matchup>.market-team:last-child{justify-content:flex-end;flex-direction:row-reverse;text-align:right}
+.screen-market .market-at{text-align:center;color:var(--rv-ink-2);font:600 12px var(--rv-f-ui)}
+.screen-market .market-total{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.screen-market .market-total small{font:700 10px var(--rv-f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--rv-ink-2)}
+.screen-market .market-total strong{font:800 26px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;color:var(--rv-ink-0)}
+.screen-market .market-chevron{color:var(--rv-ink-2);transition:transform .2s}
+.screen-market .market-game[open] .market-chevron{transform:rotate(180deg)}
+.screen-market .market-game-details{padding:4px 20px 20px;border-top:1px solid var(--rv-line)}
+@media(max-width:800px){
+  .screen-market .market-game>summary{grid-template-columns:minmax(0,1fr) auto 20px;gap:10px 12px;padding:14px}
+  .screen-market .market-game-date{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}
+  .screen-market .market-matchup{grid-column:1;gap:8px}
+  .premium-app main .market-controls select{min-width:0;width:100%}
+  .premium-app main .market-controls label{flex:1 1 140px}
+}
+.premium-app main .controls.market-controls{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;width:auto!important;max-width:none!important;display:flex!important;grid-template-columns:none!important}
+.premium-app main .controls.market-controls>label{flex:0 0 auto}
+.premium-app main .controls.market-controls select{width:auto!important}
+.screen-market .panel{border:0;background:none;box-shadow:none;padding:0}
+.screen-market .panel>.panel-head,.screen-market .panel>h2{padding:0 2px;margin:6px 0 12px}
+.screen-market .panel>.panel-body{padding:0}
+.premium-app main.screen-market>.panel,.premium-app main.screen-market>section.panel{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin-top:8px}
+.premium-app main.screen-market>.panel>h2,.premium-app main.screen-market>.panel .panel-head{padding:0 4px!important;margin:6px 0 14px!important}
+.premium-app main.screen-market>.panel>.panel-body,.premium-app main.screen-market>.panel>.panel-foot{padding:0!important}
+/* League history redesign */
+.rv-hh{margin-bottom:16px}
+.premium-app main .rv-hist-tabs{margin:0 0 18px}
+.screen-history .panel{border:1px solid var(--rv-line);border-radius:var(--rv-r-card);background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2));padding:20px;margin-bottom:16px}
+.screen-history .panel>h2{margin:0 0 14px;font:800 22px var(--rv-f-display);font-variation-settings:"wdth" 85}
+.screen-history .metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.screen-history .metric{padding:14px 16px;border:1px solid var(--rv-line);border-radius:16px;background:#ffffff06}
+.screen-history .metric strong{font:800 30px/1 var(--rv-f-display);font-variation-settings:"wdth" 85}
+.screen-history .timeline{position:relative;display:grid;gap:10px;margin-left:6px;padding-left:22px;border-left:2px solid var(--rv-line-2)}
+.screen-history .timeline-item{position:relative;padding:14px 16px;border:1px solid var(--rv-line);border-radius:16px;background:#ffffff05}
+.screen-history .timeline-item::before{content:"";position:absolute;left:-29px;top:20px;width:12px;height:12px;border-radius:50%;background:var(--rv-ice);box-shadow:0 0 0 4px var(--rv-bg-1)}
+.screen-history .timeline-item h3{margin:4px 0 6px;font:700 17px var(--rv-f-ui)}
+.screen-history .timeline-item p{margin:0 0 10px;color:var(--rv-ink-1);font-size:13px}
+.screen-history .timeline-item .text-button{margin:0!important}
+.screen-history .table-wrap table{width:100%;border-collapse:separate;border-spacing:0 4px}
+.screen-history .table-wrap td{padding:12px 14px;background:#ffffff06}
+.screen-history .table-wrap td:first-child{border-radius:12px 0 0 12px}
+.screen-history .table-wrap td:last-child{border-radius:0 12px 12px 0}
+/* Playoffs overhaul: hero + section tabs */
+.rv-ph2{margin-bottom:16px}
+.rv-lab-tabs{display:flex;gap:6px;padding:6px;margin:0 0 18px;border:1px solid var(--rv-line);border-radius:999px;background:rgba(255,255,255,.03);width:fit-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.rv-lab-tabs button{flex:none;min-height:38px;padding:0 18px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--rv-ink-1);font:600 13px var(--rv-f-ui);cursor:pointer}
+.rv-lab-tabs button.active{background:var(--rv-ice);color:#06121c}
+.rv-lab-view{display:grid;gap:16px}
+.rv-lab-view>.panel,.rv-lab-view>section.panel{margin:0}
+.screen-lab .playoff-overview{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.screen-lab .playoff-overview{grid-template-columns:1fr}.rv-lab-tabs{width:100%}.rv-lab-tabs button{flex:1;padding:0 10px}}
+.screen-lab .scenario-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.screen-lab .scenario-game{padding:16px;border:1px solid var(--rv-line);border-radius:18px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.screen-lab .scenario-game>strong{display:block;margin-bottom:10px;font:700 14px var(--rv-f-ui)}
+.screen-lab .upgrade-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border:0;background:none;padding:0;margin:0 0 14px}
+.screen-lab .table-wrap table{border-collapse:separate;border-spacing:0 4px}
+.screen-lab .table-wrap td{padding:12px 10px;background:#ffffff05}
+.screen-lab .table-wrap td:first-child{border-radius:12px 0 0 12px}
+.screen-lab .table-wrap td:last-child{border-radius:0 12px 12px 0}
+.screen-lab .playoff-picture{display:none}
+.screen-lab .playoff-overview{grid-template-columns:1fr}
+.rv-lab-tabs button{white-space:nowrap}
+.screen-lab .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.screen-lab .split>*{min-width:0}
+@media(max-width:800px){.screen-lab .split{grid-template-columns:minmax(0,1fr)}.screen-lab .split h2{font-size:32px!important;overflow-wrap:anywhere}}
+.screen-market .market-slate{padding:0!important;border:0!important;background:none!important}
+.screen-market .market-game>summary{border:0!important;background:none!important;box-shadow:none!important;margin:0!important}
+@media(max-width:800px){
+  .screen-market .market-team strong{font-size:14px;overflow-wrap:normal;word-break:normal}
+  .screen-market .market-team>span:last-child small{display:none}
+  .screen-market .market-matchup{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .screen-market .market-team{gap:8px;flex-direction:column;align-items:flex-start;min-width:0}
+  .screen-market .market-matchup>.market-team:last-child{flex-direction:column;align-items:flex-end}
+  .screen-market .market-total{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}
+  .screen-market .market-chevron{display:none}
+}

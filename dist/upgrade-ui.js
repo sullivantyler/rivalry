@@ -281,15 +281,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
-    const title = marketTab==='players'?heading('Player profiles', 'Available player props and league-scored market outlooks.', 'MARKET INTELLIGENCE'):
-      heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
+    const marketHero=(title,sub,tiles)=>'<header class="rv-lh rv-mh"><div class="rv-lh-top"><div><p class="rv-lh-k">MARKETS · WEEK '+esc(String(week))+'</p><h1>'+title+'</h1><p class="rv-lh-sub">'+sub+'</p></div></div>'+(tiles?'<div class="rv-lh-tiles">'+tiles+'</div>':'')+'</header>';
+
     marketDecisions();
     const currentWeek=nflWeek(D);
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
     const tabs=[['slate','NFL slate'],['players','Player profiles']];
     const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
-    const head=title+controls;
+    let head=(marketTab==='players'?marketHero('Player profiles.','Available player props and league-scored market outlooks.',''):'')+controls;
     if(marketTab==='players'){
       loadMarketAccuracy(D.league.league_id);
       loadProjectionSnapshots(D.league.league_id,season,week);
@@ -326,6 +326,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         ' snapshots. Provider observation times are not bookmaker publication times. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }
     const below = '';
+    head=marketHero('The NFL slate.','Game environments and the starters they affect.','')+controls;
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;
     const lines=loadLines(season,week);
     const environments=weeklyEnvironments(state.games,week);
@@ -355,7 +356,13 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     };
     const priced=environments.filter(t=>t.implied!=null),featured=[priced[0],priced.at(-1)].filter(Boolean);
     const favorite=games.filter(g=>Number.isFinite(g.spread)&&g.spread!==0).sort((a,b)=>Math.abs(b.spread)-Math.abs(a.spread))[0];
-    const leads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
+    const tile=(label,team,val,unit)=>'<div><small>'+label+'</small><strong>'+val+(unit?' <em>'+unit+'</em>':'')+'</strong><span>'+esc(teamIdentity(team).name)+'</span></div>';
+    const heroTiles='<div><small>Games</small><strong>'+games.length+'</strong><span>'+(games.some(g=>g.homeScore!=null)?'Week '+week+' · '+games.filter(g=>g.homeScore!=null).length+' final':'Week '+week+' slate')+'</span></div>'+
+      (featured.length?tile('Highest implied',featured[0].team,f(featured[0].implied),'pts')+tile('Lowest implied',featured.at(-1).team,f(featured.at(-1).implied),'pts'):'')+
+      (favorite?tile('Largest favorite',favorite.spread>0?favorite.home:favorite.away,'−'+f(Math.abs(favorite.spread)),'spread'):'');
+    head=marketHero('The NFL slate.','Game environments and the starters they affect.',heroTiles)+controls;
+    const leads='';
+    const _unusedLeads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
     return head+leads+panel('Scoring environments','<div class="market-slate">'+games.map(gameRow).join('')+'</div>','','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
   }
   function change(target) {

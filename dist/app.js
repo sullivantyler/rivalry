@@ -817,25 +817,25 @@ function lab() {
     [4, 6, 8].includes(D.league.settings.playoff_teams) &&
     T.every((t) => t.games.length >= 3) &&
     future.length > 0 && future.every((w) => pairs(w).length * 2 === T.length);
-  return (
-    heading(
-      "Weekly Scenarios",
-      "Lock results across the schedule and compare the playoff race for every manager.",
-      "PLAYOFF RACE",
-    ) +
-    court.playoffSummary() +
-    (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':'') +
-    panel(
+  const row = (sim ?? baseline)?.find((r) => r.id === selected);
+  const share = (key) => (row ? pct(row[key] / row.n) : "—");
+  const tab = (id, label) => `<button data-lab-tab="${id}" ${labTab === id ? 'class="active" aria-pressed="true"' : 'aria-pressed="false"'}>${label}</button>`;
+  const hero = `<header class="rv-lh rv-ph2"><div class="rv-lh-top"><div><p class="rv-lh-k">PLAYOFFS · WEEK ${Math.max(1, completed(D))}</p><h1>The road to the trophy.</h1><p class="rv-lh-sub">${esc(t.name)}'s odds, every scenario and the exact math — one place.</p></div><button class="rv-lh-btn" data-lab-tab="scenarios">Explore a scenario →</button></div><div class="rv-lh-tiles"><div><small>Make playoffs</small><strong>${row ? pct(row.odds) : "—"}</strong><span>${esc(t.name)}</span></div><div><small>First-round bye</small><strong>${row ? share("bye") : "—"}</strong><span>top seed reward</span></div><div><small>Reach final</small><strong>${row ? share("finals") : "—"}</strong><span>championship game</span></div><div><small>Win title</small><strong>${row ? share("champion") : "—"}</strong><span>${sim ? "with your locks" : "model estimate"}</span></div></div></header>`;
+  const tabs = `<div class="rv-lab-tabs" role="group" aria-label="Playoff sections">${tab("overview", "Overview")}${tab("scenarios", "Scenarios")}${tab("odds", "Title odds")}${tab("clinch", "Clinching")}${tab("whatif", "What-ifs")}</div>`;
+  const views = {
+    overview: court.playoffSummary() + (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':''),
+    scenarios: panel(
       "Remaining schedule",
       '<div class="panel-body">' + scenarioControls(future, supported) +
-      '<div id="sim-results" aria-live="polite">' + simulationResults() + '</div><div id="rooting-results">' +
-      rootingPanel() + '</div></div>',
+      '<div id="sim-results" aria-live="polite">' + simulationResults() + '</div></div>',
       "",
       "Three thousand reproducible model paths. Unlocked scores use adaptive historical distributions. A winner-only lock samples score pairs consistent with that winner. A narrow historical range can use the league scoring distribution. Bracket configuration is a model assumption.",
-    ) +
-    renderPlayoffLive({ D, teams: T, selected, asOf, locks, esc }) +
-    `<div class="controls"><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} `
-  );
+    ),
+    odds: panel("Title odds", '<div class="panel-body">' + titleOdds() + '<div id="rooting-results">' + rootingPanel() + '</div></div>'),
+    clinch: renderPlayoffLive({ D, teams: T, selected, asOf, locks, esc }) || '<p class="notice">Clinching scenarios are not available for this league and week.</p>',
+    whatif: `<div class="controls"><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} `,
+  };
+  return hero + tabs + `<div class="rv-lab-view">${views[labTab] ?? views.overview}</div>`;
 }
 function butterfly(t) {
   const changed = t.games.filter(
@@ -956,7 +956,7 @@ function scenarioControls(future, supported) {
     '<button class="primary" data-action="simulate">' + (simulationBusy ? 'Recalculating…' : 'Run simulation') +
     '</button><button data-action="reset-sim">Reset outcomes</button></div>';
 }
-function simulationResults() {
+function simulationResults(part = 'table') {
   if (!sim) return simulationBusy ? '<p>Recalculating season paths…</p>' : '';
   const pairs = sim.map((r) => [r, baseline.find((b) => b.id === r.id)])
     .sort((a, b) => b[0].odds - a[0].odds);
@@ -985,7 +985,10 @@ function simulationResults() {
     '</td><td>' + arrow(f(b.expectedSeed), f(r.expectedSeed)) + '</td></tr>').join('') + '</tbody></table></div>' +
     '<details class="panel-body"><summary>Seed probabilities for ' + esc(name(selected)) + '</summary>' +
     row.seeds.map((n, i) => bar('Seed ' + (i + 1), n / row.n * 100, 100, metric(n / row.n, original.seeds[i] / original.n))).join('') +
-    '</details>' + championshipPanel() + thresholdPanel();
+    '</details>';
+}
+function titleOdds() {
+  return sim ? championshipPanel() + thresholdPanel() : (simulationBusy ? '<p>Recalculating season paths…</p>' : '');
 }
 function rivalries() {
   const t = team(selected),
@@ -1116,12 +1119,12 @@ function timeMachine() {
     })
     .reverse();
   return (
-    heading(
-      "A league worth remembering.",
-      "Not just old scores. The moments, margins, and managers that made them.",
-      "THE TIME MACHINE",
-    ) +
-    `<div class="controls"><button class="primary" data-action="history" ${busy ? "disabled" : ""}>Discover linked seasons ↗</button>${history.map((l) => `<button data-season="${esc(l.league_id)}">${esc(l.season)} · ${esc(l.name)}</button>`).join("")}<button data-action="saved">Saved moments (${bookmarks.length})</button></div>${notice("Use the week selector in the top bar to rewind completed-week standings and stories. Historical season loading follows Sleeper’s previous-league links. Current roster and player status panels remain labeled as current snapshots.")}${archivePanel()}${panel("The season chronicle", `<div class="panel-body"><div class="timeline">${moments.map((m) => `<article class="timeline-item"><div class="eyebrow">${esc(D.league.season)} / WEEK ${m.week}</div><h3>${esc(name(m.high.roster_id))} owns the week.</h3><p>${f(score(m.high), 2)} points, the highest score in the league that week.${m.close ? ` The closest matchup finished ${f(Math.abs(score(m.close[0]) - score(m.close[1])), 2)} points apart.` : ""}</p><button class="text-button" data-match="${m.week}:${m.high.matchup_id}">Revisit the performance ↗</button> <button class="text-button ${bookmarks.includes(m.id) ? "bookmarked" : ""}" style="margin-left:20px" data-bookmark="${m.id}">${bookmarks.includes(m.id) ? "★ Saved" : "☆ Save moment"}</button></article>`).join("") || "<p>The first chapter begins after a completed week.</p>"}</div></div>`)}${panel(
+    (() => {
+      const top = T.flatMap((t) => t.games.map((g) => ({ ...g, t }))).sort((x, y) => y.points - x.points)[0];
+      const tile = (k, v, sub) => `<div><small>${k}</small><strong>${v}</strong><span>${sub}</span></div>`;
+      return `<header class="rv-lh rv-hh"><div class="rv-lh-top"><div><p class="rv-lh-k">LEAGUE HISTORY</p><h1>A league worth remembering.</h1><p class="rv-lh-sub">The moments, margins and managers behind every season.</p></div></div><div class="rv-lh-tiles">${tile("Seasons", Math.max(1, history.length), "linked to this league")}${tile("Best week", top ? f(top.points, 1) : "—", top ? esc(top.t.manager) + " · W" + top.week : "no games yet")}${tile("Story moments", moments.length, "weeks on the chronicle")}${tile("Saved", bookmarks.length, "bookmarked moments")}</div></header>`;
+    })() +
+    `<div class="controls rv-hist-tabs"><button class="primary" data-action="history" ${busy ? "disabled" : ""}>Discover linked seasons ↗</button>${history.map((l) => `<button data-season="${esc(l.league_id)}">${esc(l.season)} · ${esc(l.name)}</button>`).join("")}<button data-action="saved">Saved moments (${bookmarks.length})</button></div>${archivePanel()}${panel("The season chronicle", `<div class="panel-body"><div class="timeline">${moments.map((m) => `<article class="timeline-item"><div class="eyebrow">${esc(D.league.season)} / WEEK ${m.week}</div><h3>${esc(name(m.high.roster_id))} owns the week.</h3><p>${f(score(m.high), 2)} points, the highest score in the league that week.${m.close ? ` The closest matchup finished ${f(Math.abs(score(m.close[0]) - score(m.close[1])), 2)} points apart.` : ""}</p><button class="text-button" data-match="${m.week}:${m.high.matchup_id}">Revisit the performance ↗</button> <button class="text-button ${bookmarks.includes(m.id) ? "bookmarked" : ""}" style="margin-left:20px" data-bookmark="${m.id}">${bookmarks.includes(m.id) ? "★ Saved" : "☆ Save moment"}</button></article>`).join("") || "<p>The first chapter begins after a completed week.</p>"}</div></div>`)}${panel(
       "The record shelf",
       `<div class="panel-body"><div class="metric-grid">${[
         ...T.flatMap((t) => t.games.map((g) => ({ ...g, t }))),
@@ -1159,14 +1162,6 @@ function players() {
     heading(
       "Find the player behind the points.",
       "League-scored production from rostered weeks, with the context kept intact.",
-    ) +
-    projectionView(
-      D,
-      projectionPack,
-      projectionManager || selected,
-      esc,
-      name,
-      player,
     ) +
     notice(
       "PPG is the average over games with recorded points in this league’s scoring. Weeks at 0.0 count as missed games. Current injury labels come from the latest player snapshot.",
@@ -1365,6 +1360,7 @@ function stepPlayer(dir) {
     [...d.children].forEach((c) => c.animate?.([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }));
 }
 let cmp = { a: null, b: null };
+let labTab = 'overview';
 function comparePickerHtml(slot, query = "") {
   const other = slot === "a" ? cmp.b : cmp.a, pos = D.players?.[other]?.position, stats = recordedPpg(T), q = query.trim().toLowerCase();
   const rostered = new Set(T.flatMap((t) => t.players || []));
@@ -1618,6 +1614,9 @@ document.addEventListener("click", async (e) => {
     rooting = [];
     shell();
     window.scrollTo(0, 0);
+  } else if (d.labTab) {
+    labTab = d.labTab;
+    shell();
   } else if (d.lock) {
     const [w, m, id] = d.lock.split(":").map(Number);
     if (id) locks[`${w}:${m}`] = locks[`${w}:${m}`] === id ? undefined : id;
