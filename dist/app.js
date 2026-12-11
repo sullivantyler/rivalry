@@ -962,7 +962,7 @@ function simulationResults() {
     .sort((a, b) => b[0].odds - a[0].odds);
   const delta = ([r, b]) => r.odds - b.odds;
   const movers = [...pairs].sort((a, b) => delta(b) - delta(a));
-  const metric = (a, b) => pct(b) + ' → ' + pct(a) + ' <small>(' + sign((a - b) * 100) + ' pp)</small>';
+  const metric = (a, b) => Math.abs(a - b) < 0.0005 ? pct(a) : pct(b) + ' → ' + pct(a) + ' <small>(' + sign((a - b) * 100) + ' pp)</small>';
   const count = (rows, key) => rows[key] / rows.n;
   const cutoff = (row) => Object.entries(row.cutoff).reduce((sum, [wins, count]) => sum + Number(wins) * count / row.n, 0);
   const row = sim.find((r) => r.id === selected);
@@ -973,14 +973,16 @@ function simulationResults() {
       esc(name(movers.at(-1)[0].id)) + ' ' + sign(delta(movers.at(-1)) * 100) + ' pp</p>' : '';
   const wins = (result, places) => f(result.expectedWins) + '–' + f(places - result.expectedWins);
   const places = Math.max(0, regularEnd() - (D.league.settings.start_week || 1) + 1);
-  return summary + '<p>Expected playoff cutoff ' + f(cutoff(baseline[0])) + ' → ' + f(cutoff(sim[0])) +
+  const arrow = (x, y) => x === y ? x : x + ' → ' + y;
+  const cutA = f(cutoff(baseline[0])), cutB = f(cutoff(sim[0]));
+  return summary + '<p>Expected playoff cutoff ' + arrow(cutA, cutB) +
     ' win equivalents. 0% and 100% describe sampled paths.</p>' +
     '<div class="table-wrap"><table><thead><tr><th>Manager</th><th>Playoffs</th><th>Miss</th><th>First</th><th>Bye</th><th>Title</th><th>Expected W–L equivalents</th><th>Expected seed</th></tr></thead><tbody>' +
     pairs.map(([r, b]) => '<tr><td>' + teamLink(team(r.id)) + '</td><td>' + metric(r.odds, b.odds) +
     '</td><td>' + metric(1 - r.odds, 1 - b.odds) + '</td><td>' + metric(count(r, 'first'), count(b, 'first')) +
     '</td><td>' + (D.league.settings.playoff_teams === 6 ? metric(count(r, 'bye'), count(b, 'bye')) : '—') +
-    '</td><td>' + metric(count(r, 'champion'), count(b, 'champion')) + '</td><td>' + wins(b, places) + ' → ' + wins(r, places) +
-    '</td><td>' + f(b.expectedSeed) + ' → ' + f(r.expectedSeed) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '</td><td>' + metric(count(r, 'champion'), count(b, 'champion')) + '</td><td>' + arrow(wins(b, places), wins(r, places)) +
+    '</td><td>' + arrow(f(b.expectedSeed), f(r.expectedSeed)) + '</td></tr>').join('') + '</tbody></table></div>' +
     '<details class="panel-body"><summary>Seed probabilities for ' + esc(name(selected)) + '</summary>' +
     row.seeds.map((n, i) => bar('Seed ' + (i + 1), n / row.n * 100, 100, metric(n / row.n, original.seeds[i] / original.n))).join('') +
     '</details>' + championshipPanel() + thresholdPanel();
@@ -2090,6 +2092,9 @@ function archivePanel() {
       aggregates.set(t.owner_id, row);
     }
   }
+  const aggRows = [...aggregates.values()];
+  const showSeasons = new Set(aggRows.map((t) => t.seasons)).size > 1;
+  const showTitles = aggRows.some((t) => t.titles > 0);
   return panel(
     "The league legacy",
     '<div class="panel-body"><div class="metric-grid">' +
@@ -2114,14 +2119,12 @@ function archivePanel() {
           );
         })
         .join("") +
-      '</div></div><div class="table-wrap"><table><thead><tr><th>Seasons</th><th>Manager</th><th>Career record</th><th>Points</th><th>Verified titles</th></tr></thead><tbody>' +
+      '</div></div><div class="table-wrap"><table><thead><tr>' + (showSeasons ? '<th>Seasons</th>' : '') + '<th>Manager</th><th>Career record</th><th>Points</th>' + (showTitles ? '<th>Verified titles</th>' : '') + '</tr></thead><tbody>' +
       [...aggregates.values()]
         .sort((a, b) => b.titles - a.titles || b.wins - a.wins)
         .map(
           (t) =>
-            "<tr><td>" +
-            t.seasons +
-            "</td><td>" +
+            "<tr>" + (showSeasons ? "<td>" + t.seasons + "</td>" : "") + "<td>" +
             esc(t.name) +
             "</td><td>" +
             t.wins +
@@ -2130,9 +2133,7 @@ function archivePanel() {
             (t.ties ? "–" + t.ties : "") +
             "</td><td>" +
             f(t.points) +
-            "</td><td>" +
-            t.titles +
-            "</td></tr>",
+            "</td>" + (showTitles ? "<td>" + t.titles + "</td>" : "") + "</tr>",
         )
         .join("") +
       "</tbody></table></div>",

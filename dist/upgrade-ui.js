@@ -163,9 +163,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const current = new Set(row.players.map((p) => p.id));
     const originalSet = new Set(original ?? []);
     return heading('Current Teams', 'Current roster and Week '+week+' availability, with recent observed scoring for context.', 'ROSTERS') +
-      panel('Roster strength', table(['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
-        rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
-          f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)])),
+      panel('Roster strength', (() => {
+        const heads = ['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'];
+        const body = rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
+          f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)]);
+        // Drop columns that carry no information for any manager (all dashes).
+        const empty = (c) => body.every((row) => /^[—\s/]*$/.test(String(row[c])));
+        const keep = heads.map((_, c) => c === 0 || !empty(c));
+        return table(heads.filter((_, c) => keep[c]), body.map((row) => row.filter((_, c) => keep[c])));
+      })(),
         '', 'Week '+week+' availability uses the NFL schedule and current Sleeper injury labels. Values summarize at least three recorded scores, including one in the past four weeks; they are not weekly player projections. Missing schedule, eligibility or scoring leaves the lineup unavailable. The score indices are not calibrated percentiles.') +
       panel('Lineup and depth', '<div class="panel-body controls"><label>Manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
         table(['Player', 'Position', 'Usage', 'Recent-score estimate', 'VORP', 'Week '+week+' availability'], [...row.players].sort((a, b) => Number(b.starting) - Number(a.starting))
