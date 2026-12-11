@@ -120,3 +120,9 @@
 
 /* Sleeper photo used only when no ESPN cutout exists or it fails to load. */
 .rv-pc .rv-player-cutout.rv-pc-photo{left:14%;width:72%;height:auto;max-height:100%;aspect-ratio:1;object-fit:cover;object-position:50% 0;border-radius:18px 18px 0 0;filter:none;-webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
+
+/* Start times: own full-width row on the card plate so they are never truncated. */
+.rv-pc .rv-player-info{grid-template-areas:"name name" "meta meta" "kick kick" "lab pts"}
+.rv-pc .rv-player-info>time{grid-area:kick;margin:0 0 5px;overflow:visible;text-overflow:clip;white-space:nowrap;font-size:10.5px;color:var(--rv-ink-1)}
+.rv-pc .rv-player-info>em{grid-area:lab;justify-self:start;align-self:end;max-width:none;text-align:left;margin:0}
+.rv-pc .rv-player-info>b{align-self:end}
