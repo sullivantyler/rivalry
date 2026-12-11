@@ -41,6 +41,7 @@ import {
   outcome,
   duel,
 } from "./analytics.js";
+import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, installDialogMotion } from "./rv-motion.js";
 import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
 import { linkedSnapshots, historyCoverage, ownerMeetings } from './history-data.js';
 const $ = (s) => document.querySelector(s),
@@ -457,7 +458,9 @@ function shell(){
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  if(page==='overview'){requestHomeMarkets(D.league.season);if(!homeWeekPinned&&nflWeek(D)>completed(D)){requestSleeperProjection(D.league.season,nflWeek(D),D.league.scoring_settings);requestLiveGames(D.league.season,nflWeek(D));}}
+ const numbersBefore=!pageChanged&&renderedPage?snapshotNumbers():null;
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
+ if(numbersBefore)rollChanges(numbersBefore);
  if(page==='overview')requestAnimationFrame(()=>document.querySelectorAll('[data-scroll-target]').forEach(syncCarousel));
  for(const thumb of document.querySelectorAll('.rv-wk-thumb')){thumb.style.setProperty('--pos',thumb.dataset.from);requestAnimationFrame(()=>requestAnimationFrame(()=>thumb.style.setProperty('--pos',thumb.dataset.to)));}
  if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
@@ -1198,6 +1201,7 @@ function playerDialog(id) {
   modal(esc(player(id)),`<div class="premium-player-head" data-team="${esc(identity.abbr)}" style="--player-team:${esc(teamColor(identity.abbr))}"><span class="premium-player-photo">${identity.logo?`<img class="premium-player-logo" src="${esc(identity.logo)}" alt="" onerror="this.remove()">`:''}<span>${esc(initials)}</span>${jersey!=null&&info.position!=='DEF'?`<b class="rv-pf-num" aria-hidden="true">${esc(jersey)}</b>`:''}${photo?`<img src="${esc(photo)}"${photoAlt?` data-alt="${esc(photoAlt)}"`:''} alt="" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:''}</span><div><strong aria-label="${esc(player(id))}">${nameParts.first?`<small class="rv-pf-first">${esc(nameParts.first)}</small>`:''}${esc(nameParts.last)}</strong><small>${esc(info.position||'Position unavailable')} · ${esc(identity.name||'Free agent')} · ${owner?`Owned by ${esc(owner.manager)}`:'Available in this league'}</small>${info.injury_status?`<em>${esc(info.injury_status)}</em>`:''}</div></div><div class="premium-profile-tabs" role="tablist" aria-label="Player profile"><button role="tab" data-profile-tab="overview" aria-selected="true">Overview</button><button role="tab" data-profile-tab="markets" aria-selected="false">Markets</button><button role="tab" data-profile-tab="injury" aria-selected="false">Injury</button><button role="tab" data-profile-tab="logs" aria-selected="false">Game logs</button></div><section data-profile-panel="overview"><div class="premium-player-summary"><div><small>Recorded roster-week average <span class="rv-src sleeper">Sleeper</span></small><strong>${rows.length?f(mean(rows.map(g=>g.points))):'—'}</strong></div><div><small>League starts</small><strong>${rows.filter(g=>g.started).length}</strong></div><div><small>Current owner</small><strong>${owner?esc(owner.name):'Available'}</strong></div></div><p>Historical points use this league’s scoring. Missing weeks do not enter the average.</p>${spark(rows.map(g=>g.points),'var(--accent)',140,rows.map(g=>g.week))}</section><section data-profile-panel="markets" hidden><div id="premium-player-archive"><p>Loading eligible pregame market estimates…</p></div><button data-action="open-player-market" data-player-id="${esc(id)}">Explore player markets →</button></section><section data-profile-panel="injury" hidden><p><strong>Current Sleeper designation:</strong> ${esc(info.injury_status||info.status||'No designation reported')}</p><p>Practice history and availability probabilities are unavailable. RIVALRY does not infer them from an undated status.</p></section><section data-profile-panel="logs" hidden><div class="table-wrap"><table><thead><tr><th>Week</th><th>Roster</th><th>Actual points</th><th>Usage</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${g.week}</td><td>${esc(g.owner.manager)}</td><td>${f(g.points,2)}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div><p>Actual Sleeper points are shown. Historical pregame projections are not inferred.</p></section>`);
   document.querySelector('#dialog')?.classList.add('rv-player-dialog');
   sheetDrag(document.querySelector('#dialog'));
+  expandFromCard(document.querySelector('#dialog'));
   const archiveTarget=document.querySelector('#premium-player-archive'),leagueId=D.league.league_id,season=D.league.season,week=Math.max(1,asOf);
   void fetchProjectionArchive(leagueId,season,week).then(data=>{
     if(!archiveTarget?.isConnected)return;
@@ -1207,6 +1211,7 @@ function playerDialog(id) {
     archiveTarget.innerHTML=`<p>Week ${week} · Pregame estimates captured ${esc(new Date(row.created).toLocaleString())}. Historical estimates, not live quotes.</p><div class="premium-archive-stats">${Object.entries(row.expected||{}).filter(([key,val])=>Object.hasOwn(labels,key)&&Number.isFinite(val)).map(([key,val])=>`<div><small>${labels[key]}</small><strong>${f(val)}</strong><span>Projected mean</span></div>`).join('')||'<p>No supported statistical means.</p>'}</div>`;
   }).catch(error=>{if(archiveTarget?.isConnected)archiveTarget.innerHTML=`<p>Pregame projection archive unavailable: ${esc(error.message)}</p>`;});
 }
+installDialogMotion(document.querySelector("#dialog"));
 function sheetDrag(d) {
   if (!d.querySelector(".rv-grab")) d.insertAdjacentHTML("afterbegin", '<span class="rv-grab" aria-hidden="true"></span>');
   if (d._sheet) return;
@@ -1407,6 +1412,7 @@ document.addEventListener("click", async (e) => {
     const [w, m] = d.match.split(":").map(Number);
     matchupDialog(w, m);
   } else if (d.player) {
+    rememberOrigin(b.classList.contains("rv-player-card") ? b : null);
     playerDialog(d.player);
   } else if (d.labTeam) {
     selected = Number(d.labTeam);
@@ -1461,7 +1467,7 @@ document.addEventListener("click", async (e) => {
         break;
       }
       case "close":
-        $("#dialog").close();
+        if ($("#dialog").classList.contains("rv-player-dialog")) closeToCard($("#dialog")); else $("#dialog").close();
         break;
       case "refresh":
         await sync();

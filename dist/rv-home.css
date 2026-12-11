@@ -212,3 +212,9 @@
   .premium-context .premium-week-group .premium-sync{font-size:0!important;padding:0!important;width:34px;min-width:34px;justify-content:center}
   .premium-context .premium-week-group .premium-sync span{font-size:16px}
 }
+
+/* Motion */
+.rv-rolling{display:inline-grid!important;overflow:hidden;vertical-align:bottom}
+.rv-rolling>span{grid-area:1/1;display:block}
+.rv-player-dialog::backdrop{animation:rv-fade .3s var(--rv-ease-out)}
+@keyframes rv-fade{from{opacity:0}to{opacity:1}}
