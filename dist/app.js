@@ -1070,7 +1070,7 @@ function trades() {
             ? "OBSERVED REPLAY"
             : "PARTIAL EVIDENCE") +
           "</span></div><h2>" +
-          'Trade evidence' +
+          r.sides.map((side) => esc(name(side.id))).join(" ⇄ ") +
           '</h2><div class="trade-sides">' +
           r.sides
             .map(

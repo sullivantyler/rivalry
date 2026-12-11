@@ -881,3 +881,37 @@
   .screen-market .market-total{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}
   .screen-market .market-chevron{display:none}
 }
+/* ===== Home matchup: same card language as My roster / NFL slate ===== */
+.screen-overview .rv-matchup{padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+.screen-overview .rv-matchup>header{display:flex;align-items:center;margin:0 0 12px}
+.screen-overview .rv-matchup>header span{display:inline-flex;align-items:center;gap:8px;font:800 22px/1.1 var(--rv-f-display);font-variation-settings:"wdth" 90;letter-spacing:-.01em;color:var(--rv-ink-0);text-transform:none}
+.screen-overview .rv-matchup-body{width:100%;padding:22px 24px 18px;border:1px solid var(--rv-line);border-radius:var(--rv-r-card);background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2));box-shadow:0 18px 40px -26px #000;transition:border-color .2s,transform .2s}
+.screen-overview .rv-matchup-body:hover{border-color:var(--rv-line-2)}
+.screen-overview .rv-matchup-body>b,.screen-overview .rv-matchup-score b{font-size:clamp(40px,4vw,56px)}
+.screen-overview .rv-matchup-body>i{padding:4px 9px;border-radius:999px;border:1px solid var(--rv-line);background:#ffffff08;opacity:1;color:var(--rv-ink-2);font:700 10px var(--rv-f-ui);letter-spacing:.1em}
+.screen-overview .rv-matchup>p.rv-matchup-caption{margin:10px 0 0;font-size:12px;color:var(--rv-ink-2)}
+.screen-overview .rv-matchup .rv-projected-result,.screen-overview .rv-matchup details{margin-top:10px;padding:12px 16px;border:1px solid var(--rv-line);border-radius:16px;background:#ffffff05}
+.screen-overview .rv-statstrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 0;padding:0;border:0;background:none}
+.screen-overview .rv-statstrip>div{padding:14px 16px;border:1px solid var(--rv-line)!important;border-radius:var(--rv-r-card);background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.screen-overview .rv-statstrip dt{font:700 10px var(--rv-f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--rv-ink-2)}
+.screen-overview .rv-statstrip dd{margin:6px 0 0;font:800 26px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;color:var(--rv-ink-0)}
+@media(max-width:700px){.screen-overview .rv-statstrip{grid-template-columns:1fr 1fr}.screen-overview .rv-matchup-body{padding:18px 14px 14px}}
+/* ===== Global declutter + Apple-style type rhythm ===== */
+.premium-app main .notice{padding:0 4px;border:0;background:none;color:var(--rv-ink-2);font-size:12px;line-height:1.5;box-shadow:none}
+.premium-app main .notice::before{content:none}
+.premium-app main h1,.premium-app main h2{text-wrap:balance}
+.premium-app main p{text-wrap:pretty}
+.premium-app main .section-title h2,.premium-app main .panel>h2{font:800 22px/1.15 var(--rv-f-display);font-variation-settings:"wdth" 90;letter-spacing:-.01em}
+.premium-app main .eyebrow{font:700 10px var(--rv-f-ui);letter-spacing:.12em;color:var(--rv-ink-2)}
+/* weekly picker as a calm segmented strip */
+.screen-matchups .week-buttons{padding:4px;gap:2px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;max-width:100%}
+.screen-matchups .week-buttons button{min-height:32px;padding:0 12px;font-size:12px;flex:none}
+/* trade cards */
+.screen-trades .trade-sides .badge{opacity:.8}
+/* metric tiles everywhere: same stacked, spaced card */
+.premium-app main .metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.premium-app main .metric-grid .metric{display:grid;align-content:start;gap:6px;padding:14px 16px;border:1px solid var(--rv-line);border-radius:16px;background:#ffffff06}
+.premium-app main .metric-grid .metric>*{margin:0}
+.premium-app main .metric-grid .metric strong{font:800 30px/1 var(--rv-f-display);font-variation-settings:"wdth" 85}
+.premium-app main .metric-grid .metric .small-copy,.premium-app main .metric-grid .metric p{font-size:12px;color:var(--rv-ink-2)}
+.premium-app main .metric-grid .metric .text-button{justify-self:start;margin:0!important}

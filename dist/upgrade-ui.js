@@ -18,10 +18,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   let threshold = 30, bench = false, boomManager = 0, marketWeek = 0;
   const drafts = new Map(), markets = new Map();
   let replayPick = 0;
-  const table = (columns, rows) => '<div class="table-wrap"><table><thead><tr>' +
-    columns.map((column) => '<th scope="col">' + esc(column) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows.map((row) => '<tr>' +
-      row.map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const table = (columns, rows) => {
+    // Hide any data column that carries no information for every row (dashes, "Unavailable", zeros).
+    const blank = (cell) => /^\s*(—|– |Unavailable|Schedule unavailable|— \/ —|0|0\.0)?\s*$/.test(String(cell).replace(/<[^>]*>/g, ''));
+    const keep = columns.map((_, c) => c === 0 || rows.length < 2 || !rows.every((row) => blank(row[c])));
+    return '<div class="table-wrap"><table><thead><tr>' +
+      columns.filter((_, c) => keep[c]).map((column) => '<th scope="col">' + esc(column) + '</th>').join('') +
+      '</tr></thead><tbody>' + rows.map((row) => '<tr>' +
+        row.filter((_, c) => keep[c]).map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  };
   const playerLink = (id) => '<button class="text-button" data-player="' + esc(id) + '">' + esc(player(id)) + '</button>';
   const managerLink = (id) => {
     const { T } = getState();
@@ -163,15 +168,9 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const current = new Set(row.players.map((p) => p.id));
     const originalSet = new Set(original ?? []);
     return heading('Current Teams', 'Current roster and Week '+week+' availability, with recent observed scoring for context.', 'ROSTERS') +
-      panel('Roster strength', (() => {
-        const heads = ['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'];
-        const body = rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
-          f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)]);
-        // Drop columns that carry no information for any manager (all dashes).
-        const empty = (c) => body.every((row) => /^[—\s/]*$/.test(String(row[c])));
-        const keep = heads.map((_, c) => c === 0 || !empty(c));
-        return table(heads.filter((_, c) => keep[c]), body.map((row) => row.filter((_, c) => keep[c])));
-      })(),
+      panel('Roster strength', table(['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
+        rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
+          f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)])),
         '', 'Week '+week+' availability uses the NFL schedule and current Sleeper injury labels. Values summarize at least three recorded scores, including one in the past four weeks; they are not weekly player projections. Missing schedule, eligibility or scoring leaves the lineup unavailable. The score indices are not calibrated percentiles.') +
       panel('Lineup and depth', '<div class="panel-body controls"><label>Manager<select id="upgrade-manager">' + options(selected) + '</select></label></div>' +
         table(['Player', 'Position', 'Usage', 'Recent-score estimate', 'VORP', 'Week '+week+' availability'], [...row.players].sort((a, b) => Number(b.starting) - Number(a.starting))
