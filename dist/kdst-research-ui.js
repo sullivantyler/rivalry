@@ -2,6 +2,7 @@ import {kdstRows} from './kdst-ui.js';
 import {planningWeeks,personalizedKdstPlan} from './kdst-planner.js';
 import {teamIdentity,nflTeamCodes} from './nfl-teams.js';
 import {kickoffUtc} from './kdst-data.js';
+import {depthKickerForTeam} from './kdst-kickers.js';
 
 const n=value=>Number.isFinite(value)?value.toFixed(1):'—';
 const logo=team=>{const src=teamIdentity(team).logo;return src?`<img src="${src}" alt="" loading="lazy">`:'';};
@@ -29,11 +30,11 @@ export function renderKdstResearch({artifact,data,week,currentWeek,mode='mean',r
     const rows=order.map(team=>byTeam.get(team)||{team,position,week:active,unavailable:true,owners:[]}).filter(visible).sort((a,b)=>Number.isFinite(b[mode])-Number.isFinite(a[mode])||((b[mode]??-Infinity)-(a[mode]??-Infinity)));
     return rows.map(row=>{
       const locked=Number.isFinite(kickoffUtc(row))&&kickoffUtc(row)<=Date.now();
-      const actualK=row.position==='K'&&row.owners?.length===1?row.owners[0].name:null;
+      const depthK=row.position==='K'?depthKickerForTeam(artifact.kickerDepth,row.team):null;
       const label=row.unavailable?'Bye or no scheduled forecast':row.status==='unavailable'?row.reason:locked?'Game started · archived forecast':kind(row);
       const value=Number.isFinite(row[mode])?n(row[mode]):'—';
       const sleeper=sleeperValue(row);
-      return `<article class="kdst-row"><div class="kdst-team"><span class="kdst-badge">${logo(row.team)}</span><span><strong>${esc(teamName(row.team))}</strong><small>${row.unavailable?'No game forecast':`${esc(row.team)} vs ${esc(row.opponent)} · ${esc(label)}`}</small>${actualK?`<small>${esc(actualK)} · starter unverified</small>`:''}</span></div><div class="kdst-numbers"><small>${mode==='mean'?'Expected':mode==='floor'?'Conservative':'Upside'} supported pts</small><strong>${value}</strong>${Number.isFinite(row.floor)?`<span>${n(row.floor)}–${n(row.ceiling)} range</span>`:''}${sleeper!==null?`<span>Sleeper ${n(sleeper)} · standard</span>`:''}</div>${row.unavailable?'':`<details><summary>Forecast evidence</summary><p>${row.position==='DEF'?`Sacks ${n(row.stats.def_sacks)} · interceptions ${n(row.stats.def_interceptions)} · opponent points ${n(row.stats.pointsAllowed)}`:'Team field-goal and extra-point opportunities. Individual starter and workload remain unverified.'}</p><p>${esc(row.caveat)}${row.unsupported.length?' Unsupported scoring: '+esc(row.unsupported.join(', '))+'.':''}</p></details>`}</article>`;
+      return `<article class="kdst-row"><div class="kdst-team"><span class="kdst-badge">${logo(row.team)}</span><span><strong>${esc(teamName(row.team))}</strong><small>${row.unavailable?'No game forecast':`${esc(row.team)} vs ${esc(row.opponent)} · ${esc(label)}`}</small>${depthK?`<small>Depth chart: ${esc(depthK.name)} · ${depthK.stale?'older snapshot':'rank 1'} · ${esc(depthK.capturedAt.slice(0,10))}</small>`:row.position==='K'?'<small>Starting kicker not verified</small>':''}</span></div><div class="kdst-numbers"><small>${mode==='mean'?'Expected':mode==='floor'?'Conservative':'Upside'} supported pts</small><strong>${value}</strong>${Number.isFinite(row.floor)?`<span>${n(row.floor)}–${n(row.ceiling)} range</span>`:''}${sleeper!==null?`<span>Sleeper ${n(sleeper)} · standard</span>`:''}</div>${row.unavailable?'':`<details><summary>Forecast evidence</summary><p>${row.position==='DEF'?`Sacks ${n(row.stats.def_sacks)} · interceptions ${n(row.stats.def_interceptions)} · opponent points ${n(row.stats.pointsAllowed)}`:'Team field-goal and extra-point opportunities. Depth-chart rank does not confirm game-day active status or individual workload.'}</p><p>${esc(row.caveat)}${row.unsupported.length?' Unsupported scoring: '+esc(row.unsupported.join(', '))+'.':''}</p></details>`}</article>`;
     }).join('');
   };
   const weekly=(position)=>`<section><h3>${position==='DEF'?'All 32 defenses':'Team kicking opportunities'}</h3>${cards(position)||'<p>No teams match this filter.</p>'}</section>`;

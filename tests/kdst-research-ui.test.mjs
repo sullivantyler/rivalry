@@ -26,3 +26,10 @@ test('current-week Sleeper points stay separate from supported RIVALRY points',(
  const future=renderKdstResearch({artifact,data,week:15,currentWeek:14,selected:4,sleeperPack:{points:{CLE:8.8}},esc:String});
  assert.doesNotMatch(future,/Sleeper 8.8/);
 });
+test('dated depth-chart kicker identity is labeled separately from team opportunity',()=>{
+ const withDepth={...artifact,kickerDepth:{capturedAt:'2026-12-11T17:01:01Z',starters:[{team:'SF',name:'Eddy Pineiro',gsisId:'00-003',espnId:'123'}]}};
+ const html=renderKdstResearch({artifact:withDepth,data,week:15,currentWeek:15,selected:4,esc:String});
+ assert.match(html,/Depth chart: Eddy Pineiro/);
+ assert.match(html,/Team field-goal and extra-point opportunities/);
+ assert.match(html,/does not confirm game-day active status/);
+});

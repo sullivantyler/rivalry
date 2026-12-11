@@ -459,8 +459,11 @@ let kdstArtifact=null,kdstLoad=null,kdstFetchAt=0,kdstWeek=0,kdstMode='mean',kds
 function requestKdst(){
  if(kdstLoad||kdstArtifact&&Date.now()-kdstFetchAt<1800000)return;
  kdstFetchAt=Date.now();
- kdstLoad=fetch(`/data/kdst-model.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);return response.json()})
- .then(data=>{kdstArtifact=data;if(page==='kdst'||page==='overview')shell()})
+ kdstLoad=Promise.all([
+   fetch(`/data/kdst-model.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);return response.json()}),
+   fetch(`/data/kdst-kickers.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>response.ok?response.json():null).catch(()=>null)
+ ])
+ .then(([data,kickerDepth])=>{kdstArtifact={...data,kickerDepth};if(page==='kdst'||page==='overview')shell()})
  .catch(error=>{if(!kdstArtifact)kdstArtifact={error:error.message};if(page==='kdst')shell()})
  .finally(()=>{kdstLoad=null});
 }
