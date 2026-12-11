@@ -36,6 +36,7 @@ const rectOf = (el) => { const r = el.getBoundingClientRect(); return { top: r.t
 export function expandFromCard(dialog) {
   const card = origin?.el;
   origin = card ? { id: origin.id, el: card } : null;
+  return false; // opening is instant: no card-to-profile animation
   if (!card || !card.isConnected || calm()) return false;
   const box = dialog.getBoundingClientRect(), from = rectOf(card);
   if (!box.width || !box.height) return false;
@@ -53,6 +54,7 @@ function restoreCard(id) {
 /* Mobile bottom sheet: slide down and fade the backdrop, then close. Shared by drag-down, X and Esc. */
 export function closeSheet(dialog) {
   const done = () => { dialog.classList.remove("rv-sheet-out"); dialog.style.transition = ""; dialog.style.transform = ""; dialog.close(); restoreCard(origin?.id); origin = null; };
+  return done(); // closing is instant
   if (!dialog.open || calm() || !dialog.animate) return done();
   const m = /translateY\((-?[\d.]+)px\)/.exec(dialog.style.transform || "");
   const from = m ? Number(m[1]) : 0;
@@ -65,6 +67,7 @@ export function closeToCard(dialog) {
   const finish = () => { dialog.close(); dialog.style.opacity = ""; restoreCard(origin?.id); origin = null; };
   const card = origin && document.querySelector(`[data-player="${CSS.escape(origin.id || "")}"]`);
   if (dialog.open && !card && matchMedia("(max-width:700px)").matches) return closeSheet(dialog);
+  return finish(); // closing is instant
   if (!dialog.open || !card || calm()) return finish();
   const box = dialog.getBoundingClientRect(), from = rectOf(card);
   const a = dialog.animate([{ clipPath: `inset(0 0 0 0 round ${radius(dialog)}px)`, opacity: 1 }, { clipPath: inset(from, box), opacity: .5 }], { duration: 340, easing: EASE, fill: "forwards" });

@@ -182,3 +182,7 @@ svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}
 .rv-bars-avg{position:absolute;left:0;right:0;bottom:calc(18px + (100% - 18px) * var(--avg,0) / 100);border-top:1px dashed rgba(255,255,255,.28);pointer-events:none}
 @keyframes rv-bar-grow{from{transform:scaleY(0)}}
 @media(prefers-reduced-motion:reduce){.rv-bars-plot li i{animation:none}}
+/* Popups open and close instantly; the blurred backdrop was the main source of mobile lag */
+dialog,dialog[open],dialog::backdrop,.rv-player-dialog,.rv-player-dialog[open],.rv-player-dialog::backdrop{animation:none!important}
+dialog::backdrop,.rv-player-dialog::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(2,5,10,.82)!important;transition:none!important}
+.rv-player-dialog [data-profile-panel],.rv-game-dialog [data-profile-panel]{animation:none!important}
