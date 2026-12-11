@@ -22,7 +22,7 @@ export function espnIdsFromTable(csv) {
   return map;
 }
 export async function playerIdsAPI(request,ctx,fetcher=fetch) {
-  const cache=globalThis.caches?.default,key=new Request(new URL(request.url).origin+'/api/player-ids');
+  const cache=globalThis.caches?.default,key=new Request(new URL(request.url).origin+'/api/player-ids?map=v2');
   const hit=await cache?.match(key);if(hit)return hit;
   const [directory,table]=await Promise.allSettled([
     fetcher('https://api.sleeper.app/v1/players/nfl',{signal:AbortSignal.timeout(25000)}).then(r=>{if(!r.ok)throw Error('Sleeper returned '+r.status);return r.json()}),
