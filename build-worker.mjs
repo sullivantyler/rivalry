@@ -14,7 +14,7 @@ await collect(root);
 const scoringSource=(await readFile('dist/player-market-projection.js','utf8'))
   .replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'');
 const scoringBundle='const scoreMarketStats=(()=>{'+scoringSource+'\nreturn scoreMarketStats;})();';
-const modules=await Promise.all(['dist/adaptive.js','dist/nfl-teams.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/projection-accuracy.js','worker/live-games.js'].map(f=>readFile(f,'utf8')));
+const modules=await Promise.all(['dist/adaptive.js','dist/nfl-teams.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/projection-accuracy.js','worker/live-games.js','worker/player-ids.js'].map(f=>readFile(f,'utf8')));
 const bundle=scoringBundle+'\n'+modules.map(code=>code.replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env,ctx) {
@@ -26,6 +26,7 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
   if(pathname==='/api/market-accuracy/register') {try{return await registerProjectionLeague(request,env);}catch{return reply({error:'League registration is temporarily unavailable.'},503);}}
   if(pathname==='/api/game-lines' && request.method==='GET') {try{return await gameHistoryAPI(request,env);}catch{return reply({error:'Game line history is temporarily unavailable.'},503);}}
   if(pathname==='/api/game-weather' && request.method==='GET') {try{return await gameWeatherAPI(request,env);}catch{return Response.json({status:'unavailable',reason:'Weather is temporarily unavailable.'},{status:503});}}
+  if(pathname==='/api/player-ids' && request.method==='GET') {try{return await playerIdsAPI(request,ctx);}catch{return Response.json({error:'Player ids unavailable.'},{status:503});}}
   if(pathname==='/api/nfl-games' && request.method==='GET') {try{return await nflGamesAPI(request,ctx);}catch{return Response.json({error:'NFL game status unavailable.'},{status:503});}}
   if(pathname==='/api/market-history') {try{return await marketHistory(request,env,JSON.parse(assets['/data/exchange.json']));}catch{return reply({error:'Market history is temporarily unavailable.'},503);}}
   if(pathname==='/api/player-market-snapshot') {try{return await exchangeAPI(env);}catch{return reply({...JSON.parse(assets['/data/exchange.json']),cached:true,stale:true});}}

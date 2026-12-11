@@ -1270,6 +1270,7 @@ async function sync(id = primaryLeagueId || D.league.league_id,{quiet=false}={})
     primaryLeagueId = next.league.league_id;
     history = linked;
     D = next;
+    void backfillPlayerIds(D);
     archives.set(D.league.league_id, D);
     asOf = homeWeekPinned&&!changedLeague?Math.min(asOf,completed(next)):weekSelection.asOf;
     matchWeek = weekSelection.matchWeek;
@@ -1669,14 +1670,24 @@ window.addEventListener("keydown", (e) => {
 // Snapshot players omit espn_id/number; fetch them once so portraits and jersey numbers show on cold load.
 async function backfillPlayerIds(data) {
   try {
-    const ids = missingPortraitMetadataIds(data.players);
-    if (!ids.length) return;
-    const full = await get("players/nfl");
+    const ids = Object.keys(data.players || {});
+    if (!ids.length || ids.every((id) => data.players[id].espn_id)) return;
+    // Prefer our compact endpoint; fall back to Sleeper's full directory.
+    let map = null;
+    try {
+      const r = await fetch("/api/player-ids", { signal: AbortSignal.timeout(30000) });
+      if (r.ok) map = (await r.json()).players;
+    } catch {}
+    if (!map) {
+      const full = await get("players/nfl");
+      map = Object.fromEntries(Object.entries(full || {}).map(([id, p]) => [id, [p.espn_id ?? null, p.number ?? null]]));
+    }
     let changed = false;
     for (const id of ids) {
-      const src = full?.[id];
-      if (!src) continue;
-      for (const k of ["espn_id", "number"]) if (src[k] != null && data.players[id][k] == null) { data.players[id][k] = src[k]; changed = true; }
+      const [espn, number] = map?.[id] || [];
+      const p = data.players[id];
+      if (espn != null && p.espn_id == null) { p.espn_id = espn; changed = true; }
+      if (number != null && p.number == null) { p.number = number; changed = true; }
     }
     if (changed && D === data) shell();
   } catch {}
