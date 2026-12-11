@@ -1170,15 +1170,16 @@ function players() {
     notice(
       "Averages below are per recorded roster-week, including recorded zeros. They are not healthy per-game averages: historical bye and injury classifications are unavailable. Current injury labels come from the latest player snapshot.",
     ) +
-    `<div class="controls premium-player-filters"><label>Search<input class="search" id="player-search" value="${esc(search)}" placeholder="Search a player…" aria-label="Search players"></label><label>Position<select id="player-position"><option value="ALL">All positions</option>${['QB','RB','WR','TE','K','DEF'].map(pos=>`<option value="${pos}" ${playerPosition===pos?'selected':''}>${pos}</option>`).join('')}</select></label><label>NFL team<select id="player-nfl-team"><option value="ALL">All teams</option>${nflTeams.map(code=>`<option value="${esc(code)}" ${playerNflTeam===code?'selected':''}>${esc(teamIdentity(code).name)}</option>`).join('')}</select></label><label>Sort<select id="player-order"><option value="average" ${playerOrder==='average'?'selected':''}>Roster-week average</option><option value="peak" ${playerOrder==='peak'?'selected':''}>Highest week</option><option value="starts" ${playerOrder==='starts'?'selected':''}>Starts</option></select></label></div>${panel(
+    `<div class="controls premium-player-filters rv-ptoolbar"><label>Search<input class="search" id="player-search" value="${esc(search)}" placeholder="Search a player…" aria-label="Search players"></label><label>Position<select id="player-position"><option value="ALL">All positions</option>${['QB','RB','WR','TE','K','DEF'].map(pos=>`<option value="${pos}" ${playerPosition===pos?'selected':''}>${pos}</option>`).join('')}</select></label><label>NFL team<select id="player-nfl-team"><option value="ALL">All teams</option>${nflTeams.map(code=>`<option value="${esc(code)}" ${playerNflTeam===code?'selected':''}>${esc(teamIdentity(code).name)}</option>`).join('')}</select></label><label>Sort<select id="player-order"><option value="average" ${playerOrder==='average'?'selected':''}>Roster-week average</option><option value="peak" ${playerOrder==='peak'?'selected':''}>Highest week</option><option value="starts" ${playerOrder==='starts'?'selected':''}>Starts</option></select></label></div>${panel(
       "The player room",
-      `<div class="table-wrap" style="margin-top:20px"><table><thead><tr><th>Pos</th><th>Player</th><th>Current league owner</th><th>Roster-week avg</th><th>Peak</th><th>Deviation</th><th>Starts</th><th>Weeks</th></tr></thead><tbody>${rows
+      `<div class="rv-prooms"><div class="rv-prow rv-prow-head" aria-hidden="true"><span>Player</span><span>Owner</span><span>Roster-week avg</span><span>Peak</span><span>Dev.</span><span>Starts</span><span>Weeks</span></div>${rows
         .slice(0, 100)
-        .map(
-          (p) =>
-            `<tr><td>${esc(D.players?.[p.id]?.position || "?")}</td><td><button class="text-button" data-player="${esc(p.id)}">${esc(player(p.id))} ↗</button><span class="team-sub">${esc(D.players?.[p.id]?.team || "FA")} ${esc(D.players?.[p.id]?.injury_status || "")}</span></td><td>${esc(T.find(t=>t.players?.includes(p.id))?.name||'Available')}</td><td>${f(mean(p.values))}</td><td>${f(Math.max(...p.values))}</td><td>${f(sd(p.values))}</td><td>${p.starts}</td><td>${p.values.length}</td></tr>`,
-        )
-        .join("")}</tbody></table></div>`,
+        .map((p, i) => {
+          const info = D.players?.[p.id] || {}, pos = info.position || "?", avg = mean(p.values), top = Math.max(...rows.map((r) => mean(r.values)), 1);
+          const owner = T.find((t) => t.players?.includes(p.id))?.name || "Available";
+          return `<button class="rv-prow" data-player="${esc(p.id)}" data-pos="${esc(pos)}" aria-label="Open ${esc(player(p.id))} profile"><span class="rv-prow-id"><i class="rv-prow-rank">${i + 1}</i><b class="rv-prow-pos">${esc(pos)}</b><span><strong>${esc(player(p.id))}</strong><small>${esc(info.team || "FA")}${info.injury_status ? ` · <em>${esc(info.injury_status)}</em>` : ""}</small></span></span><span class="rv-prow-owner" data-l="Owner">${esc(owner)}</span><span class="rv-prow-avg" data-l="Avg"><b>${f(avg)}</b><i style="width:${Math.max(3, (Math.max(avg, 0) / top) * 100).toFixed(1)}%"></i></span><span data-l="Peak">${f(Math.max(...p.values))}</span><span data-l="Dev.">${f(sd(p.values))}</span><span data-l="Starts">${p.starts}</span><span data-l="Weeks">${p.values.length}</span></button>`;
+        })
+        .join("")}${rows.length ? "" : '<p class="rv-prow-empty">No players match these filters.</p>'}</div>`,
       "",
       "Shows up to 100 results. Select a player for week-by-week production, roster ownership, and start/bench usage.",
     )}`
@@ -1412,7 +1413,7 @@ document.addEventListener("click", async (e) => {
     const [w, m] = d.match.split(":").map(Number);
     matchupDialog(w, m);
   } else if (d.player) {
-    rememberOrigin(b.classList.contains("rv-player-card") ? b : null);
+    rememberOrigin(b.classList.contains("rv-player-card") || b.classList.contains("rv-prow") ? b : null);
     playerDialog(d.player);
   } else if (d.labTeam) {
     selected = Number(d.labTeam);
