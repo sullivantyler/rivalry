@@ -49,7 +49,7 @@ test('upcoming games display only valid league and week projections, including z
  const context={...c,state:()=>({...c.state(),D:upcoming,projectionPack:pack})};
  const html=rivalryHome(context);
  assert.match(html,/0\.0<\/b><em>Imported projected points/);
- assert.match(html,/Projected points<\/span>/);
+ assert.match(html,/Complete matchup projection unavailable/);
  assert.match(html,/Verified test source/);
  const wrongWeek=rivalryHome({...context,state:()=>({...context.state(),projectionPack:{...pack,week:3}})});
  assert.match(wrongWeek,/Projected points unavailable/);
@@ -61,7 +61,7 @@ test('Sleeper weekly player projections take priority and matchup totals use the
  upcoming.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:null},{roster_id:2,matchup_id:5,starters:[],points:null}]);
  const html=rivalryHome({...c,completed:()=>1,state:()=>({...c.state(),D:upcoming,sleeperPack:{season:2026,week:2,points:{'8155':18.4},label:'Sleeper PPR'},projectionPack:{league:'league-1',season:'2026',week:2,points:{'8155':5},source:'Imported'}})});
  assert.match(html,/18\.4<\/b><em>Sleeper projected points/);
- assert.match(html,/Sleeper PPR · complete lineups only/);
+ assert.match(html,/Sleeper PPR · one or more starters lack estimates/);
  assert.doesNotMatch(html,/5\.0<\/b><em>/);
  assert.match(html,/data-scroll-row="players"/);
  assert.match(html,/data-scroll-row="slate"/);
@@ -88,7 +88,30 @@ test('homepage labels the existing historical-score forecast separately from ros
  league.weeks=Array.from({length:4},(_,i)=>[{roster_id:1,matchup_id:i+1,points:110+i*2},{roster_id:2,matchup_id:i+1,points:101+i}]);
  league.weeks.push([{roster_id:1,matchup_id:5,points:null,starters:['8155']},{roster_id:2,matchup_id:5,points:null}]);
  const html=rivalryHome({...c,completed:()=>4,state:()=>({...c.state(),D:league,asOf:4,forecastModel:'adaptive'})});
- assert.match(html,/Historical-score chance/);
- assert.match(html,/score outlook · 4 prior weeks each · excludes current roster changes/);
+ assert.match(html,/Historical-score model/);
+ assert.match(html,/score outlook from 4 prior weeks each/);
  assert.match(html,/Projected points unavailable/);
+});
+test('complete Sleeper matchup projections lead the card and set evidence-based result tone',()=>{
+ const league=structuredClone(data);league.league.season='2026';league.state={season:'2026',week:2};
+ league.rosters.push({roster_id:2,starters:['9000']});league.players['9000']={full_name:'Opponent Back',position:'RB',team:'MIA'};
+ league.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:2.8},{roster_id:2,matchup_id:5,starters:['9000'],points:3.7}]);
+ const base={...c,completed:()=>1,state:()=>({...c.state(),D:league,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':18.4,'9000':10.1}}})};
+ const win=rivalryHome(base);
+ assert.match(win,/data-projection-tone="ahead"/);
+ assert.match(win,/18\.4<\/b><i>VS<\/i><b>10\.1/);
+ assert.match(win,/Projected lead \+8\.3 points/);
+ assert.match(win,/Live Sleeper points: 2\.8–3\.7/);
+ assert.doesNotMatch(win,/Historical-score chance/);
+ const close=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':12,'9000':10}}})});
+ assert.match(close,/data-projection-tone="close"/);
+ const behind=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':9,'9000':18}}})});
+ assert.match(behind,/data-projection-tone="behind"/);
+});
+test('the game browser includes the entire known slate',()=>{
+ const league=structuredClone(data);league.state={season:'2026',week:1};league.league.season='2026';
+ const marketGames=Array.from({length:8},(_,i)=>({week:1,away:['NYJ','MIA','BUF','KC','DET','GB','SF','LA'][i],home:'ATL',date:'2026-12-13',time:'13:00',total:40+i,spread:1,awayTotal:19+i,homeTotal:21}));
+ const html=rivalryHome({...c,state:()=>({...c.state(),D:league,marketGames})});
+ assert.equal((html.match(/class="rv-market-card"/g)||[]).length,8);
+ assert.match(html,/8 games/);
 });

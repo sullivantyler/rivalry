@@ -447,6 +447,7 @@ function shell(){
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
  if(page==='overview'){requestHomeMarkets(D.league.season);if(!homeWeekPinned&&nflWeek(D)>completed(D))requestSleeperProjection(D.league.season,nflWeek(D),D.league.scoring_settings);}
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
+ if(page==='overview')requestAnimationFrame(()=>document.querySelectorAll('[data-scroll-target]').forEach(syncCarousel));
  if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
  if(page==='overview') setFeedFilter('mine');
  for(const key of openGames)for(const node of document.querySelectorAll('.market-game'))if(node.dataset.gameKey===key)node.open=true;
@@ -475,9 +476,17 @@ function setFeedFilter(kind){
  empty.textContent=kind==='nfl'?'No verified NFL slate observations available.':kind==='mine'?'No recent verified events for this team.':'No verified league activity yet.';
  empty.hidden=!!feed.querySelector('[data-feed-kind]:not([hidden])');
 }
+function syncCarousel(row){
+ const controls=row.closest('.rv-carousel')?.querySelectorAll('[data-scroll-row]');
+ if(!controls?.length)return;
+ const overflow=row.scrollWidth-row.clientWidth;
+ controls[0].disabled=overflow<4||row.scrollLeft<4;
+ controls[1].disabled=overflow<4||row.scrollLeft>=overflow-4;
+}
+document.addEventListener('scroll',event=>{if(event.target?.matches?.('[data-scroll-target]'))syncCarousel(event.target)},true);
 document.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button)return;
- if(button.dataset.scrollRow){const row=document.querySelector(`[data-scroll-target="${button.dataset.scrollRow}"]`);if(row)row.scrollBy({left:Number(button.dataset.direction)*(row.querySelector('button')?.getBoundingClientRect().width||190)+Number(button.dataset.direction)*12,behavior:'smooth'});return;}
+ if(button.dataset.scrollRow){const row=document.querySelector(`[data-scroll-target="${button.dataset.scrollRow}"]`);if(row)row.scrollBy({left:Number(button.dataset.direction)*Math.max(150,row.clientWidth*.78),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}
  if(button.dataset.feedFilter){setFeedFilter(button.dataset.feedFilter);return;}
  if(button.dataset.action==='toggle-sidebar'){
    const app=document.querySelector('.premium-app');if(!app)return;

@@ -10,6 +10,7 @@ test('premium shell retains all working routes and read-only league controls',()
  const html=premiumShell(context(),'<p>Existing analytics</p>');
  for(const route of ['overview','matchups','standings','lab','players','market','roster','trades','history'])assert.match(html,new RegExp(`data-page="${route}"`));
  assert.match(html,/data-action="import"/);assert.match(html,/id="asof"/);assert.match(html,/data-action="refresh"/);
+ assert.match(html,/class="premium-week-group"/);
  assert.match(html,/Existing analytics/);assert.doesNotMatch(html,/data-page="draft"/);
 });
 test('home uses real scores and player points without inventing projections',()=>{
