@@ -139,7 +139,7 @@ test('live matchup shows updated estimate above actual scores when NFL game stat
  const html=rivalryHome({...c,completed:()=>1,state:()=>({...c.state(),D:league,liveGames,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':18.4,'9000':10.1}}})});
  assert.match(html,/Proj\. 8\.8<\/small><b>2\.8<\/b>/);
  assert.match(html,/Proj\. 10\.1<\/small><b>0\.0<\/b>/);
- assert.match(html,/RIVALRY live estimate · Sleeper points \+ remaining-game projections/);
+ assert.doesNotMatch(html,/RIVALRY live estimate · Sleeper points \+ remaining-game projections/);
  assert.doesNotMatch(html,/18\.4<\/small>/);
 });
 test('the game browser includes the entire known slate',()=>{
