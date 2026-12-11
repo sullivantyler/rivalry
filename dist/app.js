@@ -41,6 +41,7 @@ import {
   outcome,
   duel,
 } from "./analytics.js";
+import { gameDialogHtml } from "./rv-game.js";
 import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
 import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
 import { linkedSnapshots, historyCoverage, ownerMeetings } from './history-data.js';
@@ -1218,6 +1219,49 @@ function nextGameHtml(info) {
   const priced1 = Number.isFinite(game.total) || spread;
   return `<div class="rv-next"><small class="rv-k">Next game · Week ${week} ${priced1 ? '<span class="rv-src market">Market</span>' : ""}</small><div class="rv-next-vs">${opp.logo ? `<img src="${esc(opp.logo)}" alt="" onerror="this.remove()">` : ""}<span><strong>${home ? "vs" : "@"} ${esc(opp.name || oppAbbr)}</strong><small>${esc(when)}</small></span></div><dl class="rv-next-lines"><div><dt>Spread</dt><dd>${spread ? esc(spread) : "—"}</dd></div><div><dt>Total</dt><dd>${Number.isFinite(game.total) ? f(game.total) : "—"}</dd></div><div><dt>${esc(mine.abbr || abbr)} implied</dt><dd>${implied || "—"}</dd></div></dl>${priced1 ? "" : "<p>Betting lines are not posted yet.</p>"}</div>`;
 }
+function openGame(away, home, week, extra = "") {
+  const season = D.league.season;
+  const build = () => {
+    const cached = (homeMarketCache.get(season)?.games || []).find((g) => g.week === week && g.away === away && g.home === home);
+    const game = cached || { away, home, week, season };
+    const averages = new Map();
+    for (const t of T) for (const g of t.games) for (const [pid, pts] of Object.entries(g.raw.players_points || {})) { const a = averages.get(pid) || []; a.push(Number(pts)); averages.set(pid, a); }
+    for (const [pid, a] of averages) averages.set(pid, mean(a));
+    const spack = sleeperProjectionCache.get(`${season}:${week}:${D.league.scoring_settings?.rec}`)?.pack;
+    const projections = spack && Number(spack.week) === week && Object.keys(spack.points || {}).length ? spack.points : projectionPack && Number(projectionPack.week) === week ? projectionPack.points : null;
+    return gameDialogHtml({ game, week, esc, f, pct, identity: teamIdentity, color: teamColor, selected, projections, hasProjections: !!projections, averages, D, T, player, extra });
+  };
+  modal("NFL game", build());
+  const d = $("#dialog");
+  d.classList.add("rv-player-dialog", "rv-game-dialog");
+  d.dataset.pid = "";
+  sheetDrag(d);
+  const need = !homeMarketCache.get(season)?.games || !sleeperProjectionCache.get(`${season}:${week}:${D.league.scoring_settings?.rec}`)?.pack;
+  if (need) {
+    if (!homeMarketCache.get(season)?.games) requestHomeMarkets(season);
+    requestSleeperProjection(season, week, D.league.scoring_settings);
+    let tries = 0;
+    const tick = setInterval(() => {
+      if (!d.open || !d.classList.contains("rv-game-dialog") || ++tries > 14) return clearInterval(tick);
+      const ready = homeMarketCache.get(season)?.games && sleeperProjectionCache.get(`${season}:${week}:${D.league.scoring_settings?.rec}`)?.pack;
+      if (!ready && tries < 14) return;
+      clearInterval(tick);
+      const tab = d.querySelector('[data-profile-tab][aria-selected="true"]')?.dataset.profileTab;
+      const close = d.querySelector(".close")?.outerHTML || "";
+      d.innerHTML = `<button class="close" data-action="close" aria-label="Close dialog">✕</button><h2>NFL game</h2>${build()}`;
+      sheetDrag(d);
+      if (tab && tab !== "overview") d.querySelector(`[data-profile-tab="${tab}"]`)?.click();
+    }, 600);
+  }
+}
+document.addEventListener("click", (e) => {
+  const sum = e.target.closest("details.market-game > summary");
+  if (!sum || sum.closest(".rv-gd-more") || !D) return;
+  const det = sum.parentElement, [wk, away, home] = String(det.dataset.gameKey || "").split("-");
+  if (!away || !home) return;
+  e.preventDefault();
+  openGame(away, home, Number(wk), det.querySelector(".market-game-details")?.innerHTML || "");
+}, true);
 function playerDialog(id, nav = false) {
   const info = D.players?.[id] || {},
     owner = T.find((t) => t.players?.includes(id)),
@@ -1472,6 +1516,9 @@ document.addEventListener("click", async (e) => {
   } else if (d.match) {
     const [w, m] = d.match.split(":").map(Number);
     matchupDialog(w, m);
+  } else if (d.game) {
+    const [away, home, wk] = d.game.split(":");
+    openGame(away, home, Number(wk));
   } else if (d.playerNav) {
     stepPlayer(Number(d.playerNav));
   } else if (d.player) {
