@@ -2,7 +2,7 @@
 export function installLiveMatchups(context) {
   class LiveMatchups extends HTMLElement {
     connectedCallback() {
-      this.innerHTML='<p>Checking the current Sleeper scoreboard...</p>';
+      this.innerHTML='';
       this.refresh();
       this.timer=setInterval(()=>{if(!document.hidden)this.refresh();},45000);
     }
@@ -30,7 +30,7 @@ export function installLiveMatchups(context) {
           return '<article>'+line(a)+line(b)+outlook+'</article>';
         }).join('')+'</div>'+(race?'<details open><summary>Projected standings and playoff race</summary><div class="table-wrap"><table><thead><tr><th>Manager</th><th>Expected rank</th><th>Playoffs before</th><th>Playoffs now</th><th>Title now</th></tr></thead><tbody>'+
           [...race.live].sort((a,b)=>a.expectedSeed-b.expectedSeed).map(r=>'<tr><td>'+esc(name(r.id))+'</td><td>'+r.expectedSeed.toFixed(1)+'</td><td>'+pct(race.base.find(b=>b.id===r.id).odds)+'</td><td>'+pct(r.odds)+'</td><td>'+pct(r.champion/r.n)+'</td></tr>').join('')+'</tbody></table></div><p>1,000 season paths. Each starter keeps the points already scored. Historical scoring supplies remaining production, scaled by the NFL game clock. Possession, overtime extensions and last-minute role changes add uncertainty.</p></details>':'<p>Live playoff estimates need supported seeding, NFL clocks and sufficient lineup scoring history for every team.</p>')+'</div></section>';
-      }catch{if(this.isConnected)this.insertAdjacentHTML('beforeend','<p>Live refresh unavailable. Check the timestamp on any displayed scores.</p>');}
+      }catch{if(this.isConnected)this.innerHTML='<p class="rv-live-note">Live refresh unavailable right now. Scores below are the last ones Sleeper returned.</p>';}
       finally{this.pending=false;}
     }
   }
