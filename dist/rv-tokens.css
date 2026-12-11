@@ -1,0 +1,20 @@
+/* RIVALRY design tokens. See DESIGN_SYSTEM.md. Prefixed --rv- so they coexist with the legacy stylesheets. */
+:root{
+  --rv-bg-0:#06080d;--rv-bg-1:#0a0e15;--rv-bg-2:#10161f;--rv-bg-3:#18202c;
+  --rv-ink-0:#f3f6fb;--rv-ink-1:#b4bfd0;--rv-ink-2:#7b879a;--rv-ink-3:#4d586a;
+  --rv-line:rgba(190,215,255,.09);--rv-line-2:rgba(190,215,255,.16);
+  --rv-ice:#8ed4ff;--rv-good:#7fe3b4;--rv-warn:#f3c673;--rv-bad:#ff8f8f;
+  --rv-src-market:#8ed4ff;--rv-src-sleeper:#a6b2c4;--rv-src-model:#e8cf94;
+  --rv-f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --rv-f-ui:"Geist",-apple-system,"SF Pro Text",system-ui,sans-serif;
+  --rv-r-card:22px;--rv-r-panel:30px;
+  --rv-spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);
+  --rv-ease-out:cubic-bezier(.2,.8,.2,1);
+}
+/* Provenance badge: shape and label carry the meaning, colour only reinforces it. */
+.rv-src{display:inline-flex;align-items:center;gap:5px;font:600 10px/1 var(--rv-f-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--c);white-space:nowrap}
+.rv-src::before{content:"";width:7px;height:7px;flex:none;background:var(--c)}
+.rv-src.market{--c:var(--rv-src-market)}.rv-src.market::before{border-radius:1px}
+.rv-src.sleeper{--c:var(--rv-src-sleeper)}.rv-src.sleeper::before{border-radius:50%;background:none;border:1.5px solid var(--c)}
+.rv-src.model{--c:var(--rv-src-model)}.rv-src.model::before{transform:rotate(45deg);background:none;border:1.5px dashed var(--c)}
+.rv-xp{font:600 9.5px/1 var(--rv-f-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--rv-src-model);border:1px dashed rgba(232,207,148,.5);border-radius:5px;padding:2px 5px}

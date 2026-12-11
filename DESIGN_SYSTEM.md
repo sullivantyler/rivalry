@@ -1,0 +1,119 @@
+# RIVALRY design system
+
+Owner: frontend. Backend, models and data contracts belong to the Codex track. This file is the contract between the two: anything visual follows it, anything analytical is passed in as data.
+
+Reference implementation: `design/prototype/index.html` (single file, no build, open it in Chrome). Every token, component and rule below exists there and can be lifted into `dist/`.
+
+## 1. Principles
+
+1. **Content is the surface, glass is the control.** Cards, tables and charts sit directly on the graphite page. Glass is only for things that float above content: navigation, segmented selectors, scroll controls, popovers, tooltips, tab bars, close buttons.
+2. **Planes and hairlines, not boxes.** Group with space and a 1px `--line`. A bordered rounded rectangle needs a reason. The only recurring "object" in the product is the player card.
+3. **Every number states its source.** See section 3. Nothing unverified looks verified.
+4. **Motion confirms, never decorates.** Respond on pointer-down, animate with interruptible springs, and never delay content to play an animation.
+5. **Mobile is a product, not a breakpoint.** Sheets, floating tab bar, safe areas, thumb reach.
+
+## 2. Tokens
+
+Defined in `:root` of the prototype. Use the names, not the hex values.
+
+| Role | Token | Value |
+|---|---|---|
+| Page | `--bg-0 … --bg-3` | `#06080d`, `#0a0e15`, `#10161f`, `#18202c` |
+| Text | `--ink-0 … --ink-3` | primary, secondary, tertiary, disabled |
+| Hairline | `--line`, `--line-2` | 9% and 16% ice-white |
+| Accent | `--ice` | `#8ed4ff`. One accent. Used for selection, links, live emphasis, market data. |
+| Semantic | `--good --warn --bad` | status only, never decoration |
+| Provenance | `--src-market --src-sleeper --src-model` | see section 3 |
+| Display type | `--f-display` | Archivo (variable width). Names, scores, big figures. Use `font-variation-settings:"wdth" 78–100`, tabular numerals. |
+| UI type | `--f-ui` | Geist |
+| Radius | `--r-card:22px --r-panel:30px` | pills use 999px |
+| Spring | `--spring` | CSS `linear()` spring for press and hover |
+
+**Team colour.** Each NFL team has one display tint (`TEAM[abbr].c`) tuned to read on graphite, not the official hex. Team colour appears only inside a player card, the profile hero and logos. It never colours UI chrome.
+
+**Type scale.** 12 / 13 / 15 (body) / 19 / 22 (section) / 25–30 (figures) / 38 (greeting) / 64–68 (score, profile name).
+
+## 3. Provenance (non-negotiable)
+
+Three kinds of numbers exist. They are always labelled with the `.src` badge and never share a colour or shape.
+
+| Source | Badge | Shape | Meaning |
+|---|---|---|---|
+| Market | `<span class="src market">` | solid square, ice | Observed from sportsbooks: lines, totals, props, implied totals. |
+| Sleeper | `.src.sleeper` | hollow ring, grey | Sleeper scoring and Sleeper projections. |
+| RIVALRY model | `.src.model` | dashed diamond, sand | Independent predictions. Always paired with `.xp` (Experimental) until an accuracy record exists. |
+
+Rules: shape and label carry the meaning, colour only reinforces it (colour-blind safe). A model number is never the largest element in a row that also holds a market or Sleeper number. When a model has no published accuracy, say so in text beside the number. Charts use the same marks: ring = Sleeper, square = market, dashed diamond = model.
+
+## 4. Liquid Glass
+
+Class `.glass`, plus `data-lens` where refraction is wanted.
+
+Layers, bottom to top:
+1. Backdrop: `blur(20px) saturate(1.8) brightness(1.08)` over a 34% graphite tint.
+2. Refraction (Chromium only, `data-lens`): `lensFilter(w,h,r,bezel,px)` paints a displacement map on a canvas for the element's exact rounded rectangle and feeds it to `feDisplacementMap` through `backdrop-filter:url(#…)`. Content bends along the rim as it slides underneath. Rebuilt by `ResizeObserver`, cached by size. Other engines keep layers 1, 3, 4.
+3. Rim: 1px gradient border (bright top-left, ice bottom-right) via masked `::before`, plus an inner top highlight.
+4. Specular: `::after` radial highlight that follows the pointer (`--mx/--my`).
+
+Use glass for: top bar pills, week selector, segmented controls, tab bar, scroll buttons, popovers, chart tooltips, close buttons.
+Never for: cards, rows, table bodies, hero, feed items.
+Always provide the fallback: `prefers-reduced-transparency` swaps to a solid `#1a2432`. Text on glass must keep 4.5:1 against the lightest thing that can pass beneath it; the tint and blur are what guarantee this, so do not lower them to show off refraction.
+
+## 5. Motion
+
+- `Spring(value, {k, c})` is the only animation primitive for position, size and shape. It is interruptible (re-targeting keeps velocity) and accepts a hand-off velocity from a gesture.
+- Defaults: UI thumb `k260 c22` (slight overshoot, stretches with velocity), sheet `k190 c25`, drag-dismiss `k300 c30`.
+- CSS transitions use `var(--spring)` for press and hover (`:active` scales to .96–.97, applied on pointer-down, not on release).
+- Shared element: the card's stage (portrait and logo) flies to the profile hero by transform only; the panel reveals through an animated `clip-path` from the card's rectangle. A clone of the card (`#ghost`) cross-fades out over the first 25% so there is no pop.
+- Live data change: number rolls (`.roll`), the card gets a one-shot ice inset flash (`.flash`), the score gets a soft bloom (`.bump`), the feed gets a new item. No sound, no shake.
+- Loading uses `.sk` skeletons on the real elements, so layout does not shift. Never delay data to show them.
+- `prefers-reduced-motion`: `Spring` jumps to its target and CSS durations collapse.
+
+## 6. Components
+
+| Component | Where | Contract |
+|---|---|---|
+| `seg(host, [[value,label]…], value, onChange)` | week selector, feed tabs, profile tabs, mobile tab bar | Glass pill with a spring thumb. Labels may be HTML. |
+| `card(player)` | lineup | 176×262. Team gradient, logo at 30% bleeding off the top-right, jersey number at 10%, portrait cutout bottom-anchored with a fade into the name plate, first name small over a condensed uppercase surname, opponent and kickoff or clock, points (live/final) or projection (scheduled, dimmed). Injury chip top-right. |
+| `stage(player)` | card and profile | Logo, number, portrait. Same markup at both sizes so it can be shared between them. |
+| Profile panel | `openProfile(id, cardEl)` | Desktop: centred 1180px panel. Mobile: full-height bottom sheet with drag-to-dismiss and velocity hand-off. |
+| `RIVALRY.registerPanel(id, label, (player, data) => html)` | profile tabs | Adds a tab. Panels get the shared tab bar, `.blk` sections, `.src` badges, `.stat-note`. Waiver/FAAB, trade value, injury intelligence and playoff outlook plug in here. |
+| `three(player, data)` | projection sources | One number line comparing Sleeper, market-implied and model values with the historical p10–p90 band. Reuse for D/ST and kicker weekly projections. |
+| `scrub(host, n, xAt, yAt, tipFn)` | every chart | Pointer scrubbing, snap-to-point, glass tooltip. Works on touch with `touch-action:pan-y`. |
+| `drawTrend`, `drawMove`, `drawWP` | charts | Reference implementations: bars with projection rings, stepped line with reference line, area with live end-point. |
+| `.fitem` | feed | Icon, source badge, time, one sentence, optional action. `.pri` marks the single thing that needs attention. |
+| `.vit` / `.grid4` | stats | Label above, figure below, hairline dividers. No boxes. |
+| `.stat-note` | explanations | Quiet inset for methodology and caveats. |
+| `.pop` | popovers, search | Glass sheet anchored to its trigger. |
+
+### Planned features mapped to existing parts
+
+- **D/ST and kicker rankings:** list of `.game`-style rows with a `three()` strip per row, expandable `.stat-note` for the explanation, floor/median/ceiling from p10/p50/p90.
+- **Playoff planner heatmap:** new `heat()` component using the team tint scale and the same `scrub()` tooltip. Confidence shown with the `.xp` badge and a width-encoded band, not opacity alone.
+- **Historical model accuracy:** a `drawTrend` variant, placed in the Markets tab and in the model popover.
+- **Waiver/FAAB, trades, simulations:** register as profile panels and as feed item types. No new navigation chrome.
+
+## 7. Layout
+
+- Desktop ≥1041px: 232px rail, content column, 340px intelligence column. The top bar floats (sticky, gradient scrim at 50% so content visibly passes beneath the glass).
+- Mobile ≤1040px: floating glass tab bar, compact header, single column, 16px gutters, `env(safe-area-inset-*)` on top bar, tab bar and sheet.
+- Horizontal scrollers: native scroll with snap, floating glass buttons that appear only when scrolling is possible in that direction, edge fades, mouse drag with inertia.
+- Touch targets ≥44px. Cards are tap targets of 164×248.
+
+## 8. Data contract for the frontend
+
+The prototype's `PL`, `GAMES`, `STAND`, `FEED` are illustrative fixtures and must never ship. Production binds the same shapes to existing API data:
+
+- Player: `id, first, last, pos, team, num, espn_id, slot, injury, status(live|final|sched), pts, proj, clock/kickoff, opp, home`
+- Game: `away, home, spread, favourite, total, kickoff, live clock`. Implied team totals are derived from spread and total, not stored.
+- Profile: weekly points with Sleeper projection, percentiles, prop lines with history, injury report and practice log, game log.
+- Provenance is a required field on every figure the UI renders.
+
+**Portraits.** Today `headshotUrl()` returns Sleeper `thumb/{id}.jpg`, a small square JPEG with a background; it cannot be cut out. Use the transparent PNG `https://a.espncdn.com/i/headshots/nfl/players/full/{espn_id}.png`, with `espn_id` taken from the Sleeper player record. Keep the silhouette stand-in for missing images (the prototype swaps it out on `load`). Defence cards use the team logo as the portrait.
+
+## 9. Working agreement
+
+- Frontend work lives on `frontend/*` branches and touches `dist/*.css`, markup and presentational JS only. It does not edit predictive code, `worker/`, `drizzle/`, API shapes or `AGENTS.md`.
+- New UI reads existing API output. If it needs a field that does not exist, ask for it; do not compute it in the UI.
+- Verify by rendering (Playwright screenshots at 1440×900 and 390×844) before and after every UI change.
+- When the design system changes, change this file in the same commit.
