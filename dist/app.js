@@ -2206,7 +2206,7 @@ function archivePanel() {
 function exchangeDialog() {
   modal(
     "The roster-fit experiment.",
-    '<p>Explore a hypothetical exchange without submitting a trade. Player values are the mean of their last three recorded roster-week scores through the selected week, including zeros. These are descriptive inputs, not projections or market values. Current rosters are used.</p><div class="controls"><label>First manager<select id="exchange-a">' +
+    '<p>Explore a hypothetical exchange without submitting a trade. Each player is valued at their average over their last three recorded weeks (a week they scored nothing counts as 0). This is a look back at past scoring, not a projection or a market value. It uses today’s rosters.</p><div class="controls"><label>First manager<select id="exchange-a">' +
       options(selected) +
       '</select></label><label>Second manager<select id="exchange-b">' +
       options(other) +

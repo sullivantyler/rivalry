@@ -72,3 +72,45 @@ svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}
 @media(prefers-reduced-transparency:reduce){
   .premium-sidebar,.premium-search,.premium-top-actions button,.premium-week-glass,.rv-lab-tabs,.rv-viewing,.mobile-dock,.rv-chart-tooltip{-webkit-backdrop-filter:none;backdrop-filter:none;background:#18212d}
 }
+/* Standings: the manager name already opens the profile, so the per-row View button is redundant */
+.premium-app main .league-ladder li>button[aria-label^="Open"]{display:none!important}
+@media(min-width:1101px){.premium-app main .league-ladder li{grid-template-columns:34px minmax(190px,1fr) minmax(220px,1fr) 110px}}
+/* "A season in scores": the chart already prints first/last week; keep only the summary line */
+.chart-labels span:first-child,.chart-labels span:last-child{display:none}
+.chart-labels{justify-content:center}
+/* Markets slate: two-up cards, day filters, your-starter chips */
+.market-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.market-filter{position:relative;cursor:pointer}
+.market-filter input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.market-filter span{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--rv-line-2,#2c3a4a);background:var(--rv-bg-2,#101a26);color:var(--rv-ink-1,#b9c8d8);font:600 13px var(--rv-f-ui,inherit);transition:background .2s,color .2s,border-color .2s}
+.market-filter input:checked+span{background:var(--rv-ice,#8ed4ff);border-color:var(--rv-ice,#8ed4ff);color:#06121c}
+.market-filter input:focus-visible+span{outline:2px solid var(--rv-ice,#8ed4ff);outline-offset:2px}
+.market-filters:has(input[value=mine]:checked)~.panel .market-game:not([data-mine="1"]){display:none}
+.market-filters:has(input[value=Thu]:checked)~.panel .market-game:not([data-day=Thu]),
+.market-filters:has(input[value=Fri]:checked)~.panel .market-game:not([data-day=Fri]),
+.market-filters:has(input[value=Sat]:checked)~.panel .market-game:not([data-day=Sat]),
+.market-filters:has(input[value=Sun]:checked)~.panel .market-game:not([data-day=Sun]),
+.market-filters:has(input[value=Mon]:checked)~.panel .market-game:not([data-day=Mon]),
+.market-filters:has(input[value=Tue]:checked)~.panel .market-game:not([data-day=Tue]),
+.market-filters:has(input[value=Wed]:checked)~.panel .market-game:not([data-day=Wed]){display:none}
+.market-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.market-chips:empty{display:none}
+.market-mine,.market-flag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font:700 10px var(--rv-f-ui,inherit);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.market-mine{background:rgba(142,212,255,.16);color:var(--rv-ice,#8ed4ff)}
+.market-flag.hi{background:rgba(255,196,92,.14);color:#ffc45c}
+.market-flag.lo{background:rgba(160,175,195,.14);color:#a9b7c8}
+@media(min-width:1100px){
+  .premium-app main.screen-market .market-slate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+  .premium-app main.screen-market .market-game{width:auto;min-width:0}
+  .screen-market .market-game>summary{grid-template-columns:minmax(0,1fr) auto 20px;gap:10px 12px;padding:16px 18px}
+  .screen-market .market-game-date{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  .screen-market .market-game-date .market-chips{margin:0 0 0 auto}
+  .screen-market .market-matchup{grid-column:1;gap:8px}
+  .screen-market .market-game[open]{grid-column:1/-1}
+  .screen-market .market-game>summary .market-team{gap:8px;min-width:0}
+  .screen-market .market-game>summary .market-logo{width:34px;height:34px;flex:none}
+  .screen-market .market-game>summary .market-team strong{font-size:13px;line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:none}
+  .screen-market .market-game>summary .market-final-score{font-size:12px}
+  .screen-market .market-game>summary .market-matchup{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+}
+@media(max-width:800px){.screen-market .market-game-date{flex-wrap:wrap}.screen-market .market-game-date .market-chips{flex-basis:100%;margin:2px 0 0}}
