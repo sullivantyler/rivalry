@@ -778,7 +778,18 @@ installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
 function matchups() {
   const archive = `<div class="section-title rv-mu-title"><div><h2>Week ${matchWeek} matchups</h2><span class="eyebrow">${matchWeek <= completed(D) ? "FINAL SCORES" : "LIVE / SCHEDULED"}</span></div>${matchWeek !== nflWeek(D) ? '<button class="rv-mu-return" data-action="current-week">Current week ↗</button>' : ""}</div><div class="week-buttons rv-weeks">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="rv-mc-grid">${pairs(D.weeks[matchWeek - 1] || []).map((p) => matchCard(p, matchWeek)).join("")}</div>`;
   return (
-    heading("Where the week is decided.", "Open any matchup to trace the result to individual player contributions.") +
+    (() => {
+      const wk = D.weeks[matchWeek - 1] ?? [];
+      const prs = pairs(wk).filter((x) => x[0] && x[1]);
+      const sc = (r) => Number(r.points ?? 0);
+      const played = prs.filter((x) => sc(x[0]) + sc(x[1]) > 0);
+      const tile = (k, v, sub) => `<div><small>${k}</small><strong>${v}</strong><span>${sub}</span></div>`;
+      const high = [...wk].sort((x, y) => sc(y) - sc(x))[0];
+      const close = [...played].sort((x, y) => Math.abs(sc(x[0]) - sc(x[1])) - Math.abs(sc(y[0]) - sc(y[1])))[0];
+      const blow = [...played].sort((x, y) => Math.abs(sc(y[0]) - sc(y[1])) - Math.abs(sc(x[0]) - sc(x[1])))[0];
+      const nm = (r) => esc(team(r.roster_id)?.manager ?? name(r.roster_id));
+      return `<header class="rv-lh rv-mu-hero"><div class="rv-lh-top"><div><p class="rv-lh-k">MATCHUPS · WEEK ${matchWeek}</p><h1>Where the week is decided.</h1><p class="rv-lh-sub">Open any matchup to trace the result to individual players.</p></div></div><div class="rv-lh-tiles">${tile("Matchups", prs.length, matchWeek <= completed(D) ? "final" : "live or scheduled")}${tile("Top score", high && sc(high) ? f(sc(high), 1) : "—", high && sc(high) ? nm(high) : "no scores yet")}${tile("Closest", close ? f(Math.abs(sc(close[0]) - sc(close[1])), 1) : "—", close ? nm(close[0]) + " v " + nm(close[1]) : "no scores yet")}${tile("Biggest margin", blow ? f(Math.abs(sc(blow[0]) - sc(blow[1])), 1) : "—", blow ? nm(sc(blow[0]) > sc(blow[1]) ? blow[0] : blow[1]) : "no scores yet")}</div></header>`;
+    })() +
     archive +
     "<live-matchups></live-matchups>"
   );
