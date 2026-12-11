@@ -114,10 +114,14 @@ test('complete Sleeper matchup projections lead the card and set evidence-based 
  const base={...c,completed:()=>1,state:()=>({...c.state(),D:league,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':18.4,'9000':10.1}}})};
  const win=rivalryHome(base);
  assert.match(win,/data-projection-tone="ahead"/);
- assert.match(win,/18\.4<\/b><i>VS<\/i><b>10\.1/);
+ assert.match(win,/rv-matchup-score"><small>Proj\. 18\.4<\/small><b>2\.8<\/b><\/span><i>VS<\/i><span class="rv-matchup-score"><small>Proj\. 10\.1<\/small><b>3\.7<\/b>/);
  assert.match(win,/Projected lead \+8\.3 points/);
- assert.match(win,/Live Sleeper points: 2\.8–3\.7/);
+ assert.match(win,/Live Sleeper points · Proj\. from Sleeper PPR/);
  assert.doesNotMatch(win,/Historical-score chance/);
+ const pregame=structuredClone(league);pregame.weeks[1].forEach(row=>row.points=null);
+ const before=rivalryHome({...base,state:()=>({...base.state(),D:pregame})});
+ assert.match(before,/18\.4<\/b><i>VS<\/i><b>10\.1/);
+ assert.doesNotMatch(before,/rv-matchup-score/);
  const close=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':12,'9000':10}}})});
  assert.match(close,/data-projection-tone="close"/);
  const behind=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':9,'9000':18}}})});
