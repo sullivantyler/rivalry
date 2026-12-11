@@ -8,7 +8,7 @@ const backtest=backtestKdst(data.games,model,2025,2025);
 const promoted=Object.fromEntries(Object.entries(backtest).map(([stat,result])=>[stat,result.model.rmse<result.baseline.rmse?'rolling':'baseline']));
 // Rankings never use a fitted component that failed its held-out baseline.
 for(const [stat,choice] of Object.entries(promoted))if(choice==='baseline')model.models[stat].weights=[1,0,0];
-const upcoming=data.upcoming.filter(game=>game.week>=15&&game.week<=17&&!game.final&&kickoffUtc(game)>Date.now());
+const upcoming=data.upcoming.filter(game=>!game.final&&kickoffUtc(game)>Date.now());
 const projections=upcoming.flatMap(game=>[game.away,game.home].map(team=>({...projectKdst(game,team,data.games,model),date:game.date,time:game.time,home:game.home,away:game.away})));
 const residuals=residualKdst(data.games,model,2025);
 const finalTest=backtestKdst(data.games,model,2026,2026);

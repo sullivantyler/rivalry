@@ -3,6 +3,7 @@ const quantile=(values,q)=>{const index=(values.length-1)*q,low=Math.floor(index
 export function forecastKdst(projection,residuals,scoring,position){
   const reference=scoreKdst(projection.stats,scoring,position);
   if(!residuals?.length)return {...reference,status:'unavailable',reason:'No held-out residual distribution is available.'};
+  if(reference.missing.length)return {...reference,mean:null,median:null,floor:null,ceiling:null,status:'unavailable',reason:`Missing required source statistics: ${reference.missing.join(', ')}.`};
   const samples=residuals.map(row=>{
     const stats={};for(const [field,mean] of Object.entries(projection.stats))stats[field]=Number.isFinite(mean)&&Number.isFinite(row[field])?Math.max(0,Math.round(mean+row[field])):null;
     return scoreKdst(stats,scoring,position).points;

@@ -11,9 +11,12 @@ function activeRules(settings){
 }
 function tier(points,prefix,value){
   if(!Number.isFinite(value))return {points:0,missing:true};
+  // Projection means can be fractional even though game totals are integers.
+  // Round only for the coverage check; sampled outcomes are scored separately.
+  const count=Math.round(value);
   const bins=prefix==='pts_allow'?[[0,0,'0'],[1,6,'1_6'],[7,13,'7_13'],[14,20,'14_20'],[21,27,'21_27'],[28,34,'28_34'],[35,Infinity,'35p']]
     :[[0,100,'0_100'],[101,199,'100_199'],[200,299,'200_299'],[300,349,'300_349'],[350,399,'350_399'],[400,449,'400_449'],[450,499,'450_499'],[500,549,'500_549'],[550,Infinity,'550p']];
-  const suffix=bins.find(([low,high])=>value>=low&&value<=high)?.[2];
+  const suffix=bins.find(([low,high])=>count>=low&&count<=high)?.[2];
   return {points:suffix==null?0:Number(points[`${prefix}_${suffix}`]||0),missing:suffix==null};
 }
 export function scoreKdst(stats,settings,position){

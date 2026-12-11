@@ -12,6 +12,7 @@ const icons = {
   players: icon('<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-11a3 3 0 0 1 0 6m-1 2a5 5 0 0 1 4 5"/>'),
   market: icon('<path d="M3 19h18M5 15l4-5 4 3 6-8"/>'),
   roster: icon('<path d="M4 21V13h4v8m2 0V8h4v13m2 0V3h4v18"/>'),
+  kdst: icon('<path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5l-8-3Zm-4 9 3 3 5-5"/>'),
   trades: icon('<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>'),
   history: icon('<path d="M3 12a9 9 0 1 0 3-6M3 3v4h4m5 0v5l4 2"/>'),
   search: icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>'),
@@ -21,13 +22,13 @@ const icons = {
 const nav = [
   ['MY FANTASY', [['overview','Home','home'],['matchups','Matchups','matchups'],['standings','League','league'],['lab','Playoffs','playoffs']]],
   ['RESEARCH', [['players','Players','players'],['market','Markets','market'],['roster','Team overview','roster']]],
-  ['ROSTER INTELLIGENCE', [['trades','Trades','trades']]],
+  ['ROSTER INTELLIGENCE', [['kdst','D/ST & Kicker','kdst'],['trades','Trades','trades']]],
   ['ARCHIVE', [['history','League history','history'],['rivalries','Rivalry atlas','trades']]],
 ];
 const related = {profile:'standings',managers:'standings',rivalries:'history',boom:'roster'};
 const teamColors={ARI:'#97233f',ATL:'#a71930',BAL:'#241773',BUF:'#00338d',CAR:'#0085ca',CHI:'#0b162a',CIN:'#fb4f14',CLE:'#4d2b1a',DAL:'#003594',DEN:'#fb4f14',DET:'#0076b6',GB:'#203731',HOU:'#03202f',IND:'#002c5f',JAX:'#006778',KC:'#e31837',LA:'#003594',LAC:'#0080c6',LV:'#8a929b',MIA:'#008e97',MIN:'#4f2683',NE:'#002244',NO:'#b49a61',NYG:'#0b2265',NYJ:'#125740',PHI:'#004c54',PIT:'#c99700',SEA:'#164b69',SF:'#aa0000',TB:'#d50a0a',TEN:'#0c2340',WAS:'#5a1414'};
-const sections = {overview:[['overview','Home'],['profile','My team'],['matchups','Matchups']],standings:[['standings','Standings'],['managers','Managers'],['rivalries','Rivalries']],lab:[['lab','Playoff intelligence'],['matchups','Matchup outlook']],roster:[['roster','Team overview'],['players','Players'],['trades','Trades'],['boom','Boom tracker']],market:[['market','NFL Slate & Player Profiles'],['players','Player research']],history:[['history','League history'],['rivalries','Rivalry atlas']]};
-function group(page){return ['overview','matchups'].includes(page)?'overview':['standings','managers','profile'].includes(page)?'standings':['roster','players','trades','boom'].includes(page)?'roster':page==='lab'?'lab':page==='market'?'market':'history';}
+const sections = {overview:[['overview','Home'],['profile','My team'],['matchups','Matchups']],standings:[['standings','Standings'],['managers','Managers'],['rivalries','Rivalries']],lab:[['lab','Playoff intelligence'],['matchups','Matchup outlook']],roster:[['roster','Team overview'],['players','Players'],['trades','Trades'],['boom','Boom tracker']],market:[['market','NFL Slate & Player Profiles'],['players','Player research']],history:[['history','League history'],['rivalries','Rivalry atlas']],kdst:[['kdst','D/ST & Kicker']]};
+function group(page){return ['overview','matchups'].includes(page)?'overview':['standings','managers','profile'].includes(page)?'standings':['roster','players','trades','boom'].includes(page)?'roster':page==='lab'?'lab':page==='market'?'market':page==='kdst'?'kdst':'history';}
 export function premiumShell(c,content){
   const {D,T,page,selected,asOf,homeWeekPinned,busy}=c.state(), own=T.find(t=>t.id===selected), current=related[page]||page, section=group(page);
   const navMarkup=nav.map(([label,items])=>`<div class="premium-nav-group"><span>${label}</span>${items.map(([id,name,glyph])=>`<button data-page="${id}" ${current===id?'aria-current="page"':''}>${icons[glyph]}<span>${name}</span></button>`).join('')}</div>`).join('');

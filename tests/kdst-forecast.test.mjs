@@ -16,3 +16,8 @@ test('hold, two-unit rotation, and weekly acquisitions are distinct strategies',
   assert.deepEqual(result.pair.teams,['A','B']);assert.equal(result.pair.total,22);
   assert.deepEqual(result.weeklyBest.map(row=>row.team),['A','B']);
 });
+test('missing required scoring stats cannot become a ranked zero',()=>{
+ const result=forecastKdst({stats:{def_sacks:null}},[{def_sacks:0}],{sack:2},'DEF');
+ assert.equal(result.status,'unavailable');assert.equal(result.mean,null);
+ assert.match(result.reason,/Missing required source statistics/);
+});

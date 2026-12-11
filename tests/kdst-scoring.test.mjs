@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {scoreKdst} from '../dist/kdst-scoring.js';
+test('fractional projected opponent counts do not create gaps in tier coverage',()=>{
+ const result=scoreKdst({pointsAllowed:27.4,yardsAllowed:399.6},{pts_allow_21_27:1,pts_allow_28_34:-1,yds_allow_350_399:1,yds_allow_400_449:-1},'DEF');
+ assert.equal(result.status,'complete');
+ assert.deepEqual(result.missing,[]);
+});
 
 test('custom kicker distance tiers and XP score from recorded stats',()=>{
   const result=scoreKdst({fg_made_40_49:2,pat_made:3},{fgm_40_49:4,xpm:1},'K');
