@@ -1,0 +1,43 @@
+/* D/ST & Kicker: player-card grid in the Home style */
+.kdst-page{gap:18px}
+.kdst-page .kd-controls{margin:0}
+.kdst-page .kdst-tabs{margin:2px 0 0}
+.kdst-page .kdst-tabs a{background:var(--rv-bg-2);border:1px solid var(--rv-line);color:var(--rv-ink-1);font:600 13px var(--rv-f-ui)}
+.kdst-page .kdst-tabs a:hover{border-color:var(--rv-line-2);color:var(--rv-ink-0)}
+.kdst-weekly .kdst-disclosure{margin:0 4px 14px;font:500 12px/1.5 var(--rv-f-ui);color:var(--rv-ink-2);max-width:none}
+.kdst-page .kdst-pos{display:none}
+.kdst-weekly:has(input[name=kdst-pos][value=DEF]:checked),.kdst-page:has(input[name=kdst-pos][value=DEF]:checked) .kdst-pos-DEF{display:block}
+.kdst-page:has(input[name=kdst-pos][value=K]:checked) .kdst-pos-K{display:block}
+.kdst-page:not(:has(input[name=kdst-pos])) .kdst-pos{display:block}
+.kdst-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;align-items:start}
+.kdst-cell{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kdst-cell .rv-player-card.rv-pc{width:auto;flex:none}
+.kdst-pc{cursor:default}
+.kdst-pc:active{transform:none}
+.kdst-pc.kdst-mine{box-shadow:inset 0 0 0 2px var(--rv-ice),0 18px 36px -20px rgba(0,0,0,.9)}
+.kdst-off .kdst-pc{opacity:.45;filter:saturate(.4)}
+.kdst-off .rv-pc .rv-player-info>b{color:var(--rv-ink-2)}
+.rv-pc .rv-status.kdst-tag-mine{background:rgba(142,212,255,.2);color:var(--rv-ice)}
+.rv-pc .rv-status.kdst-tag-free{background:rgba(127,227,180,.16);color:var(--rv-good)}
+.rv-pc .rv-status.kdst-tag-taken{background:rgba(6,10,16,.55);color:var(--rv-ink-1)}
+.kdst-final{position:absolute;left:10px;top:38px;z-index:4;font:600 10px var(--rv-f-ui);letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:7px;background:rgba(6,10,16,.55);color:var(--rv-ink-2)}
+.kdst-note{margin:0 4px;font:500 11px/1.4 var(--rv-f-ui);color:var(--rv-ink-2)}
+.kdst-why{border:1px solid var(--rv-line);border-radius:14px;background:var(--rv-bg-2);overflow:hidden}
+.kdst-why>summary{list-style:none;cursor:pointer;padding:9px 12px;font:600 12px var(--rv-f-ui);color:var(--rv-ink-1);display:flex;justify-content:space-between;align-items:center;min-height:36px}
+.kdst-why>summary::-webkit-details-marker{display:none}
+.kdst-why>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.kdst-why[open]>summary::after{transform:rotate(-135deg)}
+.kdst-why[open]{border-color:var(--rv-line-2)}
+.kdst-why-body{padding:2px 12px 12px;display:grid;gap:6px}
+.kdst-why-body p{margin:0;font:500 12px/1.45 var(--rv-f-ui);color:var(--rv-ink-1)}
+.kdst-why-body p:first-child{color:var(--rv-ink-0)}
+.kdst-why-body p:last-child{color:var(--rv-ink-2);font-size:11px}
+/* planner and performance in glass cards */
+.kdst-page .kdst-plan-group,.kdst-page .kdst-plan{border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.kdst-page .kdst-plan{border-radius:16px;box-shadow:none}
+.kdst-page #kdst-playoff>h2,.kdst-page #kdst-performance>h2{font:800 24px var(--rv-f-display);font-variation-settings:"wdth" 85;letter-spacing:-.01em;margin:6px 4px 8px}
+.kdst-page #kdst-performance{padding:18px 20px;border:1px solid var(--rv-line);border-radius:20px;background:var(--rv-bg-2)}
+.kdst-page #kdst-performance p{font-size:12px;color:var(--rv-ink-2)}
+.kdst-page #kdst-playoff select,.kdst-page .kdst-controls select{border-radius:999px;background:var(--rv-bg-2);border:1px solid var(--rv-line-2);color:var(--rv-ink-0);min-height:38px;padding:0 14px}
+.kdst-page .kdst-warning{margin:0;padding:10px 14px;border-radius:14px;background:rgba(255,196,92,.1);color:#ffc45c;font-size:12px}
+@media(max-width:700px){.kdst-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kd-controls .rv-seg{width:100%}}
