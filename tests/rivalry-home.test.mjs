@@ -17,7 +17,8 @@ test('production homepage uses imported starter scores and shows team logos behi
  assert.match(html,/rv-player-cutout/);
  assert.match(html,/data-nfl-team="NYJ"/);
  assert.doesNotMatch(html,/data-team="NYJ"/);
- assert.equal((html.match(/class="rv-standing-row /g)||[]).length,6);
+ assert.equal((html.match(/class="rv-standing-row /g)||[]).length,8);
+ assert.match(html,/rv-standing-head/);
  assert.doesNotMatch(html,/Illustrative proj|Projected PPR/);
 });
 
@@ -150,7 +151,7 @@ test('the game browser includes the entire known slate',()=>{
  assert.match(html,/8 games/);
 });
 
-test('homepage v2 layout: one scoreboard with labelled sources, roster switch, slate row, feed then standings',()=>{
+test('homepage v2 layout: one scoreboard with labelled sources, roster switch, slate row, standings table below the slate, feed beside',()=>{
  const html=rivalryHome({...c,state:()=>({...c.state(),D:{...data,rosters:[{roster_id:1,starters:['8155'],players:['8155','9']}],players:{...data.players,'9':{full_name:'Bench Guy',position:'WR',team:'MIA'}}}})});
  assert.doesNotMatch(html,/rv-team-overview/);
  assert.match(html,/<dl class="rv-statstrip">/);
@@ -160,6 +161,6 @@ test('homepage v2 layout: one scoreboard with labelled sources, roster switch, s
  assert.match(html,/data-roster-group="bench" hidden/);
  assert.match(html,/rv-src market">Market/);
  const at=name=>html.indexOf(name);
- assert.ok(at('class="rv-matchup')<at('class="rv-lineup')&&at('class="rv-lineup')<at('class="rv-slate')&&at('class="rv-slate')<at('class="premium-feed rv-feed')&&at('class="premium-feed rv-feed')<at('class="rv-standings'));
+ assert.ok(at('class="rv-matchup')<at('class="rv-lineup')&&at('class="rv-lineup')<at('class="rv-slate')&&at('class="rv-slate')<at('class="rv-standings')&&at('class="rv-standings')<at('class="premium-feed rv-feed'));
  assert.equal((html.match(/<div/g)||[]).length,(html.match(/<\/div>/g)||[]).length);
 });

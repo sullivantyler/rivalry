@@ -36,29 +36,55 @@
 .rv-seg button[aria-pressed=true]{background:#e3f3fcd9;color:#0d1722;box-shadow:0 2px 8px #0005}
 .rv-seg button:not([aria-pressed=true]):hover{background:#ffffff1a}
 
-/* Slate: small cards in one row */
+/* Slate: cards share the roster card's language (team-colour art, big logos, name plate) and keep every figure */
 .rv-slate{margin-top:14px;padding:0;border:0;background:none;box-shadow:none}
 .rv-slate>small{display:none}
 .rv-slate header{margin-bottom:6px}.rv-slate header h2{font-size:15px;display:flex;align-items:center;gap:7px}
-.rv-slate .rv-market-card{flex:0 0 172px;min-height:0;gap:3px;padding:9px 11px;border-radius:16px}
-.rv-slate .rv-market-names,.rv-slate .rv-market-caption{display:none}
-.rv-slate .rv-market-total{display:flex;align-items:baseline;gap:5px}.rv-slate .rv-market-total small{font-size:9px}.rv-slate .rv-market-total b{font-size:18px}
-.rv-slate .rv-market-skeleton{min-height:84px}.rv-slate .rv-market-skeleton i{flex-basis:172px}
+.rv-slate .rv-market-card{position:relative;display:block;flex:0 0 196px;width:196px;height:192px;min-height:0;padding:0;border:0;border-radius:var(--rv-r-card);overflow:hidden;text-align:left;color:var(--rv-ink-0);font-family:var(--rv-f-ui);scroll-snap-align:start;
+  background:linear-gradient(165deg,#0f1722,#0a0f17);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 18px 36px -18px rgba(0,0,0,.85);transition:transform .5s var(--rv-spring),box-shadow .3s}
+.rv-slate .rv-market-card:hover{transform:translateY(-4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 26px 40px -18px rgba(0,0,0,.9)}
+.rv-game-art{position:absolute;inset:0 0 auto 0;height:78px;overflow:hidden;background:linear-gradient(115deg,color-mix(in oklab,var(--away) 62%,#0a0f17) 0%,color-mix(in oklab,var(--away) 24%,#0a0f17) 46%,color-mix(in oklab,var(--home) 24%,#0a0f17) 54%,color-mix(in oklab,var(--home) 62%,#0a0f17) 100%)}
+.rv-game-art::after{content:"";position:absolute;inset:auto 0 0;height:36px;background:linear-gradient(transparent,#0c131c)}
+.rv-game-logo{position:absolute;top:-10px;width:92px;height:92px;object-fit:contain;opacity:.42;filter:drop-shadow(0 6px 10px #0006)}
+.rv-game-logo.away{left:-14px}.rv-game-logo.home{right:-14px}
+.rv-slate .rv-market-teams{position:absolute;z-index:2;left:0;right:0;bottom:4px;display:flex;align-items:baseline;justify-content:center;gap:7px;font-family:var(--rv-f-display);font-variation-settings:"wdth" 82}
+.rv-slate .rv-market-teams strong{font-size:22px;font-weight:800;letter-spacing:.01em}.rv-slate .rv-market-teams i{font:500 12px var(--rv-f-ui);opacity:.6}
+.rv-slate .rv-market-names{position:absolute;z-index:2;top:7px;left:0;right:0;padding:0 14px;text-align:center;color:#e9f1fb;font-size:8.5px;line-height:1.2;letter-spacing:.05em;white-space:normal;overflow:visible;text-overflow:clip;text-transform:uppercase;opacity:.85;text-shadow:0 1px 4px #000a}
+.rv-slate .rv-market-kickoff{position:absolute;top:83px;left:12px;right:12px;color:var(--rv-ink-1);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-slate .rv-market-total{position:absolute;top:98px;left:12px;right:12px;display:flex;align-items:baseline;gap:6px}
+.rv-slate .rv-market-total small{color:var(--rv-ink-2);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase}
+.rv-slate .rv-market-total b{margin-left:auto;font:800 26px/1 var(--rv-f-display);font-variation-settings:"wdth" 84;font-variant-numeric:tabular-nums}
+.rv-slate .rv-market-total em{font:600 10px var(--rv-f-ui);font-style:normal;color:var(--rv-good)}
+.rv-slate .rv-market-implied{position:absolute;top:133px;left:12px;right:12px;display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--rv-line);color:var(--rv-ink-1);font-size:11px}
+.rv-slate .rv-market-implied b{font:700 15px var(--rv-f-display);font-variant-numeric:tabular-nums;color:var(--rv-ink-0);margin-left:3px}
+.rv-slate .rv-market-caption{position:absolute;bottom:7px;left:12px;right:12px;display:block;color:var(--rv-ink-2);font-size:9px;letter-spacing:.03em}
+.rv-slate .rv-market-skeleton{min-height:192px}.rv-slate .rv-market-skeleton i{flex-basis:196px}
 
 /* Side column: quiet feed, then standings */
-.rv-feed{position:static;max-height:min(46dvh,420px);padding:2px 0 0;border:0;border-radius:0;background:none;box-shadow:none}
+.rv-feed{position:static;max-height:min(70dvh,640px);padding:2px 0 0;border:0;border-radius:0;background:none;box-shadow:none}
 .rv-feed header h2,.rv-standings header h2{font-size:15px}
 .rv-feed .premium-feed-row{border:0;border-top:1px solid var(--rv-line);border-radius:0;background:none;box-shadow:none;padding:9px 2px}
 .rv-feed .premium-feed-row:first-child{border-top:0}
 .rv-feed .premium-feed-row:hover{background:#ffffff08}
 .rv-feed .premium-feed-note{display:none}
-.rv-standings{padding:0;border:0;background:none;box-shadow:none}
-.rv-standings header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
-.rv-standings .rv-standing-row{border:0;border-top:1px solid var(--rv-line);border-radius:0;background:none;padding:6px 2px}
+.rv-standings{margin-top:22px;padding:0;border:0;background:none;box-shadow:none}
+.rv-standings header{display:flex;align-items:center;gap:10px;margin-bottom:6px}.rv-standings header h2{margin:0}
+.rv-standing-head,.rv-standings .rv-standing-row{display:grid;grid-template-columns:26px 30px minmax(0,1fr) 64px 84px 124px 78px;align-items:center;gap:10px;width:100%;padding:8px 10px;text-align:left}
+.rv-standing-head{color:var(--rv-ink-2);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--rv-line-2)}
+.rv-standing-head .rv-src{margin:0;font-size:8.5px}
+.rv-standings .rv-standing-row{border:0;border-bottom:1px solid var(--rv-line);border-radius:0;background:none;color:var(--rv-ink-0);font-size:13px}
+.rv-standings .rv-standing-row strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-standings .rv-standing-row b,.rv-standings .rv-standing-row span{font-variant-numeric:tabular-nums}
+.rv-standings .rv-standing-row>span:first-child{color:var(--rv-ink-2)}
+.rv-standings .rv-standing-row:hover{background:#ffffff08}
 .rv-standings .rv-standing-row.selected{background:#8ed4ff14;border-radius:10px}
+.rv-standings .avatar{width:26px;height:26px}
 
 @media(max-width:1200px){.rv-home-grid{grid-template-columns:minmax(0,1fr)}.rv-side{position:static}.rv-feed{max-height:none}}
 @media(max-width:700px){
+  .rv-standing-head,.rv-standings .rv-standing-row{grid-template-columns:20px 26px minmax(0,1fr) 54px 62px;gap:6px;padding:8px 4px}
+  .rv-standing-head span:nth-child(n+6),.rv-standings .rv-standing-row>*:nth-child(n+6){display:none}
+  .rv-slate .rv-market-card{flex-basis:188px;width:188px}
   .rv-matchup{padding:12px 14px 0}
   .rv-statstrip{grid-template-columns:1fr 1fr;margin:10px -14px 0}
   .rv-statstrip>div{padding:8px 14px}.rv-statstrip>div:nth-child(odd){border-left:0}.rv-statstrip>div:nth-child(n+3){border-top:1px solid var(--rv-line)}
@@ -83,6 +109,11 @@
   .rv-lineup .rv-pc .rv-player-art{height:148px}
   .rv-lineup>small{display:none}
   .rv-slate{margin-top:8px}
-  .rv-slate .rv-market-card{padding:8px 11px}
-  .rv-feed{max-height:min(40dvh,360px)}
+  .rv-feed{max-height:min(70dvh,640px)}
 }
+
+.rv-standing-head span:nth-child(n+5),.rv-standings .rv-standing-row>:nth-child(n+5){text-align:right;justify-self:end;white-space:nowrap}
+@media(min-width:701px){.rv-standing-head span:nth-child(6){display:inline-flex;align-items:center;gap:6px}}
+
+.rv-slate .rv-market-total small,.rv-slate .rv-market-total em{white-space:nowrap}
+@media(max-width:700px){.rv-slate .rv-market-total b{font-size:22px}.rv-slate .rv-market-total small{font-size:8.5px;letter-spacing:.02em}.rv-slate .rv-market-total em{font-size:9px}}
