@@ -1,0 +1,66 @@
+name: D/ST and kicker data refresh
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 10,16,22 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kdst-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Refresh and validate nflverse data
+        id: history
+        shell: bash
+        run: |
+          node scripts/build-kdst-history.mjs
+          node scripts/build-kdst-sleeper-defense.mjs
+          node scripts/enrich-kdst-history.mjs
+          if git diff --quiet -- data/kdst-games.json; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Refresh dated kicker depth-chart snapshot
+        run: node scripts/build-kdst-kickers.mjs
+      - name: Refresh individual kicking attribution
+        run: node scripts/build-kdst-player-kicking.mjs
+      - name: Promote only validated model components
+        if: steps.history.outputs.changed == 'true'
+        run: node scripts/train-kdst.mjs
+      - name: Preserve eligible pregame team-stat forecasts
+        if: steps.history.outputs.changed == 'true'
+        run: node scripts/archive-kdst.mjs
+      - name: Grade only completed games
+        if: steps.history.outputs.changed == 'true'
+        run: node scripts/grade-kdst.mjs
+      - name: Verify tests and production bundle
+        run: npm test
+      - name: Publish changed artifacts
+        shell: bash
+        run: |
+          git add data/kdst-games.json data/kdst-sleeper-defense.json data/kdst-grade-report.json data/kdst-snapshots data/kdst-player-kicking-2026.json dist/data/kdst-model.json dist/data/kdst-kickers.json
+          if git diff --cached --quiet; then
+            echo 'No new games, projections, or grades.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh validated D/ST and kicker research artifacts'
+          git push

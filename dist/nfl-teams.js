@@ -12,6 +12,7 @@ const teams={
   TEN:['Tennessee Titans','ten'],WAS:['Washington Commanders','wsh']
 };
 const aliases={LAR:'LA',JAC:'JAX',WSH:'WAS',OAK:'LV',SD:'LAC',STL:'LA'};
+export const nflTeamCodes=()=>Object.keys(teams);
 export function teamIdentity(code) {
   const abbr=aliases[String(code??'').toUpperCase()]??String(code??'').toUpperCase();
   const entry=teams[abbr];

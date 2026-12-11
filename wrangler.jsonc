@@ -17,5 +17,19 @@
       "database_id": "8a6245be-4066-4251-8fb3-268555b49521",
       "migrations_dir": "drizzle"
     }
-  ]
+  ],
+  "previews": {
+    "vars": {
+      "PROPLINE_DAILY_REQUEST_LIMIT": "0",
+      "PROPLINE_CAPTURE_INTERVAL_HOURS": "24"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "rivalry-preview-db",
+        "database_id": "b8e6f335-76f5-4d31-9583-00fab143e3d9",
+        "migrations_dir": "drizzle"
+      }
+    ]
+  }
 }
