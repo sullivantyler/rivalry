@@ -647,3 +647,8 @@
   .rv-pod .avatar{width:42px!important;height:42px!important}.rv-pod-1 .avatar{width:50px!important;height:50px!important}
   .rv-pod b{font-size:12px}.rv-pod strong,.rv-pod-1 strong{font-size:22px}.rv-pod small{display:none}
 }
+
+/* ---- One navigation: sidebar on desktop; no repeated section tabs, jump bars, season pill or swipe hints ---- */
+@media(min-width:900px){.premium-section-nav{display:none!important}.premium-app main .table-wrap.show-scroll-hint::before{display:none!important}}
+.page-jumps{display:none!important}
+.premium-app main .page-head .pill{display:none!important}

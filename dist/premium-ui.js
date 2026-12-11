@@ -20,12 +20,11 @@ const icons = {
   bell: icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>'),
 };
 const nav = [
-  ['MY FANTASY', [['overview','Home','home'],['matchups','Matchups','matchups'],['standings','League','league'],['lab','Playoffs','playoffs']]],
-  ['RESEARCH', [['players','Players','players'],['market','Markets','market'],['roster','Team overview','roster']]],
-  ['ROSTER INTELLIGENCE', [['trades','Trades','trades']]],
-  ['ARCHIVE', [['history','League history','history'],['rivalries','Rivalry atlas','trades']]],
+  ['MY FANTASY', [['overview','Home','home'],['profile','My team','players'],['matchups','Matchups','matchups'],['lab','Playoffs','playoffs']]],
+  ['LEAGUE', [['standings','Standings','league'],['managers','Managers','players'],['rivalries','Rivalries','trades'],['history','League history','history']]],
+  ['RESEARCH', [['players','Players','players'],['market','Markets','market'],['roster','Team overview','roster'],['boom','Boom tracker','market'],['trades','Trades','trades']]],
 ];
-const related = {profile:'standings',managers:'standings',rivalries:'history',boom:'roster'};
+const related = {};
 const teamColors={ARI:'#97233f',ATL:'#a71930',BAL:'#241773',BUF:'#00338d',CAR:'#0085ca',CHI:'#0b162a',CIN:'#fb4f14',CLE:'#4d2b1a',DAL:'#003594',DEN:'#fb4f14',DET:'#0076b6',GB:'#203731',HOU:'#03202f',IND:'#002c5f',JAX:'#006778',KC:'#e31837',LA:'#003594',LAC:'#0080c6',LV:'#8a929b',MIA:'#008e97',MIN:'#4f2683',NE:'#002244',NO:'#b49a61',NYG:'#0b2265',NYJ:'#125740',PHI:'#004c54',PIT:'#c99700',SEA:'#164b69',SF:'#aa0000',TB:'#d50a0a',TEN:'#0c2340',WAS:'#5a1414'};
 const sections = {overview:[['overview','Home'],['profile','My team'],['matchups','Matchups']],standings:[['standings','Standings'],['managers','Managers'],['rivalries','Rivalries']],lab:[['lab','Playoff intelligence'],['matchups','Matchup outlook']],roster:[['roster','Team overview'],['players','Players'],['trades','Trades'],['boom','Boom tracker']],market:[['market','NFL Slate & Player Profiles'],['players','Player research']],history:[['history','League history'],['rivalries','Rivalry atlas']]};
 function group(page){return ['overview','matchups'].includes(page)?'overview':['standings','managers','profile'].includes(page)?'standings':['roster','players','trades','boom'].includes(page)?'roster':page==='lab'?'lab':page==='market'?'market':'history';}
