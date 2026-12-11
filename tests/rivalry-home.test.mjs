@@ -107,24 +107,27 @@ test('homepage labels the existing historical-score forecast separately from ros
  assert.match(html,/score outlook from 4 prior weeks each/);
  assert.match(html,/Projected points unavailable/);
 });
-test('complete Sleeper matchup projections lead the card and set evidence-based result tone',()=>{
+test('pregame matchup projections set tone while live scores do not reuse stale projections',()=>{
  const league=structuredClone(data);league.league.season='2026';league.state={season:'2026',week:2};
  league.rosters.push({roster_id:2,starters:['9000']});league.players['9000']={full_name:'Opponent Back',position:'RB',team:'MIA'};
  league.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:2.8},{roster_id:2,matchup_id:5,starters:['9000'],points:3.7}]);
  const base={...c,completed:()=>1,state:()=>({...c.state(),D:league,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':18.4,'9000':10.1}}})};
  const win=rivalryHome(base);
- assert.match(win,/data-projection-tone="ahead"/);
- assert.match(win,/rv-matchup-score"><small>Proj\. 18\.4<\/small><b>2\.8<\/b><\/span><i>VS<\/i><span class="rv-matchup-score"><small>Proj\. 10\.1<\/small><b>3\.7<\/b>/);
- assert.match(win,/Projected lead \+8\.3 points/);
- assert.match(win,/Live Sleeper points · Proj\. from Sleeper PPR/);
+ assert.match(win,/data-projection-tone="unavailable"/);
+ assert.match(win,/rv-matchup-score"><b>2\.8<\/b><\/span><i>VS<\/i><span class="rv-matchup-score"><b>3\.7<\/b>/);
+ assert.match(win,/Live projected final unavailable/);
+ assert.match(win,/Pregame Sleeper PPR estimate · 18\.4–10\.1/);
+ assert.doesNotMatch(win,/Projected lead \+8\.3 points|Projected points share:/);
+ assert.doesNotMatch(win,/Proj\. 18\.4/);
  assert.doesNotMatch(win,/Historical-score chance/);
  const pregame=structuredClone(league);pregame.weeks[1].forEach(row=>row.points=null);
  const before=rivalryHome({...base,state:()=>({...base.state(),D:pregame})});
+ assert.match(before,/data-projection-tone="ahead"/);
  assert.match(before,/18\.4<\/b><i>VS<\/i><b>10\.1/);
  assert.doesNotMatch(before,/rv-matchup-score/);
- const close=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':12,'9000':10}}})});
+ const close=rivalryHome({...base,state:()=>({...base.state(),D:pregame,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':12,'9000':10}}})});
  assert.match(close,/data-projection-tone="close"/);
- const behind=rivalryHome({...base,state:()=>({...base.state(),sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':9,'9000':18}}})});
+ const behind=rivalryHome({...base,state:()=>({...base.state(),D:pregame,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':9,'9000':18}}})});
  assert.match(behind,/data-projection-tone="behind"/);
 });
 test('the game browser includes the entire known slate',()=>{
