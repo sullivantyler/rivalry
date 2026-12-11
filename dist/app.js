@@ -42,7 +42,7 @@ import {
   duel,
 } from "./analytics.js";
 import { gameDialogHtml } from "./rv-game.js";
-import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
+import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, closeSheet, installImmersion, toggleGameDay, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
 import { loadLeague, completed, get, discoverHistory, leaguesForUsername } from "./api.js";
 import { linkedSnapshots, historyCoverage, ownerMeetings } from './history-data.js';
 const $ = (s) => document.querySelector(s),
@@ -1293,6 +1293,7 @@ function playerDialog(id, nav = false) {
   }).catch(error=>{if(archiveTarget?.isConnected)archiveTarget.innerHTML=`<p>Pregame projection archive unavailable: ${esc(error.message)}</p>`;});
 }
 installDialogMotion(document.querySelector("#dialog"));
+installImmersion();
 function installPlayerNav(id) {
   const d = $("#dialog"), nav = d.querySelector(".rv-ph-nav");
   const cur = adjacentPlayer(id, 0);
@@ -1342,8 +1343,7 @@ function sheetDrag(d) {
     const v = dy / Math.max(1, e.timeStamp - t0);
     d.style.transition = "transform .28s cubic-bezier(.2,.8,.2,1)";
     if (dy > 110 || (dy > 30 && v > 0.6)) {
-      d.style.transform = "translateY(100%)";
-      setTimeout(() => { d.close(); d.style.transition = ""; d.style.transform = ""; }, 260);
+      closeSheet(d);
     } else {
       d.style.transform = "";
       setTimeout(() => (d.style.transition = ""), 300);
@@ -1577,6 +1577,9 @@ document.addEventListener("click", async (e) => {
           (fits.length ? fits.map(x => '<article class="story"><h3>' + esc(name(x.partner)) + '</h3><p>Send ' + esc(player(x.give.id)) + ' and receive ' + esc(player(x.get.id)) + '.</p><p>Your lineup gains ' + f(x.gainA) + ' points per week. Their lineup gains ' + f(x.gainB) + '. Remaining bench cover at the position each side gives up: ' + x.depthA + ' for you and ' + x.depthB + ' for them.</p></article>').join('') : '<p>No cross-position bench swap in this search improves both starting lineups.</p>'));
         break;
       }
+      case "gameday":
+        toggleGameDay();
+        break;
       case "close":
         if ($("#dialog").classList.contains("rv-player-dialog")) closeToCard($("#dialog")); else $("#dialog").close();
         break;

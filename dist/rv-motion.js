@@ -50,16 +50,28 @@ function restoreCard(id) {
   document.querySelectorAll(`[data-player="${CSS.escape(id || "")}"]`).forEach((c) => c.getAnimations().forEach((a) => a.cancel()));
 }
 /* Close with the reverse motion when the profile was opened from a card still on screen. */
+/* Mobile bottom sheet: slide down and fade the backdrop, then close. Shared by drag-down, X and Esc. */
+export function closeSheet(dialog) {
+  const done = () => { dialog.classList.remove("rv-sheet-out"); dialog.style.transition = ""; dialog.style.transform = ""; dialog.close(); restoreCard(origin?.id); origin = null; };
+  if (!dialog.open || calm() || !dialog.animate) return done();
+  const m = /translateY\((-?[\d.]+)px\)/.exec(dialog.style.transform || "");
+  const from = m ? Number(m[1]) : 0;
+  dialog.style.transition = "none";
+  dialog.classList.add("rv-sheet-out");
+  const a = dialog.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(100%)" }], { duration: 260, easing: EASE, fill: "forwards" });
+  a.finished.then(() => { done(); a.cancel(); }).catch(done);
+}
 export function closeToCard(dialog) {
   const finish = () => { dialog.close(); dialog.style.opacity = ""; restoreCard(origin?.id); origin = null; };
   const card = origin && document.querySelector(`[data-player="${CSS.escape(origin.id || "")}"]`);
+  if (dialog.open && !card && matchMedia("(max-width:700px)").matches) return closeSheet(dialog);
   if (!dialog.open || !card || calm()) return finish();
   const box = dialog.getBoundingClientRect(), from = rectOf(card);
   const a = dialog.animate([{ clipPath: `inset(0 0 0 0 round ${radius(dialog)}px)`, opacity: 1 }, { clipPath: inset(from, box), opacity: .5 }], { duration: 340, easing: EASE, fill: "forwards" });
   a.finished.then(() => { finish(); a.cancel(); }).catch(finish);
 }
 export function installDialogMotion(dialog) {
-  dialog.addEventListener("cancel", (e) => { if (dialog.classList.contains("rv-player-dialog") && origin) { e.preventDefault(); closeToCard(dialog); } });
+  dialog.addEventListener("cancel", (e) => { if (dialog.classList.contains("rv-player-dialog") && (origin || matchMedia("(max-width:700px)").matches)) { e.preventDefault(); closeToCard(dialog); } });
   dialog.addEventListener("close", () => { restoreCard(origin?.id); origin = null; });
 }
 
@@ -80,4 +92,41 @@ export function adjacentPlayer(id, dir) {
     el?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }
   return { id: nextId, index: j, total: list.length };
+}
+
+/* ---- Immersion: tilt + sheen on player cards, team-colour ambience, game-day mode ---- */
+const fine = () => matchMedia("(hover:hover) and (pointer:fine)").matches;
+export function installImmersion() {
+  if (window.__rvImmersion) return;
+  window.__rvImmersion = true;
+  const root = document.documentElement;
+  const dayOn = () => { try { return localStorage.getItem("rivalry-gameday") === "1"; } catch { return false; } };
+  root.classList.toggle("rv-gameday", dayOn());
+  let card = null;
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || calm() || !fine()) return;
+    const c = e.target.closest?.(".rv-pc");
+    if (card && card !== c) { card.style.removeProperty("--rx"); card.style.removeProperty("--ry"); card.classList.remove("rv-tilting"); }
+    card = c;
+    if (!c) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    c.classList.add("rv-tilting");
+    c.style.setProperty("--rx", ((.5 - y) * 9).toFixed(2) + "deg");
+    c.style.setProperty("--ry", ((x - .5) * 11).toFixed(2) + "deg");
+    c.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+    c.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+  }, { passive: true });
+  document.addEventListener("pointerover", (e) => {
+    const c = e.target.closest?.(".rv-pc[data-nfl-team]");
+    const col = c && getComputedStyle(c).getPropertyValue("--team").trim();
+    root.style.setProperty("--rv-amb", col || "transparent");
+  });
+  document.addEventListener("pointerleave", () => root.style.setProperty("--rv-amb", "transparent"));
+}
+export function toggleGameDay() {
+  const on = !document.documentElement.classList.contains("rv-gameday");
+  document.documentElement.classList.toggle("rv-gameday", on);
+  try { localStorage.setItem("rivalry-gameday", on ? "1" : "0"); } catch {}
+  document.querySelectorAll("[data-action=gameday]").forEach((b) => b.setAttribute("aria-pressed", String(on)));
+  return on;
 }
