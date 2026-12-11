@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rivalryHome} from '../dist/rivalry-home.js';
+import {rivalryHome,gameHasStarted} from '../dist/rivalry-home.js';
 
 const team=(id,name,pf)=>({id,name,manager:name,wins:id,losses:0,ties:0,pf,expected:id-.3,ap:.6,players:id===1?['8155']:[],games:[]});
 const teams=Array.from({length:8},(_,i)=>team(i+1,`Team ${i+1}`,1100+i*10));
@@ -48,12 +48,27 @@ test('upcoming games display only valid league and week projections, including z
  const pack={league:'league-1',season:'2026',week:2,source:'Verified test source',points:{'8155':0}};
  const context={...c,state:()=>({...c.state(),D:upcoming,projectionPack:pack})};
  const html=rivalryHome(context);
- assert.match(html,/0\.0<\/b><em>Projected points/);
+ assert.match(html,/0\.0<\/b><em>Imported projected points/);
  assert.match(html,/Projected points<\/span>/);
  assert.match(html,/Verified test source/);
  const wrongWeek=rivalryHome({...context,state:()=>({...context.state(),projectionPack:{...pack,week:3}})});
  assert.match(wrongWeek,/Projected points unavailable/);
  assert.doesNotMatch(wrongWeek,/Verified test source/);
+});
+
+test('Sleeper weekly player projections take priority and matchup totals use the same player values',()=>{
+ const upcoming=structuredClone(data);upcoming.league.league_id='league-1';upcoming.league.season='2026';upcoming.state={season:'2026',week:2};
+ upcoming.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:null},{roster_id:2,matchup_id:5,starters:[],points:null}]);
+ const html=rivalryHome({...c,completed:()=>1,state:()=>({...c.state(),D:upcoming,sleeperPack:{season:2026,week:2,points:{'8155':18.4},label:'Sleeper PPR'},projectionPack:{league:'league-1',season:'2026',week:2,points:{'8155':5},source:'Imported'}})});
+ assert.match(html,/18\.4<\/b><em>Sleeper projected points/);
+ assert.match(html,/Sleeper PPR · complete lineups only/);
+ assert.doesNotMatch(html,/5\.0<\/b><em>/);
+ assert.match(html,/data-scroll-row="players"/);
+ assert.match(html,/data-scroll-row="slate"/);
+});
+test('future kickoff keeps a player projection visible during an already-live NFL week',()=>{
+ assert.equal(gameHasStarted({date:'2026-12-13',time:'13:00'},new Date('2026-12-10T22:00:00Z')),false);
+ assert.equal(gameHasStarted({date:'2026-12-10',time:'20:15'},new Date('2026-12-11T02:00:00Z')),true);
 });
 
 test('real slate observations supply kickoff, totals, implied scores, and NFL feed',()=>{

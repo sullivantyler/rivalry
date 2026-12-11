@@ -47,6 +47,9 @@ try{
  const desktop=await audit('desktop');
  console.log('desktop audit',JSON.stringify(desktop));
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(200);
+ if(!await evalJs('document.querySelectorAll("[data-scroll-row=players]").length===2&&document.querySelectorAll("[data-scroll-row=slate]").length===2'))throw Error('Home carousel arrows missing');
+ await evalJs('document.querySelectorAll("[data-scroll-row=players]")[1].click()');await pause(350);
+ if(await evalJs('document.querySelector(".rv-player-scroller").scrollWidth>document.querySelector(".rv-player-scroller").clientWidth')&&!await evalJs('document.querySelector(".rv-player-scroller").scrollLeft>0'))throw Error('Player carousel arrow did not scroll');
  await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-desktop.png');
  await evalJs('document.querySelector("[data-feed-filter=nfl]")?.click()');await pause(80);
  if(await evalJs('document.querySelectorAll(".rv-slate .rv-market-card").length>0')&&!await evalJs('document.querySelector("[data-feed-filter=nfl]")?.getAttribute("aria-pressed")==="true"'))throw Error('NFL slate feed filter did not activate');

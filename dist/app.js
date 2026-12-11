@@ -1,6 +1,7 @@
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
 import {fetchMarkets} from './markets.js';
+import {fetchSleeperProjections} from './sleeper-projections.js';
 import './rivalry-charts.js';
 import {teamIdentity} from './nfl-teams.js';
 import {headshotUrl} from './player-market-projection.js';
@@ -415,6 +416,15 @@ function navigation(compact = false) {
   }).join('');
 }
 const homeMarketCache=new Map();
+const sleeperProjectionCache=new Map();
+function requestSleeperProjection(season,week,scoring){
+ const key=`${season}:${week}:${scoring?.rec}`;const old=sleeperProjectionCache.get(key);
+ if(old&&(old.loading||Date.now()-old.at<600000))return;
+ sleeperProjectionCache.set(key,{...old,loading:true,at:Date.now()});
+ fetchSleeperProjections(season,week,scoring).then(pack=>sleeperProjectionCache.set(key,{pack,at:Date.now()}))
+  .catch(error=>sleeperProjectionCache.set(key,{error:error.message,at:Date.now()}))
+  .finally(()=>{if(page==='overview'&&D?.league.season===season&&nflWeek(D)===week)shell()});
+}
 function requestHomeMarkets(season){
  const entry=homeMarketCache.get(season);
  if(entry&&(entry.loading||Date.now()-entry.at<1800000))return;
@@ -424,7 +434,7 @@ function requestHomeMarkets(season){
   .finally(()=>{if(page==='overview'&&D?.league.season===season)shell()});
 }
 let homeOddsAttemptedKey='';
-const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
+const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,sleeperPack:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.pack,sleeperProjectionError:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.error,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let removePageUsability = null;
 let handledSectionHash = null;
@@ -435,7 +445,7 @@ function shell(){
  const oldFocus=document.activeElement?.id, cursor=document.activeElement?.selectionStart;
  removePageUsability?.();
  if(onboarding){$('#app').innerHTML=leagueSelector();renderedPage=null;return;}
- if(page==='overview')requestHomeMarkets(D.league.season);
+ if(page==='overview'){requestHomeMarkets(D.league.season);if(!homeWeekPinned&&nflWeek(D)>completed(D))requestSleeperProjection(D.league.season,nflWeek(D),D.league.scoring_settings);}
  $('#app').innerHTML=court.shell(render().replaceAll(' ↗',''));
  if(saved('rivalry-sidebar-collapsed',false))document.querySelector('.premium-app')?.classList.add('sidebar-collapsed');
  if(page==='overview') setFeedFilter('mine');
@@ -467,6 +477,7 @@ function setFeedFilter(kind){
 }
 document.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button)return;
+ if(button.dataset.scrollRow){const row=document.querySelector(`[data-scroll-target="${button.dataset.scrollRow}"]`);if(row)row.scrollBy({left:Number(button.dataset.direction)*(row.querySelector('button')?.getBoundingClientRect().width||190)+Number(button.dataset.direction)*12,behavior:'smooth'});return;}
  if(button.dataset.feedFilter){setFeedFilter(button.dataset.feedFilter);return;}
  if(button.dataset.action==='toggle-sidebar'){
    const app=document.querySelector('.premium-app');if(!app)return;
