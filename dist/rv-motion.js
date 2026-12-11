@@ -95,27 +95,12 @@ export function adjacentPlayer(id, dir) {
 }
 
 /* ---- Immersion: tilt + sheen on player cards, team-colour ambience, game-day mode ---- */
-const fine = () => matchMedia("(hover:hover) and (pointer:fine)").matches;
 export function installImmersion() {
   if (window.__rvImmersion) return;
   window.__rvImmersion = true;
   const root = document.documentElement;
   const dayOn = () => { try { return localStorage.getItem("rivalry-gameday") === "1"; } catch { return false; } };
   root.classList.toggle("rv-gameday", dayOn());
-  let card = null;
-  document.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || calm() || !fine()) return;
-    const c = e.target.closest?.(".rv-pc");
-    if (card && card !== c) { card.style.removeProperty("--rx"); card.style.removeProperty("--ry"); card.classList.remove("rv-tilting"); }
-    card = c;
-    if (!c) return;
-    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    c.classList.add("rv-tilting");
-    c.style.setProperty("--rx", ((.5 - y) * 9).toFixed(2) + "deg");
-    c.style.setProperty("--ry", ((x - .5) * 11).toFixed(2) + "deg");
-    c.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-    c.style.setProperty("--my", (y * 100).toFixed(1) + "%");
-  }, { passive: true });
   document.addEventListener("pointerover", (e) => {
     const c = e.target.closest?.(".rv-pc[data-nfl-team]");
     const col = c && getComputedStyle(c).getPropertyValue("--team").trim();

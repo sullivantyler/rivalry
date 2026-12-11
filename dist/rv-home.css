@@ -524,15 +524,11 @@
 .rv-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rv-gd-toggle{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--rv-line-2);background:#ffffff0d;color:var(--rv-ink-0);font:600 13px var(--rv-f-ui);cursor:pointer;transition:background .25s,color .25s}
 .rv-gd-toggle[aria-pressed=true]{background:#e3f3fcd9;color:#0d1722;border-color:transparent}
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .rv-player-card.rv-pc{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0)}
-  .rv-player-card.rv-pc.rv-tilting{transition:transform .08s linear,box-shadow .3s}
-  .rv-player-card.rv-pc::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity .3s;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.28),transparent 55%)}
-  .rv-player-card.rv-pc.rv-tilting::after{opacity:1}
-}
 /* Game day: the scoreboard and live lineup lead; everything else steps back */
 .rv-gameday .rv-home-grid>*:not(.rv-home-main),.rv-gameday .rv-home-main>*:not(.rv-matchup):not(.rv-lineup){opacity:.38;filter:saturate(.6);transition:opacity .4s,filter .4s}
 .rv-gameday .rv-home-grid>*:not(.rv-home-main):hover,.rv-gameday .rv-home-main>*:not(.rv-matchup):not(.rv-lineup):hover{opacity:1;filter:none}
 .rv-gameday .rv-matchup{box-shadow:0 0 0 1px var(--rv-line-2),0 30px 80px -30px color-mix(in srgb,var(--rv-ice) 45%,transparent)}
 .rv-home-head{flex-wrap:wrap}
 .rv-head-actions{flex:0 0 100%;justify-content:flex-start;margin-top:10px}
+.rv-form.out .rv-form-arrow,.rv-form.out .rv-form-tag{background:rgba(255,200,120,.16);color:var(--rv-warn,#ffc878)}
+.rv-log-off td{color:var(--rv-ink-3)}
