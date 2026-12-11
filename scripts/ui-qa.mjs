@@ -77,6 +77,7 @@ try{
  await evalJs('document.querySelector(".premium-sidebar [data-page=lab]")?.click()');await pause(160);
  if(!await evalJs('document.querySelector(".screen-lab")'))throw Error('Playoff route was inaccessible after mobile dock update');
  await evalJs('document.querySelector("[data-page=overview]").click()');await pause(250);
+ console.log('live matchup',await evalJs('JSON.stringify({week:document.querySelector(".rv-matchup header")?.textContent,scores:document.querySelector(".rv-matchup-body")?.textContent,projection:document.querySelector(".rv-projected-meta")?.textContent,notice:document.querySelector(".rv-matchup-projection")?.textContent,snapshot:document.querySelector("#main footer")?.textContent})'));
  await evalJs('document.querySelector(".rv-slate")?.scrollIntoView({block:"center"})');await pause(150);await snap('overview-markets-mobile.png');
  await evalJs('document.querySelector(".rv-bench-group")?.scrollIntoView({block:"center"})');await pause(100);await snap('overview-bench-mobile.png');
  if(await evalJs('!!document.querySelector(".rv-bench-card")')){await evalJs('document.querySelector(".rv-bench-card").click()');await pause(180);if(!await evalJs('document.querySelector(".rv-player-dialog")?.open'))throw Error('Bench player profile did not open');await evalJs('document.querySelector("#dialog [data-action=close]")?.click()')}

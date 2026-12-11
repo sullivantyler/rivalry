@@ -115,8 +115,8 @@ test('pregame matchup projections set tone while live scores do not reuse stale 
  const win=rivalryHome(base);
  assert.match(win,/data-projection-tone="unavailable"/);
  assert.match(win,/rv-matchup-score"><b>2\.8<\/b><\/span><i>VS<\/i><span class="rv-matchup-score"><b>3\.7<\/b>/);
- assert.match(win,/Live projected final unavailable/);
- assert.match(win,/Pregame Sleeper PPR estimate · 18\.4–10\.1/);
+ assert.match(win,/Live projection unavailable/);
+ assert.doesNotMatch(win,/Pregame Sleeper PPR estimate · 18\.4–10\.1/);
  assert.doesNotMatch(win,/Projected lead \+8\.3 points|Projected points share:/);
  assert.doesNotMatch(win,/Proj\. 18\.4/);
  assert.doesNotMatch(win,/Historical-score chance/);
@@ -129,6 +129,18 @@ test('pregame matchup projections set tone while live scores do not reuse stale 
  assert.match(close,/data-projection-tone="close"/);
  const behind=rivalryHome({...base,state:()=>({...base.state(),D:pregame,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':9,'9000':18}}})});
  assert.match(behind,/data-projection-tone="behind"/);
+});
+
+test('live matchup shows updated estimate above actual scores when NFL game states and points are fresh',()=>{
+ const league=structuredClone(data);league.league.season='2026';league.state={season:'2026',week:2};league.fetchedAt=new Date().toISOString();
+ league.players['9000']={full_name:'Opponent Back',position:'RB',team:'MIA'};
+ league.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],players_points:{'8155':2.8},points:2.8},{roster_id:2,matchup_id:5,starters:['9000'],players_points:{'9000':0},points:0}]);
+ const liveGames={fetchedAt:Date.now(),byTeam:{NYJ:{state:'in',elapsed:.5},MIA:{state:'pre'}}};
+ const html=rivalryHome({...c,completed:()=>1,state:()=>({...c.state(),D:league,liveGames,sleeperPack:{season:2026,week:2,label:'Sleeper PPR',points:{'8155':18.4,'9000':10.1}}})});
+ assert.match(html,/Proj\. 8\.8<\/small><b>2\.8<\/b>/);
+ assert.match(html,/Proj\. 10\.1<\/small><b>0\.0<\/b>/);
+ assert.match(html,/RIVALRY live estimate · Sleeper points \+ remaining-game projections/);
+ assert.doesNotMatch(html,/18\.4<\/small>/);
 });
 test('the game browser includes the entire known slate',()=>{
  const league=structuredClone(data);league.state={season:'2026',week:1};league.league.season='2026';
