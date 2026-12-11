@@ -64,7 +64,7 @@ test('upcoming games display only valid league and week projections, including z
  const pack={league:'league-1',season:'2026',week:2,source:'Verified test source',points:{'8155':0}};
  const context={...c,state:()=>({...c.state(),D:upcoming,projectionPack:pack})};
  const html=rivalryHome(context);
- assert.match(html,/0\.0<\/b><em>Imported projected points/);
+ assert.match(html,/0\.0<\/b><em>Projected points/);
  assert.match(html,/Complete matchup projection unavailable/);
  assert.match(html,/Verified test source/);
  const wrongWeek=rivalryHome({...context,state:()=>({...context.state(),projectionPack:{...pack,week:3}})});
@@ -76,7 +76,7 @@ test('Sleeper weekly player projections take priority and matchup totals use the
  const upcoming=structuredClone(data);upcoming.league.league_id='league-1';upcoming.league.season='2026';upcoming.state={season:'2026',week:2};
  upcoming.weeks.push([{roster_id:1,matchup_id:5,starters:['8155'],points:null},{roster_id:2,matchup_id:5,starters:[],points:null}]);
  const html=rivalryHome({...c,completed:()=>1,state:()=>({...c.state(),D:upcoming,sleeperPack:{season:2026,week:2,points:{'8155':18.4},label:'Sleeper PPR'},projectionPack:{league:'league-1',season:'2026',week:2,points:{'8155':5},source:'Imported'}})});
- assert.match(html,/18\.4<\/b><em>Sleeper projected points/);
+ assert.match(html,/18\.4<\/b><em>Projected points/);
  assert.match(html,/Sleeper PPR · one or more starters lack estimates/);
  assert.doesNotMatch(html,/5\.0<\/b><em>/);
  assert.match(html,/data-scroll-row="players"/);
