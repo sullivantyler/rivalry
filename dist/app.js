@@ -1660,6 +1660,21 @@ window.addEventListener("keydown", (e) => {
     if (input) input.focus();
   }
 });
+// Snapshot players omit espn_id/number; fetch them once so portraits and jersey numbers show on cold load.
+async function backfillPlayerIds(data) {
+  try {
+    const ids = Object.keys(data.players || {});
+    if (!ids.length || ids.some((id) => data.players[id].espn_id)) return;
+    const full = await get("players/nfl");
+    let changed = false;
+    for (const id of ids) {
+      const src = full?.[id];
+      if (!src) continue;
+      for (const k of ["espn_id", "number"]) if (src[k] != null && data.players[id][k] == null) { data.players[id][k] = src[k]; changed = true; }
+    }
+    if (changed && D === data) shell();
+  } catch {}
+}
 try {
   const r = await fetch("./data/initial.json");
   if (!r.ok) throw Error("Initial snapshot unavailable");
@@ -1673,6 +1688,7 @@ try {
   const last = saved('rivalry-last-id', null);
   if(last === D.league.league_id){primaryLeagueId=last;onboarding=false;hasActiveLeague=true;myOwner=saved('rivalry-manager:'+last,null);bookmarks=saved('rivalry-bookmarks:'+last,[]);projectionPack=saved('rivalry-projections:'+last,null);recompute();}
   shell();
+  void backfillPlayerIds(D);
   if(last) await sync(last,{quiet:last===D.league.league_id});
   setInterval(()=>void checkWeek(),300000);
   setInterval(()=>{if(!document.hidden&&page==='overview'&&!homeWeekPinned&&D&&nflWeek(D)>completed(D))requestLiveGames(D.league.season,nflWeek(D));},60000);
