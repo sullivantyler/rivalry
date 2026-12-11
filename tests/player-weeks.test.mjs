@@ -24,3 +24,18 @@ test("without Sleeper data, unstarted zeros are treated as missed and gaps are u
   const rows = buildGameRows({ lastWeek: 3, leagueByWeek: league, sleeper: null });
   assert.deepEqual(rows.map((r) => r.status), ["played", "dnp", "unknown"]);
 });
+
+import { teamSeason } from "../dist/rv-game.js";
+test("team season record, ATS and totals from played games", () => {
+  const games = [
+    { week: 1, home: "CHI", away: "DET", homeScore: 20, awayScore: 17, spread: 1.5, total: 40 },
+    { week: 2, home: "DET", away: "CHI", homeScore: 30, awayScore: 10, spread: 3, total: 45 },
+    { week: 3, home: "CHI", away: "GB", homeScore: null, awayScore: null },
+  ];
+  const s = teamSeason("CHI", games, 3);
+  assert.equal(s.n, 2);
+  assert.deepEqual([s.wins, s.losses], [1, 1]);
+  assert.deepEqual(s.ats, [1, 1]);
+  assert.deepEqual(s.ou, [0, 2]);
+  assert.equal(s.pf, 15);
+});

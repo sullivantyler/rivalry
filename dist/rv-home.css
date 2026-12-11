@@ -652,3 +652,56 @@
 @media(min-width:900px){.premium-section-nav{display:none!important}.premium-app main .table-wrap.show-scroll-hint::before{display:none!important}}
 .page-jumps{display:none!important}
 .premium-app main .page-head .pill{display:none!important}
+
+/* ---- NFL game popout: season comparison + fantasy outlook ---- */
+.rv-gd-cmphead{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 6px;font:800 13px var(--rv-f-display);letter-spacing:.08em}
+.rv-gd-cmphead span{padding:0 4px;border-top:3px solid var(--c);padding-top:6px}.rv-gd-cmphead span:last-child{text-align:right}
+.rv-gd-cmp{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--rv-line)}
+.rv-gd-cmp b{font:800 18px var(--rv-f-display);font-variant-numeric:tabular-nums}.rv-gd-cmp b:last-child{text-align:right}
+.rv-gd-cmp small{font:600 10px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2);text-align:center}
+.rv-gd-strip5{display:inline-flex;gap:4px}.rv-gd-cmp b:last-child .rv-gd-strip5{justify-content:flex-end}
+.rv-gd-strip5 i{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;font:700 11px var(--rv-f-ui);font-style:normal}
+.rv-gd-strip5 .w{background:rgba(127,227,180,.16);color:var(--rv-good)}.rv-gd-strip5 .l{background:rgba(255,143,143,.14);color:var(--rv-bad)}.rv-gd-strip5 .t{background:rgba(255,255,255,.08)}
+.rv-gd-tops{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.rv-gd-tops>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rv-gd-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--rv-line);border-radius:12px;background:#ffffff08;text-align:left;color:var(--rv-ink-0);cursor:pointer}
+.rv-gd-top.mine{border-color:rgba(142,212,255,.45)}
+.rv-gd-top span{min-width:0}.rv-gd-top strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 13px var(--rv-f-ui)}
+.rv-gd-top small{font-size:10px;color:var(--rv-ink-2)}
+.rv-gd-top em{font:800 16px var(--rv-f-display);font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.rv-gd-top em small{display:block}
+.rv-gd-stake{display:flex;flex-direction:column;gap:2px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rv-line)}
+.rv-gd-stake span{font-size:12px;color:var(--rv-ink-1)}
+@media(max-width:600px){.rv-gd-tops{grid-template-columns:1fr}}
+
+/* ---- My Team + Boom tracker ---- */
+.rv-th-id{display:flex;align-items:center;gap:18px}.rv-th-id .avatar{width:84px;height:84px;font-size:28px;flex:none}
+.rv-th-roster{margin:6px 0 26px}.rv-th-roster>header{margin-bottom:14px}.rv-th-roster h2{margin:0}
+.rv-section-note{font-size:12px;color:var(--rv-ink-2)}
+.rv-th-grid{display:grid;grid-template-columns:repeat(auto-fill,168px);gap:14px;justify-content:start}
+@media(max-width:700px){.rv-th-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rv-th-grid .rv-player-card.rv-pc{width:auto;flex:none}.rv-th-id{gap:12px}.rv-th-id .avatar{width:60px;height:60px;font-size:20px}}
+.rv-boom-controls input{min-height:44px;width:120px;padding:0 14px;border-radius:999px;border:1px solid var(--rv-line-2);background:var(--rv-bg-3);color:var(--rv-ink-0);font:600 14px var(--rv-f-ui)}
+.rv-boom-lb{margin:8px 0 26px}.rv-boom-lb ol{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.rv-boom-lb li{display:grid;grid-template-columns:34px minmax(150px,1.3fr) minmax(80px,1fr) 110px repeat(3,58px);align-items:center;gap:14px;padding:12px 16px;border:1px solid var(--rv-line);border-radius:18px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
+.rv-boom-rank{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.06);font:800 13px var(--rv-f-display);color:var(--rv-ink-1)}
+.rv-boom-lb li:nth-child(1) .rv-boom-rank{background:linear-gradient(135deg,#f6d77a,#c9993a);color:#1a1204}
+.rv-boom-bar{height:6px;border-radius:3px;background:var(--rv-bg-0);overflow:hidden}.rv-boom-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--rv-ice),var(--rv-good))}
+.rv-boom-rate b,.rv-boom-meta b{display:block;font:800 18px var(--rv-f-display);font-variant-numeric:tabular-nums}.rv-boom-rate small,.rv-boom-meta small{display:block;font-size:10px;color:var(--rv-ink-2)}
+.rv-boom-meta{text-align:center}
+.rv-boom-note{font-size:12px;color:var(--rv-ink-2)}
+.rv-boom-split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start}
+.rv-boom-log{display:flex;flex-direction:column;gap:8px}.rv-boom-log details>summary{cursor:pointer;margin:8px 0;color:var(--rv-ice);font-size:13px}.rv-boom-log details[open]>summary{margin-bottom:8px}.rv-boom-log details .rv-boom-row{margin-bottom:8px}
+.rv-boom-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto 120px;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--rv-line);border-radius:16px;background:#ffffff06}
+.rv-boom-row.win{border-color:rgba(127,227,180,.28)}.rv-boom-row.loss{border-color:rgba(255,143,143,.22)}
+.rv-boom-wk{font:800 13px var(--rv-f-display);color:var(--rv-ink-2)}
+.rv-boom-player,.rv-boom-leaders button{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:none;color:var(--rv-ink-0);text-align:left;cursor:pointer}
+.rv-boom-player img,.rv-boom-leaders img{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;object-position:50% 0;background:var(--rv-bg-3)}
+.rv-boom-player strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 14px var(--rv-f-ui)}.rv-boom-player small{font-size:11px;color:var(--rv-ink-2)}
+.rv-boom-player small .team-button,.rv-boom-player small button{font-size:11px;padding:0;border:0;background:none;color:inherit}
+.rv-boom-pts{text-align:right}.rv-boom-pts b{display:block;font:800 22px var(--rv-f-display);font-variant-numeric:tabular-nums}.rv-boom-pts small{font-size:10px;color:var(--rv-ink-2)}
+.rv-boom-res{font-size:12px;color:var(--rv-ink-1);text-align:right}
+.rv-boom-leaders{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.rv-boom-leaders button{width:100%;padding:8px 12px;border:1px solid var(--rv-line);border-radius:14px;background:#ffffff06}
+.rv-boom-leaders strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px var(--rv-f-ui)}.rv-boom-leaders b{font:800 18px var(--rv-f-display)}
+@media(max-width:900px){.rv-boom-split{grid-template-columns:1fr}.rv-boom-lb li{grid-template-columns:30px minmax(0,1fr) auto;row-gap:6px}.rv-boom-bar{grid-column:2/-1}.rv-boom-meta{display:none}.rv-boom-row{grid-template-columns:36px minmax(0,1fr) auto}.rv-boom-res{display:none}}
+.rv-th-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}.rv-th-grid .rv-player-card.rv-pc{width:auto;flex:none}
+@media(max-width:900px){.rv-boom-lb li .rv-boom-rank{grid-row:1;grid-column:1}.rv-boom-lb li .rv-boom-mgr{grid-row:1;grid-column:2}.rv-boom-lb li .rv-boom-rate{grid-row:1;grid-column:3;text-align:right}.rv-boom-lb li .rv-boom-bar{grid-row:2;grid-column:2/-1}}
