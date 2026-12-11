@@ -49,6 +49,8 @@ const compact = Object.fromEntries(
           "injury_status",
           "status",
           "bye_week",
+          "espn_id",
+          "number",
         ].map((k) => [k, players[id][k]]),
       ),
     ]),

@@ -16,7 +16,7 @@ test('premium shell retains all working routes and read-only league controls',()
 test('home uses real scores and player points without inventing projections',()=>{
  const html=premiumHome(context());
  assert.match(html,/121\.5/);assert.match(html,/115\.2/);assert.match(html,/21\.4/);
- assert.match(html,/Real Runner/);assert.match(html,/Explore Atlanta Falcons at Detroit Lions markets/);
+ assert.match(html,/Real Runner/);assert.match(html,/Open Atlanta Falcons at Detroit Lions game details/);
  assert.doesNotMatch(html,/Projected 21\.4/);assert.doesNotMatch(html,/68%/);
 });
 test('missing player points remain unavailable while the starter stays visible',()=>{
@@ -26,7 +26,7 @@ test('missing player points remain unavailable while the starter stays visible',
 });
 test('NFL slate uses the flat team schedule returned by the import pipeline',()=>{
  const html=premiumHome(context());
- assert.match(html,/Explore Atlanta Falcons at Detroit Lions markets/);
+ assert.match(html,/Open Atlanta Falcons at Detroit Lions game details/);
  assert.equal((html.match(/class="rv-market-card"/g)||[]).length,1);
 });
 test('scheduled score placeholders do not appear as played points',()=>{

@@ -1,0 +1,74 @@
+/* RIVALRY refinement layer — loaded last. Materials, tactile feedback, motion and consistency.
+   No layout changes: every rule here only refines surfaces, states and timing. */
+:root{
+  --rv-spring:cubic-bezier(.2,.9,.25,1.15);
+  --rv-ease:cubic-bezier(.2,.8,.2,1);
+  --rv-glass-hi:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.025);
+  --rv-lift:0 22px 44px -24px rgba(0,0,0,.85),0 2px 0 rgba(255,255,255,.02);
+}
+html{-webkit-tap-highlight-color:transparent;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+button,a,[role=button],summary,select,input{touch-action:manipulation}
+/* numbers read as one system */
+.premium-app main :is(td,th,dd,strong,b,.rv-lh-tiles,.rv-statstrip,.rv-prow,.metric,small){font-variant-numeric:tabular-nums}
+
+/* ===== Liquid glass: one material recipe for every floating or raised surface ===== */
+.premium-sidebar{background:linear-gradient(180deg,rgba(24,32,44,.72),rgba(14,19,28,.78));-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
+.premium-topbar{transition:background .3s var(--rv-ease),box-shadow .3s var(--rv-ease),border-color .3s}
+body.rv-scrolled .premium-topbar{background:rgba(10,15,23,.62);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 1px 0 rgba(255,255,255,.07),0 14px 30px -22px #000}
+.premium-search,.premium-top-actions button,.premium-week-glass,.rv-lab-tabs,.rv-viewing,.mobile-dock{-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:var(--rv-glass-hi),0 10px 28px -18px rgba(0,0,0,.8)}
+.rv-lh,.rv-player-card,.rv-mc,.market-game,.scenario-game,.rv-lh-tiles,.rv-statstrip>div,.metric-grid .metric,.selector-panel,.rv-podium>*,.rv-mgr{box-shadow:var(--rv-glass-hi)}
+.premium-app dialog,.rv-player-dialog{box-shadow:var(--rv-glass-hi),0 50px 120px -30px #000}
+.premium-app dialog::backdrop,.rv-player-dialog::backdrop{-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
+.rv-chart-tooltip{background:rgba(14,20,30,.78)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;box-shadow:var(--rv-glass-hi),0 14px 30px -12px #000;font:600 12px var(--rv-f-ui,system-ui)}
+
+/* ===== Tactile feedback: lift on hover, settle on press ===== */
+.rv-player-card,.rv-mc,.market-game,.scenario-game,.rv-slate-card,.rv-prow,.rv-mgr,.rv-mc-side,.selector-results button,.title-outlook-row,.feature,.power-card{transition:transform .35s var(--rv-spring),box-shadow .35s var(--rv-ease),border-color .25s,background-color .25s}
+@media(hover:hover){
+  .rv-player-card:hover,.rv-mc:hover,.market-game:hover,.rv-slate-card:hover,.rv-mgr:hover,.scenario-game:hover{transform:translateY(-3px);box-shadow:var(--rv-glass-hi),var(--rv-lift)}
+  .rv-prow:hover{background:rgba(142,212,255,.05)}
+}
+:is(.rv-player-card,.rv-mc,.market-game>summary,.rv-slate-card,.rv-prow,.rv-mgr,.title-outlook-row,.selector-results button):active{transform:scale(.985);transition-duration:.12s}
+:is(button,[role=button],summary):active:not(:disabled){transition:transform .12s var(--rv-ease),background-color .12s,opacity .12s}
+.premium-app main button:not(.rv-player-card):not(.rv-prow):not(.rv-matchup-body):active:not(:disabled),.mobile-dock button:active,.premium-sidebar nav button:active{transform:scale(.965)}
+.premium-sidebar nav button{transition:background-color .25s,color .2s,transform .2s var(--rv-spring)}
+.premium-sidebar nav button[aria-current=page]{box-shadow:var(--rv-glass-hi)}
+.mobile-dock button{transition:transform .25s var(--rv-spring),color .2s,background-color .25s}
+.mobile-dock button[aria-current=page]{transform:translateY(-1px)}
+:is(button,a,select,input,summary,[role=button]):focus-visible{outline:2px solid var(--rv-ice,#8ed4ff);outline-offset:3px;border-radius:inherit}
+.rv-lab-tabs button,.rv-hist-tabs button,.segmented button,.tabs button,.toggle-row button,.week-buttons button{transition:background-color .25s var(--rv-ease),color .2s,transform .2s var(--rv-spring),box-shadow .25s}
+
+/* ===== Page entrance: one calm choreography, only when the page actually changes ===== */
+@keyframes rv-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+main.screen.rv-enter>*{animation:rv-rise .5s var(--rv-ease) both}
+main.screen.rv-enter>*:nth-child(2){animation-delay:.04s}
+main.screen.rv-enter>*:nth-child(3){animation-delay:.08s}
+main.screen.rv-enter>*:nth-child(4){animation-delay:.12s}
+main.screen.rv-enter>*:nth-child(n+5){animation-delay:.16s}
+.rv-lab-view,.rv-mc-grid,.market-slate{animation:rv-rise .45s var(--rv-ease) both}
+
+/* ===== Small-sample PPG: honest, not alarming ===== */
+.rv-prow-avg.rv-thin b{opacity:.62}
+.rv-prow-avg.rv-thin i{opacity:.45;background-image:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
+
+/* ===== Charts: bars and points respond to touch ===== */
+.rv-form-bar,.premium-form-bar,.rv-bar-col{transition:transform .3s var(--rv-spring),filter .25s}
+@media(hover:hover){.rv-form-bar:hover,.rv-bar-col:hover{transform:translateY(-3px);filter:brightness(1.15)}}
+svg.rv-spark{cursor:crosshair;touch-action:pan-y}
+svg.rv-spark .rv-spark-crosshair,svg.rv-spark .rv-spark-focus{transition:opacity .15s}
+svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== Mobile: thumb-friendly and never cramped ===== */
+@media(max-width:700px){
+  .premium-app main button,.premium-app main select,.premium-app main summary{min-height:40px}
+  .rv-lab-tabs button,.rv-hist-tabs button,.segmented button,.tabs button{min-height:42px}
+  .mobile-dock{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .rv-player-scroller,.rv-game-scroller{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  .rv-player-scroller>*,.rv-game-scroller>*{scroll-snap-align:start}
+}
+@media(prefers-reduced-motion:reduce){
+  main.screen.rv-enter>*,.rv-lab-view,.rv-mc-grid,.market-slate{animation:none}
+  *{transition-duration:.01ms!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  .premium-sidebar,.premium-search,.premium-top-actions button,.premium-week-glass,.rv-lab-tabs,.rv-viewing,.mobile-dock,.rv-chart-tooltip{-webkit-backdrop-filter:none;backdrop-filter:none;background:#18212d}
+}

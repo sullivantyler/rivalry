@@ -2,10 +2,15 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import {nflGamesAPI} from './worker/live-games.js';
+import {playerIdsAPI} from './worker/player-ids.js';
 const root = resolve("dist");
 http
   .createServer(async (req, res) => {
     try {
+      if(new URL(req.url,'http://localhost').pathname==='/api/player-ids'){
+        try{const response=await playerIdsAPI(new Request('http://localhost'+req.url));res.writeHead(200,{'Content-Type':'application/json'});return res.end(Buffer.from(await response.arrayBuffer()));}
+        catch{res.writeHead(503,{'Content-Type':'application/json'});return res.end('{"error":"Player ids unavailable."}');}
+      }
       if(new URL(req.url,'http://localhost').pathname==='/api/nfl-games'){
         const response=await nflGamesAPI(new Request('http://localhost'+req.url));
         res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':response.headers.get('Cache-Control')||'no-store'});

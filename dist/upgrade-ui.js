@@ -1,5 +1,5 @@
 import {renderMarketProfiles} from './market-profiles.js';
-import {buildPlayerProfiles} from './player-market-projection.js';
+import {buildPlayerProfiles,headshotUrl} from './player-market-projection.js';
 import {renderPlayerMarketProfiles,renderMarketAccuracy} from './player-market-ui.js';
 import {registerMarketAccuracyLeague} from './market-accuracy-client.js';
 import {fetchProjectionArchive} from './market-archive-client.js';
@@ -18,10 +18,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
   let threshold = 30, bench = false, boomManager = 0, marketWeek = 0;
   const drafts = new Map(), markets = new Map();
   let replayPick = 0;
-  const table = (columns, rows) => '<div class="table-wrap"><table><thead><tr>' +
-    columns.map((column) => '<th scope="col">' + esc(column) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows.map((row) => '<tr>' +
-      row.map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const table = (columns, rows) => {
+    // Hide any data column that carries no information for every row (dashes, "Unavailable", zeros).
+    const blank = (cell) => /^\s*(—|– |Unavailable|Schedule unavailable|— \/ —|0|0\.0)?\s*$/.test(String(cell).replace(/<[^>]*>/g, ''));
+    const keep = columns.map((_, c) => c === 0 || rows.length < 2 || !rows.every((row) => blank(row[c])));
+    return '<div class="table-wrap"><table><thead><tr>' +
+      columns.filter((_, c) => keep[c]).map((column) => '<th scope="col">' + esc(column) + '</th>').join('') +
+      '</tr></thead><tbody>' + rows.map((row) => '<tr>' +
+        row.filter((_, c) => keep[c]).map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  };
   const playerLink = (id) => '<button class="text-button" data-player="' + esc(id) + '">' + esc(player(id)) + '</button>';
   const managerLink = (id) => {
     const { T } = getState();
@@ -43,16 +48,27 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         const end = Number(archive.league.settings.last_scored_leg ?? 0);
         return { archive, end, rows: boomReport(archive, end, threshold, bench).filter((row) => row.games).slice(0, 3) };
       });
-    return heading('Boom Tracker', 'Explore explosive performances under each season’s Sleeper scoring rules.', 'PERFORMANCE') +
-      '<div class="controls upgrade-controls"><label>Point threshold<input id="boom-threshold" type="number" step=".01" min="0" max="500" value="' + threshold + '"></label>' +
+    const best = [...events].sort((x, y) => y.points - x.points)[0];
+    const topPlayer = [...playerCounts].sort((x, y) => y[1] - x[1])[0];
+    const topMgr = [...rows].sort((x, y) => y.boomWeeks - x.boomWeeks)[0];
+    const lead = (title, big, sub) => '<div><small>' + title + '</small><strong>' + big + '</strong><span>' + sub + '</span></div>';
+    const maxRate = Math.max(...rows.map((row) => row.rate ?? 0), 0.01);
+    const logRow = (row) => '<div class="rv-boom-row ' + (row.result === 1 ? 'win' : row.result === 0 ? 'loss' : '') + '"><span class="rv-boom-wk">W' + row.week + '</span><button class="rv-boom-player" data-player="' + esc(row.id) + '"><img src="' + esc(headshotUrl(row.id)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span><strong>' + esc(player(row.id)) + '</strong><small>' + esc(getState().T.find((t) => t.id === row.manager)?.name || '') + '</small></span></button><span class="rv-boom-pts"><b>' + f(row.points, 2) + '</b><small>of ' + f(row.teamPoints) + ' team</small></span><span class="rv-boom-res">' + (row.result != null ? ['Loss', 'Tie', 'Win'][row.result * 2] : '—') + (row.decisive ? ' · decisive' : '') + '</span></div>';
+    const shown = events.slice(0, 20), rest = events.slice(20);
+    return '<header class="rv-lh"><div class="rv-lh-top"><div><p class="rv-lh-k">PERFORMANCE · WEEK ' + Math.max(1, asOf) + '</p><h1>Boom tracker.</h1><p class="rv-lh-sub">Explosive ' + (bench ? 'bench' : 'starter') + ' performances at ' + threshold + '+ points under each season’s Sleeper scoring rules.</p></div></div><div class="rv-lh-tiles">' +
+      lead('Boom performances', events.length, 'at or above ' + threshold + ' points') +
+      lead('Biggest game', best ? f(best.points, 2) : '—', best ? esc(player(best.id)) + ' · W' + best.week : 'none yet') +
+      lead('Most booms', topPlayer ? topPlayer[1] : '—', topPlayer ? esc(player(topPlayer[0])) : 'none yet') +
+      lead('Boomiest manager', topMgr && topMgr.boomWeeks ? topMgr.boomWeeks + '<em> weeks</em>' : '—', topMgr && topMgr.boomWeeks ? esc(getState().T.find((row) => row.id === topMgr.id)?.name || '') : 'none yet') +
+      '</div></header>' +
+      '<div class="rv-vs-pick rv-boom-controls"><label>Point threshold<input id="boom-threshold" type="number" step=".01" min="0" max="500" value="' + threshold + '"></label>' +
       select('boom-source', 'Lineup', [[0, 'Starters'], [1, 'Bench']], Number(bench)) +
-      select('boom-manager', 'Game log perspective', [[0, 'All managers'], ...T.map((row) => [row.id, row.manager])], boomManager) + '</div>' +
-      panel('Manager leaderboard', table(['Manager', 'Performances', 'Boom weeks', 'Multi-boom weeks', 'Rate', 'Longest streak', 'Longest drought', 'Scoring coverage'],
-        rows.map((row) => [managerLink(row.id), row.events.length, row.boomWeeks, row.multi, row.rate == null ? '—' : pct(row.rate), row.longest, row.longestDrought, row.games + ' weeks'])),
-        '', 'A boom week counts once even when several players reach the threshold. Weeks with available player scores and starter lists form the denominator.') +
-      '<div class="split">' + panel('Game log', events.length ? table(['Week', 'Manager', 'Player', 'Points', 'Team total', 'Result', 'Boom points needed for win'],
-        events.map((row) => [row.week, managerLink(row.manager), playerLink(row.id), f(row.points, 2), f(row.teamPoints), row.result != null ? ['Loss', 'Tie', 'Win'][row.result * 2] : '—', row.decisive ? 'Yes, collectively' : '—'])) : '<p class="panel-body">No performances match these filters.</p>') +
-      panel('Player leaders', table(['Player', 'Performances'], [...playerCounts].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, count]) => [playerLink(id), count]))) + '</div>' +
+      select('boom-manager', 'Manager', [[0, 'All managers'], ...T.map((row) => [row.id, row.manager])], boomManager) + '</div>' +
+      '<section class="rv-boom-lb"><div class="section-title"><h2>Manager leaderboard</h2><span class="eyebrow">BOOM WEEKS COUNT ONCE PER WEEK</span></div><ol>' +
+      [...rows].sort((x, y) => (y.rate ?? -1) - (x.rate ?? -1) || y.events.length - x.events.length).map((row, i) => '<li><span class="rv-boom-rank">' + (i + 1) + '</span><span class="rv-boom-mgr">' + managerLink(row.id) + '</span><span class="rv-boom-bar"><i style="width:' + (((row.rate ?? 0) / maxRate) * 100).toFixed(1) + '%"></i></span><span class="rv-boom-rate"><b>' + (row.rate == null ? '—' : pct(row.rate)) + '</b><small>' + row.boomWeeks + ' of ' + row.games + ' weeks</small></span><span class="rv-boom-meta"><b>' + row.events.length + '</b><small>booms</small></span><span class="rv-boom-meta"><b>' + row.longest + '</b><small>streak</small></span><span class="rv-boom-meta"><b>' + row.longestDrought + '</b><small>drought</small></span></li>').join('') +
+      '</ol><p class="rv-boom-note">Weeks with available player scores and starter lists form the denominator.</p></section>' +
+      '<div class="rv-boom-split"><section><div class="section-title"><h2>Game log</h2><span class="eyebrow">' + events.length + ' PERFORMANCES</span></div>' + (events.length ? '<div class="rv-boom-log">' + shown.map(logRow).join('') + (rest.length ? '<details><summary>Show ' + rest.length + ' more</summary>' + rest.map(logRow).join('') + '</details>' : '') + '</div>' : '<p class="rv-boom-note">No performances match these filters.</p>') + '</section>' +
+      '<section><div class="section-title"><h2>Player leaders</h2></div><ol class="rv-boom-leaders">' + [...playerCounts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([id, count], i) => '<li><button data-player="' + esc(id) + '"><span class="rv-boom-rank">' + (i + 1) + '</span><img src="' + esc(headshotUrl(id)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><strong>' + esc(player(id)) + '</strong><b>' + count + '</b></button></li>').join('') + '</ol></section></div>' +
       panel('Season leaders', '<p class="panel-body">' + historyCoverage(history,archives).loaded + ' of ' + historyCoverage(history,archives).total + ' linked seasons loaded. Only available seasons appear below.</p>' + table(['Season', 'Manager', 'Performances', 'Boom weeks / covered'],
         historical.flatMap(({ archive, rows }) => rows.map((row) => {
           const owner = archive.rosters.find((r) => r.roster_id === row.id)?.owner_id;
@@ -264,15 +280,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const season = D.league.season;
     if (!markets.has(season)) requestMarket(season);
     const state = markets.get(season);
-    const title = marketTab==='players'?heading('Player profiles', 'Available player props and league-scored market outlooks.', 'MARKET INTELLIGENCE'):
-      heading('The NFL slate', 'Game environments and the starters they affect.', 'MARKET INTELLIGENCE');
+    const marketHero=(title,sub,tiles)=>'<header class="rv-lh rv-mh"><div class="rv-lh-top"><div><p class="rv-lh-k">MARKETS · WEEK '+esc(String(week))+'</p><h1>'+title+'</h1><p class="rv-lh-sub">'+sub+'</p></div></div>'+(tiles?'<div class="rv-lh-tiles">'+tiles+'</div>':'')+'</header>';
+
     marketDecisions();
     const currentWeek=nflWeek(D);
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
     const tabs=[['slate','NFL slate'],['players','Player profiles']];
     const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
-    const head=title+controls;
+    let head=(marketTab==='players'?marketHero('Player profiles.','Available player props and league-scored market outlooks.',''):'')+controls;
     if(marketTab==='players'){
       loadMarketAccuracy(D.league.league_id);
       loadProjectionSnapshots(D.league.league_id,season,week);
@@ -309,6 +325,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
         ' snapshots. Provider observation times are not bookmaker publication times. Kalshi exchange contracts remain separate. Historical observations and model limitations are shown inside each player.</p>';
     }
     const below = '';
+    head=marketHero('The NFL slate.','Game environments and the starters they affect.','')+controls;
     if (!state.games?.length) return head + panel('Weekly slate', '<p class="panel-body">'+esc(state.loading?'Loading the NFL schedule…':state.error??'No archived schedule available.')+'</p>'+(state.error?'<button data-action="retry-market">Retry market sync</button>':''))+below;
     const lines=loadLines(season,week);
     const environments=weeklyEnvironments(state.games,week);
@@ -338,7 +355,13 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     };
     const priced=environments.filter(t=>t.implied!=null),featured=[priced[0],priced.at(-1)].filter(Boolean);
     const favorite=games.filter(g=>Number.isFinite(g.spread)&&g.spread!==0).sort((a,b)=>Math.abs(b.spread)-Math.abs(a.spread))[0];
-    const leads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
+    const tile=(label,team,val,unit)=>'<div><small>'+label+'</small><strong>'+val+(unit?' <em>'+unit+'</em>':'')+'</strong><span>'+esc(teamIdentity(team).name)+'</span></div>';
+    const heroTiles='<div><small>Games</small><strong>'+games.length+'</strong><span>'+(games.some(g=>g.homeScore!=null)?'Week '+week+' · '+games.filter(g=>g.homeScore!=null).length+' final':'Week '+week+' slate')+'</span></div>'+
+      (featured.length?tile('Highest implied',featured[0].team,f(featured[0].implied),'pts')+tile('Lowest implied',featured.at(-1).team,f(featured.at(-1).implied),'pts'):'')+
+      (favorite?tile('Largest favorite',favorite.spread>0?favorite.home:favorite.away,'−'+f(Math.abs(favorite.spread)),'spread'):'');
+    head=marketHero('The NFL slate.','Game environments and the starters they affect.',heroTiles)+controls;
+    const leads='';
+    const _unusedLeads=featured.length?'<div class="market-leads">'+featured.map((t,i)=>'<div><small>'+(i?'Lowest implied score':'Highest implied score')+'</small>'+badge(t.team)+'<strong>'+f(t.implied)+' <span>points</span></strong></div>').join('')+(favorite?'<div><small>Largest favorite</small>'+badge(favorite.spread>0?favorite.home:favorite.away)+'<strong>'+f(Math.abs(favorite.spread))+' <span>point spread</span></strong></div>':'')+'</div>':'<p class="panel-body">Team scoring expectations are unavailable for this slate.</p>';
     return head+leads+panel('Scoring environments','<div class="market-slate">'+games.map(gameRow).join('')+'</div>','','Games ordered by posted total. Implied points split the total using the spread. Source: nflverse archive, retrieved '+state.retrieved.toLocaleString()+'. Archive entries do not establish when a line was first available.')+below;
   }
   function change(target) {

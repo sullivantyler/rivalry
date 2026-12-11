@@ -1,3 +1,4 @@
+import {roofLabel} from './venue.js';
 const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = (value, digits=0) => Number.isFinite(value) ? Number(value).toFixed(digits) : '—';
 const has = value => typeof value==='number' && Number.isFinite(value);
@@ -82,7 +83,7 @@ export function weatherContent(data) {
   const windElevated=data.hours.some(h=>has(h.wind)&&h.wind>=20 || has(h.gust)&&h.gust>=30);
   const gusts=data.hours.filter(h=>has(h.gust));
   const peakGust=gusts.reduce((best,h)=>!best||h.gust>best.gust?h:best,null);
-  const roof=data.roofStatus==='unverified'?'Roof status unverified':data.roofStatus==='outdoor'?'Outdoor venue':'Roof status unavailable';
+  const roof=data.roofStatus==='unverified'?roofLabel('unverified'):data.roofStatus==='outdoor'?roofLabel('outdoors'):'Roof status unavailable';
   const rows=data.hours.map(h=>{
     const current=weatherCondition(h.code),significant=current?.label?.startsWith('Freezing')?current.label:current?.icon==='cloud-lightning'?'Storm indicated':has(h.precipitation)&&h.precipitation>=0.2?'Precip. '+number(h.precipitation,2)+' in/h':has(h.gust)&&h.gust>=30?'Gust '+number(h.gust)+' mph':current?.icon==='cloud-snow'?'Snow indicated':null;
     return '<div class="slate-weather-hour"><strong>Q'+safe(h.quarter)+'</strong><span class="slate-weather-hour-condition">'+(current?weatherIcon(current.icon):'')+'<span>'+safe(current?.label??'Unknown')+'</span></span><span class="slate-weather-hour-temp">'+number(h.temperature)+'°</span><span class="slate-weather-hour-wind">Wind '+number(h.wind)+' mph</span>'+(significant?'<span class="slate-weather-hour-alert">'+safe(significant)+'</span>':'')+'</div>';

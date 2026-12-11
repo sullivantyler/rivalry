@@ -30,6 +30,8 @@ while (id && archives.length < 12) {
             "injury_status",
             "status",
             "bye_week",
+            "espn_id",
+            "number",
           ].map((k) => [k, d.players[id][k]]),
         ),
       ]),
