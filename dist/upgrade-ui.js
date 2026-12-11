@@ -287,7 +287,8 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const weeks = [...new Set([...(state.games??[]).map(g=>g.week),currentWeek,...(exchange?.rows??[]).filter(r=>r.season==season).map(r=>r.week)])].filter(w=>w>0).sort((a,b)=>a-b);
     const week = weeks.includes(marketWeek)?marketWeek:currentWeek;
     const tabs=[['slate','NFL slate'],['players','Player profiles']];
-    const controls='<div class="controls upgrade-controls market-controls">'+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+select('market-section','Explore',tabs,marketTab)+'</div>';
+    const seg='<div class="rv-seg" role="radiogroup" aria-label="Explore">'+tabs.map(([v,l])=>'<label><input type="radio" name="market-section" value="'+v+'"'+(marketTab===v?' checked':'')+'><span>'+esc(l)+'</span></label>').join('')+'</div>';
+    const controls='<div class="controls upgrade-controls market-controls">'+seg+select('market-week','NFL week',weeks.map(w=>[w,'Week '+w+(w===currentWeek?' · current':'')]),week)+(week!==currentWeek?'<button type="button" data-action="market-current">Current week ↗</button>':'')+'</div>';
     let head=(marketTab==='players'?marketHero('Player profiles.','Available player props and league-scored market outlooks.',''):'')+controls;
     if(marketTab==='players'){
       loadMarketAccuracy(D.league.league_id);
@@ -379,7 +380,7 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
       threshold = +target.value;
     } else if (target.id === 'boom-source') bench = target.value === '1';
     else if (target.id === 'boom-manager') boomManager = +target.value;
-    else if (target.id === 'market-section') {marketTab = target.value==='players'?'players':'slate';gameFocus=null;}
+    else if (target.id === 'market-section' || target.name === 'market-section') {marketTab = target.value==='players'?'players':'slate';gameFocus=null;}
     else if (target.id === 'market-week') {marketWeek = +target.value;gameFocus=null;}
     else return false;
     rerender(['boom', 'market']);
