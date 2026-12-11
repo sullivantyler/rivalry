@@ -43,6 +43,7 @@ import {
 } from "./analytics.js";
 import { gameDialogHtml } from "./rv-game.js";
 import { normalizeWeekly, buildGameRows, scoringField, OUT_STATUSES } from "./player-weeks.js";
+import { buildActualGames, setActual, getActual } from "./actual-ppg.js";
 import { myTeamHtml, recordedPpg } from "./rv-team.js";
 import { compareStats, compareHtml } from "./rv-compare.js";
 import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, closeSheet, installImmersion, toggleGameDay, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
@@ -733,6 +734,7 @@ function efficiency(t) {
   return { actual, max, valid, rows, rate: max > 0 ? actual / max : null };
 }
 function profile() {
+  requestActual();
   const t = team(selected),
     e = efficiency(t),
     rivals = T.filter((x) => x.id !== t.id)
@@ -1162,6 +1164,8 @@ function players() {
         p.starts += g.raw.starters?.includes(id) ? 1 : 0;
         map.set(id, p);
       }
+  requestActual();
+  for (const p of map.values()) { const a = getActual(p.id); if (a) p.values = Object.assign(a.map((g) => g.points), { exact: true }); }
   const rows = [...map.values()]
     .filter((p) => player(p.id).toLowerCase().includes(search.toLowerCase()) &&
       (playerPosition==='ALL'||D.players?.[p.id]?.position===playerPosition) &&
@@ -1175,7 +1179,7 @@ function players() {
       "League-scored production from rostered weeks, with the context kept intact.",
     ) +
     notice(
-      "PPG is the average over games with recorded points in this league’s scoring. Weeks at 0.0 count as missed games. Current injury labels come from the latest player snapshot.",
+      "PPG is the average over every game a player actually played this season, whether started, benched or unrostered, scored with your league’s rules from Sleeper game logs. Games missed are not counted. Injury labels come from the latest player snapshot.",
     ) +
     `<div class="controls premium-player-filters rv-ptoolbar"><label>Search<input class="search" id="player-search" value="${esc(search)}" placeholder="Search a player…" aria-label="Search players"></label><label>Position<select id="player-position"><option value="ALL">All positions</option>${['QB','RB','WR','TE','K','DEF'].map(pos=>`<option value="${pos}" ${playerPosition===pos?'selected':''}>${pos}</option>`).join('')}</select></label><label>NFL team<select id="player-nfl-team"><option value="ALL">All teams</option>${nflTeams.map(code=>`<option value="${esc(code)}" ${playerNflTeam===code?'selected':''}>${esc(teamIdentity(code).name)}</option>`).join('')}</select></label><label>Sort<select id="player-order"><option value="average" ${playerOrder==='average'?'selected':''}>PPG</option><option value="peak" ${playerOrder==='peak'?'selected':''}>Highest week</option><option value="starts" ${playerOrder==='starts'?'selected':''}>Starts</option></select></label><button class="rv-cmp-open" data-compare="">Compare players</button></div>${panel(
       "The player room",
@@ -1224,8 +1228,36 @@ function playerGameRows(id, info, sleeper) {
   return buildGameRows({ lastWeek: Math.min(18, lastWeek), leagueByWeek, sleeper, isBye });
 }
 /* Points per game: games with recorded points only. A 0.0 week is a missed game, not a scoring game. */
-const playedPoints = (values) => values.filter((v) => Number.isFinite(v) && v !== 0);
+const playedPoints = (values) => (values.exact ? values.filter((v) => Number.isFinite(v)) : values.filter((v) => Number.isFinite(v) && v !== 0));
 const ppgOf = (values) => { const v = playedPoints(values); return v.length ? mean(v) : null; };
+/* Actual PPG: every game played this season (started, benched or unrostered) from Sleeper game logs, scored with this league's rules. */
+let actualKey = "", actualLoad = null;
+function requestActual() {
+  if (!D || D === sampleLeague) return; // the bundled sample has no matching live game logs
+  const last = Math.min(18, Math.max(completed(D), 0));
+  const key = [D.league.league_id, D.league.season, last].join(":");
+  if (actualKey === key || actualLoad || last < 1) return;
+  actualKey = key;
+  const wanted = new Set(), leagueByPlayer = new Map();
+  for (const t of T) for (const g of t.games) for (const [id, pts] of Object.entries(g.raw?.players_points || {})) {
+    wanted.add(id);
+    if (!leagueByPlayer.has(id)) leagueByPlayer.set(id, new Map());
+    if (g.raw.starters?.includes(id) || Number(pts) !== 0) leagueByPlayer.get(id).set(g.week, Number(pts));
+  }
+  const season = D.league.season, scoring = D.league.scoring_settings, leagueId = D.league.league_id;
+  const get = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error(String(r.status)); return r.json(); };
+  actualLoad = Promise.allSettled(Array.from({ length: last }, (_, i) => get(`https://api.sleeper.app/v1/stats/nfl/regular/${season}/${i + 1}`)))
+    .then((res) => {
+      if (!D || D.league.league_id !== leagueId) return;
+      const payloads = new Map();
+      res.forEach((r, i) => { if (r.status === "fulfilled" && r.value && typeof r.value === "object") payloads.set(i + 1, r.value); });
+      if (!payloads.size) { actualKey = ""; return; }
+      setActual(buildActualGames(payloads, { scoring, wanted, leagueByPlayer }));
+      if (["players", "profile", "overview"].includes(page)) shell();
+    })
+    .catch(() => { actualKey = ""; })
+    .finally(() => { actualLoad = null; });
+}
 function formBlock(games, info = {}) {
   const played = games.filter((g) => g.status === "played" && Number.isFinite(g.points));
   const status = info.injury_status || (info.status === "Inactive" ? "Inactive" : "");
@@ -1276,7 +1308,7 @@ function openGame(away, home, week, extra = "") {
     const game = cached || { away, home, week, season };
     const averages = new Map();
     for (const t of T) for (const g of t.games) for (const [pid, pts] of Object.entries(g.raw.players_points || {})) { const a = averages.get(pid) || []; a.push(Number(pts)); averages.set(pid, a); }
-    for (const [pid, a] of averages) { const v = ppgOf(a); if (v == null) averages.delete(pid); else averages.set(pid, v); }
+    for (const [pid, a] of averages) { const act = getActual(pid), v = act ? ppgOf(Object.assign(act.map((g) => g.points), { exact: true })) : ppgOf(a); if (v == null) averages.delete(pid); else averages.set(pid, v); }
     const spack = sleeperProjectionCache.get(`${season}:${week}:${D.league.scoring_settings?.rec}`)?.pack;
     const projections = spack && Number(spack.week) === week && Object.keys(spack.points || {}).length ? spack.points : projectionPack && Number(projectionPack.week) === week ? projectionPack.points : null;
     const myStarters = new Set((D.weeks[week - 1] || []).find((r) => r.roster_id === selected)?.starters || []);

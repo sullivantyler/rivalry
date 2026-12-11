@@ -8,6 +8,7 @@ const ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
 const displayName = (p) => p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ");
 
 /* Points per game from league-recorded weeks: a 0.0 week is a missed game. */
+import { getActual } from "./actual-ppg.js";
 export function recordedPpg(T) {
   const by = new Map();
   for (const t of T) for (const g of t.games) for (const [id, pts] of Object.entries(g.raw?.players_points || {})) {
@@ -19,7 +20,8 @@ export function recordedPpg(T) {
   }
   const out = new Map();
   for (const [id, e] of by) {
-    const played = e.games.filter((g) => g.points !== 0).sort((a, b) => a.week - b.week);
+    const actual = getActual(id);
+    const played = actual ? actual.slice() : e.games.filter((g) => g.points !== 0).sort((a, b) => a.week - b.week);
     out.set(id, { ppg: played.length ? played.reduce((s, g) => s + g.points, 0) / played.length : null, games: played.length, last: played.at(-1) || null });
   }
   return out;
