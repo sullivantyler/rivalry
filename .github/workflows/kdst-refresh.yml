@@ -30,6 +30,8 @@ jobs:
         shell: bash
         run: |
           node scripts/build-kdst-history.mjs
+          node scripts/build-kdst-sleeper-defense.mjs
+          node scripts/enrich-kdst-history.mjs
           if git diff --quiet -- data/kdst-games.json; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
@@ -53,7 +55,7 @@ jobs:
       - name: Publish changed artifacts
         shell: bash
         run: |
-          git add data/kdst-games.json data/kdst-grade-report.json data/kdst-snapshots data/kdst-player-kicking-2026.json dist/data/kdst-model.json dist/data/kdst-kickers.json
+          git add data/kdst-games.json data/kdst-sleeper-defense.json data/kdst-grade-report.json data/kdst-snapshots data/kdst-player-kicking-2026.json dist/data/kdst-model.json dist/data/kdst-kickers.json
           if git diff --cached --quiet; then
             echo 'No new games, projections, or grades.'
             exit 0

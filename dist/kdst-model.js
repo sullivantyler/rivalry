@@ -1,5 +1,5 @@
 // Team-level pregame features only. Every observation is added after its game.
-export const targets=['def_sacks','def_interceptions','def_fumbles_forced','fumble_recovery_opp','def_tds','special_teams_tds','def_safeties','def_punt_blocks','def_pat_blocks','def_fg_blocks','pointsAllowed','yardsAllowed','fg_made_0_19','fg_made_20_29','fg_made_30_39','fg_made_40_49','fg_made_50_59','fg_made_60_','fg_missed_0_19','fg_missed_20_29','fg_missed_30_39','fg_missed_40_49','fg_missed_50_59','fg_missed_60_','pat_made','pat_missed'];
+export const targets=['def_sacks','def_interceptions','def_fumbles_forced','fumble_recovery_opp','def_tds','special_teams_tds','def_safeties','def_punt_blocks','def_pat_blocks','def_fg_blocks','def_st_ff','st_ff','def_st_fum_rec','st_fum_rec','def_st_td','fum_rec_td','def_2pt','blk_kick','pointsAllowed','yardsAllowed','fg_made_0_19','fg_made_20_29','fg_made_30_39','fg_made_40_49','fg_made_50_59','fg_made_60_','fg_missed_0_19','fg_missed_20_29','fg_missed_30_39','fg_missed_40_49','fg_missed_50_59','fg_missed_60_','pat_made','pat_missed'];
 const average=(values)=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
 const clamp=(value)=>Math.max(0,value);
 function teamHistory(history,team,field,side){
@@ -55,7 +55,7 @@ export function fitKdst(history,trainEnd=2024){
     }
     models[field]={weights:best.weights,trainGames:rows.length,trainingRmse:Number.isFinite(best.mse)?Math.sqrt(best.mse):null};
   }
-  return {version:'kdst-rolling-2026-12-11-weekly-cutoff',trainThrough:trainEnd,models};
+  return {version:'kdst-sleeper-defense-2026-12-11',trainThrough:trainEnd,models};
 }
 export function projectKdst(game,team,history,model){
   const stats={},coverage={};

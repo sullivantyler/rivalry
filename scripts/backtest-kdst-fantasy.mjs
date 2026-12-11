@@ -22,4 +22,4 @@ for(const game of data.games){
   prior.push(game);
 }
 const metrics=(rows,key)=>{const errors=rows.map(row=>row[key]-row.actual);return {n:rows.length,mae:errors.reduce((a,e)=>a+Math.abs(e),0)/errors.length,rmse:Math.sqrt(errors.reduce((a,e)=>a+e*e,0)/errors.length),bias:errors.reduce((a,e)=>a+e,0)/errors.length};};
-console.log(JSON.stringify(Object.fromEntries(Object.entries(results).map(([position,rows])=>[position,{status:position==='DEF'?'partial scoring; opponent points and yardage approximate':'team kicking opportunity, not named kicker',model:metrics(rows,'predicted'),baseline:metrics(rows,'baseline'),decisions:decisionMetrics(rows,'predicted')}])) ,null,2));
+console.log(JSON.stringify(Object.fromEntries(Object.entries(results).map(([position,rows])=>[position,{status:position==='DEF'?'sample-league scoring reconstructed from Sleeper defensive stat targets':'team kicking opportunity, not named kicker',model:metrics(rows,'predicted'),baseline:metrics(rows,'baseline'),decisions:decisionMetrics(rows,'predicted')}])) ,null,2));

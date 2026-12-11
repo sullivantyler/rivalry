@@ -5,8 +5,8 @@ import {forecastKdst,playoffStrategies} from '../dist/kdst-forecast.js';
 test('forecast uses joint held-out outcomes and preserves incomplete scoring status',()=>{
   const projection={stats:{def_sacks:2,pointsAllowed:15}};
   const residuals=[{def_sacks:-1,pointsAllowed:-5},{def_sacks:1,pointsAllowed:6}];
-  const result=forecastKdst(projection,residuals,{sack:2,pts_allow_7_13:3,pts_allow_14_20:1,def_st_ff:1},'DEF');
-  assert.equal(result.status,'partial');assert.deepEqual(result.unsupported,['def_st_ff']);
+  const result=forecastKdst(projection,residuals,{sack:2,pts_allow_7_13:3,pts_allow_14_20:1,def_pr_yd:1},'DEF');
+  assert.equal(result.status,'partial');assert.deepEqual(result.unsupported,['def_pr_yd']);
   assert.equal(result.floor,5.1);assert.equal(result.ceiling,5.9);assert.equal(result.mean,5.5);
 });
 test('hold, two-unit rotation, and weekly acquisitions are distinct strategies',()=>{

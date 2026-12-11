@@ -15,7 +15,12 @@ test('missing positive-weight stat remains partial rather than zero',()=>{
   const result=scoreKdst({fg_made_40_49:0},{fgm_40_49:4,xpm:1},'K');
   assert.equal(result.points,0);assert.equal(result.status,'partial');assert.deepEqual(result.missing,['xpm']);
 });
-test('unsupported defense rules are exposed and points tiers score once',()=>{
+test('missing special-teams event stats stay partial and points tiers score once',()=>{
   const result=scoreKdst({def_sacks:3,pointsAllowed:10},{sack:2,pts_allow_7_13:3,pts_allow_14_20:1,def_st_ff:1,fum_rec_td:6},'DEF');
-  assert.equal(result.points,9);assert.equal(result.status,'partial');assert.deepEqual(result.unsupported,['def_st_ff','fum_rec_td']);
+  assert.equal(result.points,9);assert.equal(result.status,'partial');assert.deepEqual(result.missing,['def_st_ff','fum_rec_td']);
+});
+test('Sleeper special-teams categories and combined blocked kicks score from verified fields',()=>{
+  const result=scoreKdst({def_st_ff:2,def_st_fum_rec:1,def_st_td:1,blk_kick:1,pointsAllowed:0},
+    {def_st_ff:1,def_st_fum_rec:1,def_st_td:6,blk_kick:2,pts_allow_0:10},'DEF');
+  assert.equal(result.points,21);assert.equal(result.status,'complete');
 });
