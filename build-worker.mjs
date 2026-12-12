@@ -14,7 +14,7 @@ await collect(root);
 const scoringSource=(await readFile('dist/player-market-projection.js','utf8'))
   .replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'');
 const scoringBundle='const scoreMarketStats=(()=>{'+scoringSource+'\nreturn scoreMarketStats;})();';
-const modules=await Promise.all(['dist/adaptive.js','dist/nfl-teams.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/projection-accuracy.js','worker/live-games.js','worker/player-ids.js'].map(f=>readFile(f,'utf8')));
+const modules=await Promise.all(['dist/adaptive.js','dist/nfl-teams.js','worker/matchups.js','worker/prop-model.js','worker/market-data.js','worker/propline.js','worker/market-consensus.js','worker/ledger.js','worker/exchange.js','worker/game-history.js','worker/weather.js','worker/kdst-input-archive.js','worker/projection-accuracy.js','worker/live-games.js','worker/player-ids.js'].map(f=>readFile(f,'utf8')));
 const bundle=scoringBundle+'\n'+modules.map(code=>code.replace(/^\uFEFF/,'').replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env,ctx) {
@@ -42,7 +42,8 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
   await Promise.allSettled([env.ODDS_CAPTURE_ENABLED==='true'?captureMarketQuotes(env):Promise.resolve(),
     env.PROPLINE_CAPTURE_ENABLED==='true'&&env.PROPLINE_API_KEY?
       capturePropLine(env).then(()=>runProjectionCapture(env)).catch(()=>{}):Promise.resolve(),
-    exchangeAPI(env)]);
+    exchangeAPI(env),captureKdstPregameInputs(env,{venueMap:JSON.parse(assets['/data/weather-venues.json']),
+      kickerData:JSON.parse(assets['/data/kdst-kickers.json'])})]);
   await evaluateProjectionResults(env).catch(()=>{});
 }};`;
 await mkdir(new URL('server/',root),{recursive:true});

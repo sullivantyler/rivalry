@@ -9,3 +9,11 @@ test('built scheduled worker includes the NFL team identity dependency',async()=
   assert.notEqual(runnable,source);
   assert.equal(vm.runInNewContext(`${runnable}\nteamIdentity('ATL').name`),'Atlanta Falcons');
 });
+
+test('scheduled Worker includes the kickoff-guarded K/DST input archive',async()=>{
+  const source=await readFile(new URL('../dist/server/index.js',import.meta.url),'utf8');
+  assert.match(source,/captureKdstPregameInputs\(env/);
+  assert.match(source,/kdst-weather-forecast-v1/);
+  assert.match(source,/kdst-injury-snapshot-v1/);
+  assert.match(source,/kdst-kicker-depth-v1/);
+});

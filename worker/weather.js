@@ -54,17 +54,17 @@ export function weatherNotes(hours) {
   return notes;
 }
 
-async function weatherSchedule(env, season) {
+export async function weatherSchedule(env, season, {now=Date.now(),fetcher=fetch}={}) {
   const db=env.DB;
   await db.prepare('CREATE TABLE IF NOT EXISTS nfl_weather_schedule (season INTEGER PRIMARY KEY, fetched_at TEXT NOT NULL, payload TEXT NOT NULL)').run();
   const cached=await db.prepare('SELECT fetched_at,payload FROM nfl_weather_schedule WHERE season=?').bind(season).first();
-  if(cached && Date.now()-Date.parse(cached.fetched_at)<21600000) return JSON.parse(cached.payload);
+  if(cached && now-Date.parse(cached.fetched_at)<21600000) return JSON.parse(cached.payload);
   try {
-    const response=await fetch(WEATHER_SCHEDULE_URL,{signal:AbortSignal.timeout(12000)});
+    const response=await fetcher(WEATHER_SCHEDULE_URL,{signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error('Schedule unavailable');
     const rows=weatherCSVRows(await response.text()).filter(r=>+r.season===season);
     if(!rows.length)throw Error('Season unavailable');
-    await db.prepare('INSERT OR REPLACE INTO nfl_weather_schedule VALUES(?,?,?)').bind(season,new Date().toISOString(),JSON.stringify(rows)).run();
+    await db.prepare('INSERT OR REPLACE INTO nfl_weather_schedule VALUES(?,?,?)').bind(season,new Date(now).toISOString(),JSON.stringify(rows)).run();
     return rows;
   } catch(error) {
     if(cached)return JSON.parse(cached.payload);
@@ -72,11 +72,11 @@ async function weatherSchedule(env, season) {
   }
 }
 
-export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/data/weather-venues.json'])) {
+export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/data/weather-venues.json']),{now=Date.now(),fetcher=fetch}={}) {
   const params=new URL(request.url).searchParams;
   const season=Number(params.get('season')), id=params.get('gameId');
   if(!Number.isInteger(season)||season<2020||season>new Date().getUTCFullYear()+1||!/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/.test(id??'')) return Response.json({status:'unavailable',reason:'Invalid game request.'},{status:400});
-  const games=await weatherSchedule(env,season);
+  const games=await weatherSchedule(env,season,{now,fetcher});
   const game=games.find(g=>g.game_id===id);
   if(!game)return Response.json({status:'unavailable',reason:'Game not found in the verified schedule.'},{status:404});
   const kickoff=Date.parse(easternUTC(game.gameday,game.gametime));
@@ -84,8 +84,8 @@ export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/da
   const venue=weatherVenue(game,venueMap);
   const base={gameId:id,stadium:game.stadium,kickoff:new Date(kickoff).toISOString(),roof:game.roof,final,source:'nflverse schedule · greerreNFL stadium coordinates'};
   if(venue.status==='indoor'||venue.status==='unavailable')return Response.json({...base,status:venue.status,reason:venue.reason});
-  if(!final && kickoff<=Date.now())return Response.json({...base,status:'unavailable',reason:'The final result and historical weather are not yet available.'});
-  if(!final && kickoff>Date.now()+15*86400000)return Response.json({...base,status:'unavailable',reason:'The kickoff is beyond the weather forecast window.'});
+  if(!final && kickoff<=now)return Response.json({...base,status:'unavailable',reason:'The final result and historical weather are not yet available.'});
+  if(!final && kickoff>now+15*86400000)return Response.json({...base,status:'unavailable',reason:'The kickoff is beyond the weather forecast window.'});
   const db=env.DB;
   await db.prepare('CREATE TABLE IF NOT EXISTS nfl_game_weather (game_id TEXT PRIMARY KEY, fetched_at TEXT NOT NULL, payload TEXT NOT NULL)').run();
   const cached=await db.prepare('SELECT fetched_at,payload FROM nfl_game_weather WHERE game_id=?').bind(id).first();
@@ -93,28 +93,28 @@ export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/da
   const sameGame=previous?.stadium===base.stadium && previous?.kickoff===base.kickoff;
   const samePhase=sameGame && (final ? previous.kind==='historical modeled weather' : previous.kind==='forecast');
   const ttl=previous?.status==='unavailable'?900000:final?365*86400000:3*3600000;
-  const failedRecently=previous?.lastFailedRefreshAt && Date.now()-Date.parse(previous.lastFailedRefreshAt)<900000;
-  if(cached && (samePhase && (failedRecently || previous.weatherVersion===2 && Date.now()-Date.parse(cached.fetched_at)<ttl) || sameGame && previous?.status==='unavailable' && previous.final===final && Date.now()-Date.parse(cached.fetched_at)<ttl))return Response.json(previous);
+  const failedRecently=previous?.lastFailedRefreshAt && now-Date.parse(previous.lastFailedRefreshAt)<900000;
+  if(cached && (samePhase && (failedRecently || previous.weatherVersion===2 && now-Date.parse(cached.fetched_at)<ttl) || sameGame && previous?.status==='unavailable' && previous.final===final && now-Date.parse(cached.fetched_at)<ttl))return Response.json(previous);
   const day=new Date(kickoff).toISOString().slice(0,10);
   const next=new Date(kickoff+86400000).toISOString().slice(0,10);
   const endpoint=final?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
   const query=new URLSearchParams({latitude:String(venue.place.lat),longitude:String(venue.place.lon),hourly:WEATHER_FIELDS,temperature_unit:'fahrenheit',wind_speed_unit:'mph',precipitation_unit:'inch',timezone:'UTC',start_date:day,end_date:next});
   try {
-    const response=await fetch(endpoint+'?'+query,{signal:AbortSignal.timeout(10000)});
+    const response=await fetcher(endpoint+'?'+query,{signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw Error('Provider unavailable');
     const data=await response.json(),hours=weatherQuarterHours(data.hourly,base.kickoff);
     if(!hours)throw Error('Hourly coverage unavailable');
-    const payload={...base,status:'available',weatherVersion:2,roofStatus:venue.status==='unknown-roof'?'unverified':'outdoor',kind:final?'historical modeled weather':'forecast',source:'Open-Meteo '+(final?'Historical Weather API (modeled/reanalysis)':'Forecast API'),retrievedAt:new Date().toISOString(),hours,notes:weatherNotes(hours),caveat:venue.status==='unknown-roof'?venue.reason:null};
+    const payload={...base,status:'available',weatherVersion:2,roofStatus:venue.status==='unknown-roof'?'unverified':'outdoor',kind:final?'historical modeled weather':'forecast',source:'Open-Meteo '+(final?'Historical Weather API (modeled/reanalysis)':'Forecast API'),retrievedAt:new Date(now).toISOString(),hours,notes:weatherNotes(hours),caveat:venue.status==='unknown-roof'?venue.reason:null};
     await db.prepare('INSERT OR REPLACE INTO nfl_game_weather VALUES(?,?,?)').bind(id,payload.retrievedAt,JSON.stringify(payload)).run();
     return Response.json(payload);
   } catch {
     if(samePhase && previous?.status==='available'){
-      const fallback={...previous,stale:true,lastFailedRefreshAt:new Date().toISOString()};
+      const fallback={...previous,stale:true,lastFailedRefreshAt:new Date(now).toISOString()};
       await db.prepare('INSERT OR REPLACE INTO nfl_game_weather VALUES(?,?,?)').bind(id,cached.fetched_at,JSON.stringify(fallback)).run();
       return Response.json(fallback);
     }
     const unavailable={...base,status:'unavailable',reason:'Weather data is currently unavailable.'};
-    await db.prepare('INSERT OR REPLACE INTO nfl_game_weather VALUES(?,?,?)').bind(id,new Date().toISOString(),JSON.stringify(unavailable)).run();
+    await db.prepare('INSERT OR REPLACE INTO nfl_game_weather VALUES(?,?,?)').bind(id,new Date(now).toISOString(),JSON.stringify(unavailable)).run();
     return Response.json(unavailable);
   }
 }
