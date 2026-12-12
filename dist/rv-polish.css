@@ -22,12 +22,11 @@ body.rv-scrolled .premium-topbar{background:rgba(10,15,23,.62);-webkit-backdrop-
 .rv-chart-tooltip{background:rgba(14,20,30,.78)!important;-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;box-shadow:var(--rv-glass-hi),0 14px 30px -12px #000;font:600 12px var(--rv-f-ui,system-ui)}
 
 /* ===== Tactile feedback: lift on hover, settle on press ===== */
-.rv-player-card,.rv-mc,.market-game,.scenario-game,.rv-slate-card,.rv-prow,.rv-mgr,.rv-mc-side,.selector-results button,.title-outlook-row,.feature,.power-card{transition:transform .35s var(--rv-spring),box-shadow .35s var(--rv-ease),border-color .25s,background-color .25s}
+.rv-player-card,.rv-mc,.market-game,.scenario-game,.rv-prow,.rv-mgr,.rv-mc-side,.selector-results button,.title-outlook-row,.feature,.power-card{transition:transform .35s var(--rv-spring),box-shadow .35s var(--rv-ease),border-color .25s,background-color .25s}
 @media(hover:hover){
-  .rv-player-card:hover,.rv-mc:hover,.market-game:hover,.rv-slate-card:hover,.rv-mgr:hover,.scenario-game:hover{transform:translateY(-3px);box-shadow:var(--rv-glass-hi),var(--rv-lift)}
+  .rv-player-card:hover,.rv-mc:hover,.market-game:hover,.rv-mgr:hover,.scenario-game:hover{transform:translateY(-3px);box-shadow:var(--rv-glass-hi),var(--rv-lift)}
   .rv-prow:hover{background:rgba(142,212,255,.05)}
 }
-:is(.rv-player-card,.rv-mc,.market-game>summary,.rv-slate-card,.rv-prow,.rv-mgr,.title-outlook-row,.selector-results button):active{transform:scale(.985);transition-duration:.12s}
 :is(button,[role=button],summary):active:not(:disabled){transition:transform .12s var(--rv-ease),background-color .12s,opacity .12s}
 .premium-app main button:not(.rv-player-card):not(.rv-prow):not(.rv-matchup-body):active:not(:disabled),.mobile-dock button:active,.premium-sidebar nav button:active{transform:scale(.965)}
 .premium-sidebar nav button{transition:background-color .25s,color .2s,transform .2s var(--rv-spring)}
@@ -51,8 +50,8 @@ main.screen.rv-enter>*:nth-child(n+5){animation-delay:.16s}
 .rv-prow-avg.rv-thin i{opacity:.45;background-image:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
 
 /* ===== Charts: bars and points respond to touch ===== */
-.rv-form-bar,.premium-form-bar,.rv-bar-col{transition:transform .3s var(--rv-spring),filter .25s}
-@media(hover:hover){.rv-form-bar:hover,.rv-bar-col:hover{transform:translateY(-3px);filter:brightness(1.15)}}
+.rv-form-bar{transition:transform .3s var(--rv-spring),filter .25s}
+@media(hover:hover){.rv-form-bar:hover{transform:translateY(-3px);filter:brightness(1.15)}}
 svg.rv-spark{cursor:crosshair;touch-action:pan-y}
 svg.rv-spark .rv-spark-crosshair,svg.rv-spark .rv-spark-focus{transition:opacity .15s}
 svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}

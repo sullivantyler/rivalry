@@ -1,5 +1,7 @@
 # RIVALRY reference implementation
 
+> Historical. This describes the violet reference-board release. The live look is graphite and ice-blue ("the Home style"); see `DESIGN_SYSTEM.md` section 0.
+
 User direction: implement the supplied mobile reference now, with a desktop experience designed for its width. Focus on UI and interactions; defer NFL modeling and market intelligence development.
 
 - Replace the light shell with graphite surfaces, violet selected states, white typography and restrained green/red result indicators.

@@ -45,6 +45,7 @@ import {
 import { gameDialogHtml } from "./rv-game.js";
 import { normalizeWeekly, buildGameRows, scoringField, OUT_STATUSES } from "./player-weeks.js";
 import { buildActualGames, setActual, getActual } from "./actual-ppg.js";
+import { playedPoints, ppgOf, isThinSample, aggregatePlayers, filterPlayers, sortPlayers } from "./player-rows.js";
 import { myTeamHtml, recordedPpg } from "./rv-team.js";
 import { compareStats, compareHtml } from "./rv-compare.js";
 import { snapshotNumbers, rollChanges, rememberOrigin, expandFromCard, closeToCard, closeSheet, installImmersion, toggleGameDay, installDialogMotion, setPlayerList, adjacentPlayer } from "./rv-motion.js";
@@ -1172,24 +1173,9 @@ function timeMachine() {
   );
 }
 function players() {
-  const map = new Map();
-  for (const t of T)
-    for (const g of t.games)
-      for (const [id, points] of Object.entries(g.raw.players_points || {})) {
-        const p = map.get(id) || { id, values: [], starts: 0 };
-        p.values.push(Number(points));
-        p.starts += g.raw.starters?.includes(id) ? 1 : 0;
-        map.set(id, p);
-      }
   requestActual();
-  for (const p of map.values()) { const a = getActual(p.id); if (a) p.values = Object.assign(a.map((g) => g.points), { exact: true }); }
-  const rows = [...map.values()]
-    .filter((p) => player(p.id).toLowerCase().includes(search.toLowerCase()) &&
-      (playerPosition==='ALL'||D.players?.[p.id]?.position===playerPosition) &&
-      (playerNflTeam==='ALL'||D.players?.[p.id]?.team===playerNflTeam))
-    .sort((a, b) => playerOrder==='peak'?Math.max(...b.values)-Math.max(...a.values):
-      playerOrder==='starts'?b.starts-a.starts:(ppgOf(b.values)??-1)-(ppgOf(a.values)??-1));
-  const nflTeams=[...new Set([...map.keys()].map(id=>D.players?.[id]?.team).filter(Boolean))].sort();
+  const rows = sortPlayers(filterPlayers(aggregatePlayers(T, getActual), { search, position: playerPosition, team: playerNflTeam, nameOf: player, infoOf: (id) => D.players?.[id] }), playerOrder);
+  const nflTeams=[...new Set(aggregatePlayers(T).map((p)=>D.players?.[p.id]?.team).filter(Boolean))].sort();
   return (
     heading(
       "Find the player behind the points.",
@@ -1205,7 +1191,7 @@ function players() {
         .map((p, i) => {
           const info = D.players?.[p.id] || {}, pos = info.position || "?", avg = ppgOf(p.values) ?? 0, top = Math.max(...rows.map((r) => ppgOf(r.values) ?? 0), 1);
           const owner = T.find((t) => t.players?.includes(p.id))?.name || "Available";
-          return `<button class="rv-prow" data-player="${esc(p.id)}" data-pos="${esc(pos)}" aria-label="Open ${esc(player(p.id))} profile"><span class="rv-prow-id"><i class="rv-prow-rank">${i + 1}</i><b class="rv-prow-pos">${esc(pos)}</b><span><strong>${esc(player(p.id))}</strong><small>${esc(info.team || "FA")}${info.injury_status ? ` · <em>${esc(info.injury_status)}</em>` : ""}</small></span></span><span class="rv-prow-owner" data-l="Owner">${esc(owner)}</span><span class="rv-prow-avg${playedPoints(p.values).length < 3 ? " rv-thin" : ""}" data-l="Avg" title="${playedPoints(p.values).length < 3 ? `Small sample: ${playedPoints(p.values).length} game${playedPoints(p.values).length === 1 ? "" : "s"} with recorded points` : "PPG over games with recorded points"}"><b>${f(avg)}</b><i style="width:${Math.max(3, (Math.max(avg, 0) / top) * 100).toFixed(1)}%"></i></span><span data-l="Peak">${f(Math.max(...p.values))}</span><span data-l="Dev.">${f(sd(p.values))}</span><span data-l="Starts">${p.starts}</span><span data-l="Games">${playedPoints(p.values).length}</span></button>`;
+          return `<button class="rv-prow" data-player="${esc(p.id)}" data-pos="${esc(pos)}" aria-label="Open ${esc(player(p.id))} profile"><span class="rv-prow-id"><i class="rv-prow-rank">${i + 1}</i><b class="rv-prow-pos">${esc(pos)}</b><span><strong>${esc(player(p.id))}</strong><small>${esc(info.team || "FA")}${info.injury_status ? ` · <em>${esc(info.injury_status)}</em>` : ""}</small></span></span><span class="rv-prow-owner" data-l="Owner">${esc(owner)}</span><span class="rv-prow-avg${isThinSample(p.values) ? " rv-thin" : ""}" data-l="Avg" title="${isThinSample(p.values) ? `Small sample: ${playedPoints(p.values).length} game${playedPoints(p.values).length === 1 ? "" : "s"} with recorded points` : "PPG over games with recorded points"}"><b>${f(avg)}</b><i style="width:${Math.max(3, (Math.max(avg, 0) / top) * 100).toFixed(1)}%"></i></span><span data-l="Peak">${f(Math.max(...p.values))}</span><span data-l="Dev.">${f(sd(p.values))}</span><span data-l="Starts">${p.starts}</span><span data-l="Games">${playedPoints(p.values).length}</span></button>`;
         })
         .join("")}${rows.length ? "" : '<p class="rv-prow-empty">No players match these filters.</p>'}</div>`,
       "",
@@ -1244,9 +1230,6 @@ function playerGameRows(id, info, sleeper) {
   if (sleeper) for (const [w, r] of sleeper) if (r.played && w > lastWeek) lastWeek = w;
   return buildGameRows({ lastWeek: Math.min(18, lastWeek), leagueByWeek, sleeper, isBye });
 }
-/* Points per game: games with recorded points only. A 0.0 week is a missed game, not a scoring game. */
-const playedPoints = (values) => (values.exact ? values.filter((v) => Number.isFinite(v)) : values.filter((v) => Number.isFinite(v) && v !== 0));
-const ppgOf = (values) => { const v = playedPoints(values); return v.length ? mean(v) : null; };
 /* Actual PPG: every game played this season (started, benched or unrostered) from Sleeper game logs, scored with this league's rules. */
 let actualKey = "", actualLoad = null;
 function requestActual() {

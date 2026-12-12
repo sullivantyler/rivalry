@@ -53,7 +53,7 @@ This is a substantial working release, not completion of every requirement in th
 
 ## Architecture
 
-`dist/analytics.js` contains pure calculations and legal lineup assignment using a bitmask dynamic program. `dist/api.js` isolates Sleeper fetching and completed-week handling. `dist/simulation-worker.js` runs reproducible simulation and rooting experiments outside the UI thread. `dist/roster-lab.js` handles hypothetical roster exchanges. `dist/app.js` renders routes and manages interactions. `dist/styles.css` contains the design system and responsive layouts.
+`dist/analytics.js` contains pure calculations and legal lineup assignment using a bitmask dynamic program. `dist/api.js` isolates Sleeper fetching and completed-week handling. `dist/simulation-worker.js` runs reproducible simulation and rooting experiments outside the UI thread. `dist/roster-lab.js` handles hypothetical roster exchanges. `dist/app.js` renders routes and manages interactions. Styling is layered: five legacy stylesheets (`courtside`, `reference`, `polish`, `premium`, `rivalry-ui`) followed by the current `rv-*` sheets (`rv-tokens`, `rv-player-card`, `rv-home`, `rv-polish`, `rv-kdst`), all linked from `dist/index.html`. See `DESIGN_SYSTEM.md` section 0 for what each does. Page logic that needs unit tests lives in small pure modules (`market-slate.js`, `player-rows.js`, `rv-bars.js`, `actual-ppg.js`).
 
 This uses browser-native modules rather than a framework dependency chain. Data attributes connect real interactions. API-sourced text is HTML escaped. CSV export quotes fields and guards spreadsheet formulas. Preferences are stored locally; no credentials are required for Sleeper reads.
 

@@ -1,5 +1,7 @@
 # Reference-board UI release
 
+> Historical. This describes the violet reference-board release. The live look is graphite and ice-blue ("the Home style"); see `DESIGN_SYSTEM.md` section 0.
+
 Implemented the supplied RIVALRY mobile reference as a responsive web interface: near-black canvas, layered graphite surfaces, violet navigation and actions, a double-slash wordmark, colorful manager identities, and restrained result colors.
 
 Home now combines a featured league story, personal team summary, head-to-head scoreboard, standings preview and exploration links. Desktop uses two independent content columns and a full masthead. Mobile uses a compact stacked composition, contextual tabs and a persistent five-destination bottom navigation.

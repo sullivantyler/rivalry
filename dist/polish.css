@@ -350,9 +350,6 @@
 .player-market-arrow{font-size:22px;color:#ad9abf;transition:transform .2s ease}
 .player-market-card[open] .player-market-arrow{transform:rotate(180deg)}
 .player-market-body{padding:21px 24px 25px;border-top:1px solid #403a4d}
-.player-market-coverage{padding:16px 18px;background:#252233;border-radius:12px;border:1px solid #494052}
-.player-market-coverage>strong{font-size:14px;color:#e4c8fa}
-.player-market-coverage p{font-size:12px;line-height:1.5;margin:8px 0 0;color:#c7c0d0}
 .player-market-detail{margin-top:20px}
 .player-market-detail h3{font-size:17px;margin:0 0 6px}
 .player-market-detail h4{font-size:14px;margin:18px 0 8px}

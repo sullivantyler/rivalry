@@ -4,6 +4,32 @@ Owner: frontend. Backend, models and data contracts belong to the Codex track. T
 
 Reference implementation: `design/prototype/index.html` (single file, no build, open it in Chrome). Every token, component and rule below exists there and can be lifted into `dist/`.
 
+## 0. What ships today (December 2026)
+
+The prototype below is the origin of the look. The live product has since settled into one consistent style, "the Home style", and this section is the current truth where it differs from later sections.
+
+**Look.** Graphite page, ice-blue accent (`--rv-ice`), glass-material cards and hero panels with a 1px rim and soft inner highlight. Every top-level page opens with the same hero (`.rv-lh`: small caps kicker, large Archivo title, one sentence, a strip of four stat tiles) followed by pill controls. Cards use `--rv-r-card` (22px) or 20px for panels; controls are 999px pills.
+
+**Shared pieces (all live in `dist/`):**
+
+| Piece | Where | Use |
+|---|---|---|
+| Page hero | `.rv-lh` / `.rv-mh` (`rv-home.css`) | Markets, D/ST & Kicker, League history, Playoffs, Matchups. Four tiles, never more. |
+| Pill controls | `.market-controls select`, `.rv-seg` (`rv-polish.css`) | Selects are glass pills. Two-way and three-way switches are `.rv-seg` radio groups. |
+| Filter pills | `.market-filter` (`rv-polish.css`) | CSS-only radios; `:has()` hides non-matching items. No script state, resets on re-render. |
+| Player card | `.rv-player-card.rv-pc` (`rv-player-card.css`) | Roster, Players, D/ST and kicker grids. Defense and kicker cards reuse it with the team logo as the art. |
+| Popup | `#dialog.rv-player-dialog` | Player profile, game popout and D/ST & kicker forecast. Same hero, tab bar and stat strip. |
+| Week bars | `dist/rv-bars.js` | Reads the game-log table the profile already renders and prepends bars. |
+| Venue wording | `dist/venue.js` | One place for roof and venue labels. |
+
+**Stylesheet order** (`dist/index.html`): `courtside`, `reference`, `polish`, `premium`, `rivalry-ui`, `rv-tokens`, `rv-player-card`, `rv-home`, `rv-polish`, `rv-kdst`. Later files win. New work goes in the `rv-*` files only; the first five are legacy and are only trimmed, never extended. `rv-polish.css` holds cross-page refinement (materials, hover and press feedback, filters, popup overrides); `rv-kdst.css` holds the D/ST & Kicker page.
+
+**Motion today.** Popups (player, game, D/ST, compare) open and close instantly. There is no card-to-profile expansion, sheet slide-in or blurred backdrop; they were removed because they lagged on phones. Press feedback (`:active` scale), the week-pill thumb, score rolls and bar growth remain. Anything new must respect `prefers-reduced-motion` and must not animate on open or close of a popup without the owner asking.
+
+**Dropped from the prototype, not shipped:** the shared-element flight and `#ghost` clone, `Spring()` as a JS primitive, `lensFilter` refraction, `RIVALRY.registerPanel`, and the 340px intelligence column. Sections 4 to 6 describe the prototype; read them as intent, not as a description of `dist/`.
+
+**Labels.** "Projection evidence" is called "Matchup breakdown" on D/ST and kicker forecasts. Games that have finished show actual points and the pregame projection side by side, labelled "Actual points" and "Projected".
+
 ## 1. Principles
 
 1. **Content is the surface, glass is the control.** Cards, tables and charts sit directly on the graphite page. Glass is only for things that float above content: navigation, segmented selectors, scroll controls, popovers, tooltips, tab bars, close buttons.
@@ -64,7 +90,7 @@ Always provide the fallback: `prefers-reduced-transparency` swaps to a solid `#1
 - `Spring(value, {k, c})` is the only animation primitive for position, size and shape. It is interruptible (re-targeting keeps velocity) and accepts a hand-off velocity from a gesture.
 - Defaults: UI thumb `k260 c22` (slight overshoot, stretches with velocity), sheet `k190 c25`, drag-dismiss `k300 c30`.
 - CSS transitions use `var(--spring)` for press and hover (`:active` scales to .96–.97, applied on pointer-down, not on release).
-- Shared element: the card's stage (portrait and logo) flies to the profile hero by transform only; the panel reveals through an animated `clip-path` from the card's rectangle. A clone of the card (`#ghost`) cross-fades out over the first 25% so there is no pop.
+- Shared element (prototype only, not shipped): the card's stage (portrait and logo) flies to the profile hero by transform only; the panel reveals through an animated `clip-path` from the card's rectangle. A clone of the card (`#ghost`) cross-fades out over the first 25% so there is no pop.
 - Live data change: number rolls (`.roll`), the card gets a one-shot ice inset flash (`.flash`), the score gets a soft bloom (`.bump`), the feed gets a new item. No sound, no shake.
 - Loading uses `.sk` skeletons on the real elements, so layout does not shift. Never delay data to show them.
 - `prefers-reduced-motion`: `Spring` jumps to its target and CSS durations collapse.
@@ -113,7 +139,8 @@ The prototype's `PL`, `GAMES`, `STAND`, `FEED` are illustrative fixtures and mus
 
 ## 9. Working agreement
 
-- Frontend work lives on `frontend/*` branches and touches `dist/*.css`, markup and presentational JS only. It does not edit predictive code, `worker/`, `drizzle/`, API shapes or `AGENTS.md`.
+- Frontend work is committed to `main` (deployed automatically) and touches `dist/*.css`, markup and presentational JS only. It does not edit predictive code (`kdst-model.js`, `kdst-evaluation.js`, training scripts, model data), `worker/`, `drizzle/` or API shapes.
 - New UI reads existing API output. If it needs a field that does not exist, ask for it; do not compute it in the UI.
-- Verify by rendering (Playwright screenshots at 1440×900 and 390×844) before and after every UI change.
+- Verify by rendering (Playwright screenshots at 1440×900 and 390×844) before and after every UI change. For a refactor or CSS clean-up, screenshot every page and dialog with external requests blocked and animations off, then pixel-compare before and after; the result must be identical.
+- Pure logic that a page needs (filters, sorting, flags, chart rows) lives in its own module under `dist/` so it can be tested without a browser (`market-slate.js`, `player-rows.js`, `rv-bars.js`, `kdst-research-ui.js`).
 - When the design system changes, change this file in the same commit.
