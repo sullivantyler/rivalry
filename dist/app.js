@@ -2065,7 +2065,7 @@ function rootingPanel() {
     (rootingGoal === "title" ? "selected" : "") +
     '>Win the championship</option></select></label></div><p class="small-copy">Personalized for ' +
     esc(name(selected)) +
-    (" ? " + ({seed:"Final standing",title:"Championship",bye:"First-round bye",playoffs:"Playoff berth"}[goal])) +". Paired 1,500-path interventions keep other manual locks fixed. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
+    (" · " + ({seed:"Final standing",title:"Championship",bye:"First-round bye",playoffs:"Playoff berth"}[goal])) +". Paired 1,500-path interventions keep other manual locks fixed. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
     rooting
       .map((r) => {
         const focus=r.rows.find(row=>row.id===selected);

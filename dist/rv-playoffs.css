@@ -264,3 +264,39 @@
 .rv-bk-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rv-bk-slot em{font:600 12px var(--rv-f-ui);font-style:normal;color:var(--rv-ice);font-variant-numeric:tabular-nums}
 @media(max-width:700px){.rv-bk{grid-template-columns:repeat(var(--cols),260px);gap:28px}}
+
+/* ── Round 2 refinements ──────────────────────────────── */
+/* Rooting guide: one card per game, result as a row, no box inside a box */
+.screen-lab #rooting-results{margin-top:32px;padding-top:24px;border-top:1px solid var(--rv-line)}
+.screen-lab #rooting-results>h3{margin:0 0 14px!important;font:700 22px var(--rv-f-display);letter-spacing:-.01em}
+.screen-lab #rooting-results .controls{margin-bottom:12px}
+.screen-lab #rooting-results .match{margin:0 0 10px;padding:16px 18px;border:1px solid var(--rv-line);border-radius:18px;background:var(--pl-card);box-shadow:none}
+.screen-lab #rooting-results .match-line{flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;padding:0;border:0;border-radius:0;background:none}
+.screen-lab #rooting-results .match-line strong{font:650 15px var(--rv-f-ui);letter-spacing:0;text-transform:none;color:var(--rv-ink-0)}
+.screen-lab #rooting-results .match-line>span{font:800 18px var(--rv-f-display);font-variation-settings:"wdth" 85;font-variant-numeric:tabular-nums;color:var(--rv-ice);white-space:nowrap}
+.screen-lab #rooting-results .match-line>span.muted{color:var(--rv-ink-2)}
+.screen-lab #rooting-results .match .small-copy{margin:8px 0 0;font-size:13px;color:var(--rv-ink-2)}
+.screen-lab #rooting-results .match .small-copy .blue{display:inline-block;margin-top:6px;color:var(--rv-ice)}
+/* Seed probabilities disclosure reads as a control, not an empty panel */
+.screen-lab #sim-results details.panel-body{margin:18px 0 0;padding:4px 18px;border:1px solid var(--rv-line);border-radius:16px;background:rgba(255,255,255,.025)}
+.screen-lab #sim-results details.panel-body[open]{padding-bottom:14px}
+.screen-lab #sim-results details.panel-body>summary{min-height:48px}
+/* Scenario game cards: team names wrap instead of clipping */
+.screen-lab .toggle-row button{text-overflow:clip}
+/* Results table: long names never run under the next column */
+.screen-lab .rv-lab-view td:first-child .team-button,.screen-lab .rv-lab-view td:first-child .team-name{min-width:0;max-width:100%}
+.screen-lab .rv-lab-view td:first-child .team-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){
+  .screen-lab .rv-lab-view td:first-child{max-width:172px;overflow:hidden}
+  .screen-lab .rv-lab-view td:first-child .team-button{max-width:100%;overflow:hidden}
+}
+/* What-ifs */
+.screen-lab .rv-lab-view td.lime,.screen-lab .rv-lab-view td.red{font-weight:800;font-family:var(--rv-f-display)}
+.screen-lab .rv-lab-view td.lime{color:var(--rv-good)}
+.screen-lab .rv-lab-view td.red{color:var(--rv-bad)}
+.screen-lab .rv-lab-view .bar-row{grid-template-columns:minmax(110px,34%) 1fr 56px}
+.screen-lab #butterfly .match-line{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin:0 0 8px}
+.screen-lab #butterfly .match-line>span{font:700 16px var(--rv-f-display);color:var(--rv-good)}
+.screen-lab .rv-lab-view .controls label:has(input[type=range]){flex:1 1 280px;max-width:420px}
+.screen-lab .rv-lab-view input[type=range].range{width:100%;margin:4px 0 0}
+.screen-lab .rv-lab-view .note{border-radius:0 0 var(--rv-r-card) var(--rv-r-card)}
