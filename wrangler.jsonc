@@ -8,7 +8,9 @@
   "triggers": { "crons": ["0 * * * *"] },
   "vars": {
     "PROPLINE_DAILY_REQUEST_LIMIT": "24",
-    "PROPLINE_CAPTURE_INTERVAL_HOURS": "1"
+    "PROPLINE_CAPTURE_INTERVAL_HOURS": "1",
+    "KDST_ARCHIVE_ENABLED": "false",
+    "KDST_ARCHIVE_STATUS": "Paused pending Cloudflare D1 quota health verification; research snapshot remains available."
   },
   "d1_databases": [
     {

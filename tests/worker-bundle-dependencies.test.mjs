@@ -16,4 +16,6 @@ test('scheduled Worker includes the kickoff-guarded K/DST input archive',async()
   assert.match(source,/kdst-weather-forecast-v1/);
   assert.match(source,/kdst-injury-snapshot-v1/);
   assert.match(source,/kdst-kicker-depth-v1/);
+  assert.match(source,/env\.KDST_ARCHIVE_ENABLED==='true'\?captureKdstPregameInputs/);
+  assert.match(source,/pathname==='\/api\/kdst-status'/);
 });

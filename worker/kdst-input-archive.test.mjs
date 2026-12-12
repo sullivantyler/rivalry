@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {captureKdstPregameInputs,parseKdstInjuryCsv} from './kdst-input-archive.js';
+import {captureKdstPregameInputs,parseKdstInjuryCsv,kdstOperationalStatus} from './kdst-input-archive.js';
 import {readFile} from 'node:fs/promises';
 
 function d1(db){
@@ -65,4 +65,14 @@ test('injury snapshot parser keeps only relevant, dated rows and never infers he
   assert.equal(rows.length,1);
   assert.equal(rows[0].reportStatus,'Questionable');
   assert.equal(parseKdstInjuryCsv(injuryCsv,{season:2026,weeks:new Set([15]),teams:new Set(['NYJ']),now:Date.parse('2026-12-11T18:00:00Z')}).length,0);
+});
+
+test('operational status makes quota-paused archives explicit without claiming predictions are running',()=>{
+ const status=kdstOperationalStatus({KDST_ARCHIVE_ENABLED:'false',
+  KDST_ARCHIVE_STATUS:'D1 quota not verified.',ODDS_CAPTURE_ENABLED:'false'});
+ assert.equal(status.status,'paused');
+ assert.equal(status.inputCapture,'disabled');
+ assert.equal(status.predictionArchive,'not-running');
+ assert.equal(status.marketCapture,'unavailable');
+ assert.equal(status.reason,'D1 quota not verified.');
 });

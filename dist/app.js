@@ -463,14 +463,17 @@ let homeOddsAttemptedKey='';
 const court = makeCourtside({esc,f,pct,teamLink,avatar,score,pairs,record,options,completed,powerPanel,player,state:()=>({D,T,page,selected,me:myTeamId(),asOf,homeWeekPinned,busy,view,sim,simulationBusy,projectionPack,sleeperPack:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.pack,sleeperProjectionError:sleeperProjectionCache.get(`${D?.league.season}:${nflWeek(D)}:${D?.league.scoring_settings?.rec}`)?.error,liveGames:liveGamesCache.get(`${D?.league.season}:${nflWeek(D)}`)?.games,forecastModel,marketGames:homeMarketCache.get(D?.league.season)?.games,marketLoading:homeMarketCache.get(D?.league.season)?.loading,marketError:homeMarketCache.get(D?.league.season)?.error,personalized:!!myOwner,sampleMode:D?.league.league_id===sampleLeague?.league.league_id})});
 let renderedPage = null;
 let kdstArtifact=null,kdstLoad=null,kdstFetchAt=0,kdstWeek=0,kdstMode='mean',kdstRange=[],kdstFilter='all';
+let kdstExperimentalSnapshot=null,kdstArchiveStatus=null;
 function requestKdst(){
  if(kdstLoad||kdstArtifact&&Date.now()-kdstFetchAt<1800000)return;
  kdstFetchAt=Date.now();
  kdstLoad=Promise.all([
    fetch(`/data/kdst-model.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);return response.json()}),
-   fetch(`/data/kdst-kickers.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>response.ok?response.json():null).catch(()=>null)
+   fetch(`/data/kdst-kickers.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>response.ok?response.json():null).catch(()=>null),
+   fetch(`/data/kdst-experimental.json?v=${Math.floor(kdstFetchAt/1800000)}`).then(response=>response.ok?response.json():null).catch(()=>null),
+   fetch('/api/kdst-status').then(response=>response.ok?response.json():null).catch(()=>null)
  ])
- .then(([data,kickerDepth])=>{kdstArtifact={...data,kickerDepth};if(page==='kdst'||page==='overview')shell()})
+ .then(([data,kickerDepth,experimental,archiveStatus])=>{kdstArtifact={...data,kickerDepth};kdstExperimentalSnapshot=experimental;kdstArchiveStatus=archiveStatus;if(page==='kdst'||page==='overview')shell()})
  .catch(error=>{if(!kdstArtifact)kdstArtifact={error:error.message};if(page==='kdst')shell()})
  .finally(()=>{kdstLoad=null});
 }
@@ -586,7 +589,7 @@ function render() {
   return (
     {
       overview: () => court.home()+(kdstArtifact?.projections?.some(p=>String(p.season)===String(D.league.season))&&nflWeek(D)>=Number(D.league.settings.playoff_week_start||19)?'<aside class="kdst-home-link"><div><span>PLAYOFF STREAMING</span><h2>Make every roster spot count.</h2><p>Compare D/ST and kicking opportunities for the remaining playoff weeks, with league scoring and ownership in view.</p></div><button data-page="kdst">Open playoff planner →</button></aside>':''),
-      kdst: () => kdstArtifact?.error?`<div class="empty"><h2>D/ST & Kicker Intelligence unavailable</h2><p>${esc(kdstArtifact.error)}</p><button data-action="kdst-retry">Try again</button></div>`:kdstArtifact?renderKdst({artifact:kdstArtifact,data:D,week:kdstWeek||nflWeek(D),currentWeek:nflWeek(D),mode:kdstMode,range:kdstRange,filter:kdstFilter,selected,sleeperPack:sleeperProjectionCache.get(`${D.league.season}:${nflWeek(D)}:${D.league.scoring_settings?.rec}`)?.pack,esc}):'<div class="empty"><h2>Loading D/ST & Kicker Intelligence</h2><p>Reading the validated model artifact.</p></div>',
+      kdst: () => kdstArtifact?.error?`<div class="empty"><h2>D/ST & Kicker Intelligence unavailable</h2><p>${esc(kdstArtifact.error)}</p><button data-action="kdst-retry">Try again</button></div>`:kdstArtifact?renderKdst({artifact:kdstArtifact,experimental:kdstExperimentalSnapshot,archiveStatus:kdstArchiveStatus,data:D,week:kdstWeek||nflWeek(D),currentWeek:nflWeek(D),mode:kdstMode,range:kdstRange,filter:kdstFilter,selected,sleeperPack:sleeperProjectionCache.get(`${D.league.season}:${nflWeek(D)}:${D.league.scoring_settings?.rec}`)?.pack,esc}):'<div class="empty"><h2>Loading D/ST & Kicker Intelligence</h2><p>Reading the validated model artifact.</p></div>',
       standings: court.standings,
       managers: court.managers,
       profile,

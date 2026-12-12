@@ -19,6 +19,7 @@ const bundle=scoringBundle+'\n'+modules.map(code=>code.replace(/^\uFEFF/,'').rep
 const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
 `export default { async fetch(request,env,ctx) {
   const pathname=new URL(request.url).pathname;
+  if(pathname==='/api/kdst-status' && request.method==='GET') return reply(kdstOperationalStatus(env));
   if(pathname==='/api/market-quotes' && request.method==='GET') {try{return await marketQuotesAPI(env,Date.now(),Number(new URL(request.url).searchParams.get('offset')||0));}catch(error){console.error('market-quotes query failed',error);return reply({status:'unavailable',reason:/exceeded D1.*daily row read limit/i.test(String(error?.message))?'Cloudflare D1 daily read limit reached. Cached sportsbook observations will return when access resets.':'Market quote archive temporarily unavailable.',quotes:[]},503);}}
   if(pathname==='/api/market-consensus' && request.method==='GET') {try{return await marketConsensusAPI(request,env);}catch{return reply({status:'unavailable',markets:[]},503);}}
   if(pathname==='/api/market-accuracy' && request.method==='GET') {try{return await projectionAccuracyAPI(request,env);}catch{return reply({status:'unavailable',reason:'Accuracy archive is temporarily unavailable.'},503);}}
@@ -42,8 +43,8 @@ const worker=bundle+'\nconst assets='+JSON.stringify(assets)+';\n'+
   await Promise.allSettled([env.ODDS_CAPTURE_ENABLED==='true'?captureMarketQuotes(env):Promise.resolve(),
     env.PROPLINE_CAPTURE_ENABLED==='true'&&env.PROPLINE_API_KEY?
       capturePropLine(env).then(()=>runProjectionCapture(env)).catch(()=>{}):Promise.resolve(),
-    exchangeAPI(env),captureKdstPregameInputs(env,{venueMap:JSON.parse(assets['/data/weather-venues.json']),
-      kickerData:JSON.parse(assets['/data/kdst-kickers.json'])})]);
+    exchangeAPI(env),env.KDST_ARCHIVE_ENABLED==='true'?captureKdstPregameInputs(env,{venueMap:JSON.parse(assets['/data/weather-venues.json']),
+      kickerData:JSON.parse(assets['/data/kdst-kickers.json'])}):Promise.resolve({status:'paused',reason:env.KDST_ARCHIVE_STATUS||'D1 quota health not verified.'})]);
   await evaluateProjectionResults(env).catch(()=>{});
 }};`;
 await mkdir(new URL('server/',root),{recursive:true});

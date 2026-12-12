@@ -10,7 +10,9 @@
     "PROPLINE_DAILY_REQUEST_LIMIT": "0",
     "PROPLINE_CAPTURE_INTERVAL_HOURS": "24",
     "ODDS_CAPTURE_ENABLED": "false",
-    "PROPLINE_CAPTURE_ENABLED": "false"
+    "PROPLINE_CAPTURE_ENABLED": "false",
+    "KDST_ARCHIVE_ENABLED": "false",
+    "KDST_ARCHIVE_STATUS": "Preview schema could not be initialized due to the account D1 daily read limit."
   },
   "d1_databases": [
     {

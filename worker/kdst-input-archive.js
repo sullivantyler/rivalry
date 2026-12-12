@@ -5,6 +5,15 @@ const KDST_ARCHIVE_DAY=86400000, KDST_WEATHER_WINDOW=15*KDST_ARCHIVE_DAY;
 const kdstArchiveTeamAliases={LA:'LAR',JAC:'JAX',WSH:'WAS'};
 const kdstArchiveTeamCode=value=>kdstArchiveTeamAliases[value]||value;
 
+export function kdstOperationalStatus(env={}) {
+  const enabled=env.KDST_ARCHIVE_ENABLED==='true';
+  return {status:enabled?'scheduled':'paused',
+    inputCapture:enabled?'enabled':'disabled',predictionArchive:'not-running',
+    marketCapture:env.ODDS_CAPTURE_ENABLED==='true'&&Boolean(env.ODDS_API_KEY)?'enabled':'unavailable',
+    reason:enabled?null:(env.KDST_ARCHIVE_STATUS||'Pregame D/ST and kicker archives are paused pending D1 quota health verification.'),
+    timestamp:new Date().toISOString()};
+}
+
 function kdstArchiveCsvRows(csv) {
   const rows=[];let row=[],field='',quoted=false;
   for(let i=0;i<String(csv).length;i++){

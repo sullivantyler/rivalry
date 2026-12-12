@@ -25,6 +25,13 @@
 /* planner and performance in glass cards */
 .kdst-page .kdst-plan-group,.kdst-page .kdst-plan{border:1px solid var(--rv-line);border-radius:20px;background:linear-gradient(180deg,var(--rv-bg-3),var(--rv-bg-2))}
 .kdst-page .kdst-plan{border-radius:16px;box-shadow:none}
+.kdst-exp-scroll{overflow-x:auto;max-width:100%;border:1px solid var(--rv-line);border-radius:16px;background:var(--rv-bg-2);overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.kdst-exp-table{border-collapse:collapse;min-width:850px;width:100%;font-variant-numeric:tabular-nums}
+.kdst-exp-table th,.kdst-exp-table td{padding:11px 13px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rv-line);font-size:.82rem}
+.kdst-exp-table thead th{position:sticky;top:0;background:var(--rv-bg-3);color:var(--rv-ink-2);font-size:.72rem}
+.kdst-exp-table tbody th{font-weight:650;white-space:nowrap}
+.kdst-exp-table small{display:block;max-width:205px;margin-top:3px;color:var(--rv-ink-3);font-size:.68rem;white-space:normal}
+.kdst-exp-blocked{padding:12px 14px;border-radius:14px;background:var(--rv-bg-2);font-size:.84rem}
 .kdst-page #kdst-playoff>h2,.kdst-page #kdst-performance>h2{font:800 24px var(--rv-f-display);font-variation-settings:"wdth" 85;letter-spacing:-.01em;margin:6px 4px 8px}
 .kdst-page #kdst-performance{padding:18px 20px;border:1px solid var(--rv-line);border-radius:20px;background:var(--rv-bg-2)}
 .kdst-page #kdst-performance p{font-size:12px;color:var(--rv-ink-2)}
