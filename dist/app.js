@@ -816,8 +816,7 @@ function matchups() {
       const nm = (r) => esc(team(r.roster_id)?.manager ?? name(r.roster_id));
       return `<header class="rv-lh rv-mu-hero"><div class="rv-lh-top"><div><p class="rv-lh-k">MATCHUPS · WEEK ${matchWeek}</p><h1>Where the week is decided.</h1><p class="rv-lh-sub">Open any matchup to trace the result to individual players.</p></div></div><div class="rv-lh-tiles">${tile("Matchups", prs.length, matchWeek <= completed(D) ? "final" : "live or scheduled")}${tile("Top score", high && sc(high) ? f(sc(high), 1) : "—", high && sc(high) ? nm(high) : "no scores yet")}${tile("Closest", close ? f(Math.abs(sc(close[0]) - sc(close[1])), 1) : "—", close ? nm(close[0]) + " v " + nm(close[1]) : "no scores yet")}${tile("Biggest margin", blow ? f(Math.abs(sc(blow[0]) - sc(blow[1])), 1) : "—", blow ? nm(sc(blow[0]) > sc(blow[1]) ? blow[0] : blow[1]) : "no scores yet")}</div></header>`;
     })() +
-    archive +
-    "<live-matchups></live-matchups>"
+    archive
   );
 }
 function matchupDialog(w, id) {
