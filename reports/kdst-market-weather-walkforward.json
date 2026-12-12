@@ -1,0 +1,269 @@
+{
+  "version": "market-close-weather-retrospective-v1",
+  "source": "nflverse schedules closing spread/total and PBP weather descriptions; verified fields are closing lines, not early-week quotes",
+  "spreadConvention": "Positive schedule spread means home favorite; implied home score=(total+spread)/2, away=(total-spread)/2",
+  "marketMethodology": "Closing-line-only benchmark and ridge market/history ablation; closing-line results are not earlier pregame forecast results.",
+  "weatherMethodology": "Observed game-day wind/temp/precipitation description and roof interactions; held-out weather inputs are hindsight-only, not deployable forecast inputs.",
+  "coverage": {
+    "totalGames": 5666,
+    "closingLineGames": 5666,
+    "observedWindAndTempGames": 4972,
+    "precipitationTaggedGames": 2374,
+    "archivedForecastGames": 0,
+    "gustFieldGames": 2
+  },
+  "limitations": [
+    "nflverse schedule odds are documented closing spread/total values; no line timestamp or opening/intraday history exists in this source.",
+    "Observed game conditions are retrospective and are not preseason or pregame forecast conditions.",
+    "Only 2 game rows contain a parsed gust value; this is insufficient to estimate a gust effect. No archived pregame forecast data are available.",
+    "Weather model target is offensive pass EPA/dropback; it does not itself imply a fantasy scoring change."
+  ],
+  "marketCohorts": [
+    {
+      "season": 2023,
+      "n": 544,
+      "metrics": {
+        "closingLine": {
+          "n": 544,
+          "mae": 7.221507352941177,
+          "rmse": 9.018287180860376,
+          "bias": 0.4632352941176471
+        },
+        "historyRidge": {
+          "n": 544,
+          "mae": 7.502225476628659,
+          "rmse": 9.508595424119202,
+          "bias": 0.1295903710863343
+        },
+        "marketRidge": {
+          "n": 544,
+          "mae": 7.177829087525517,
+          "rmse": 9.010208846419097,
+          "bias": -0.28411356322884146
+        },
+        "v1": {
+          "n": 544,
+          "mae": 7.627810600716299,
+          "rmse": 9.689308849344227,
+          "bias": -0.23219523279791535
+        },
+        "expandingMean": {
+          "n": 544,
+          "mae": 7.715948892933247,
+          "rmse": 9.783652633214519,
+          "bias": 0.1474122220426042
+        }
+      }
+    },
+    {
+      "season": 2024,
+      "n": 544,
+      "metrics": {
+        "closingLine": {
+          "n": 544,
+          "mae": 6.960477941176471,
+          "rmse": 8.76350061417844,
+          "bias": -0.18658088235294118
+        },
+        "historyRidge": {
+          "n": 544,
+          "mae": 7.5372036314443775,
+          "rmse": 9.520280072232502,
+          "bias": -1.1212246748346533
+        },
+        "marketRidge": {
+          "n": 544,
+          "mae": 6.9642449735037495,
+          "rmse": 8.794583300753368,
+          "bias": -0.731847358092223
+        },
+        "v1": {
+          "n": 544,
+          "mae": 7.689395532038782,
+          "rmse": 9.629518578944035,
+          "bias": -1.2097056623063598
+        },
+        "expandingMean": {
+          "n": 544,
+          "mae": 7.701933812946635,
+          "rmse": 9.694680923660707,
+          "bias": -1.083646239350383
+        }
+      }
+    },
+    {
+      "season": 2025,
+      "n": 544,
+      "metrics": {
+        "closingLine": {
+          "n": 544,
+          "mae": 7.1286764705882355,
+          "rmse": 8.812395702344844,
+          "bias": -0.034926470588235295
+        },
+        "historyRidge": {
+          "n": 544,
+          "mae": 7.653730925355641,
+          "rmse": 9.585786882813792,
+          "bias": -0.7946747623883456
+        },
+        "marketRidge": {
+          "n": 544,
+          "mae": 7.181744139567885,
+          "rmse": 8.8383767869121,
+          "bias": -0.40642114563618736
+        },
+        "v1": {
+          "n": 544,
+          "mae": 7.89987030855287,
+          "rmse": 9.845352716182136,
+          "bias": -0.34818375586430816
+        },
+        "expandingMean": {
+          "n": 544,
+          "mae": 7.778288841151742,
+          "rmse": 9.765590774966117,
+          "bias": -0.785891301286887
+        }
+      }
+    },
+    {
+      "season": 2026,
+      "n": 388,
+      "metrics": {
+        "closingLine": {
+          "n": 388,
+          "mae": 7.164948453608248,
+          "rmse": 8.741048440264562,
+          "bias": -0.1134020618556701
+        },
+        "historyRidge": {
+          "n": 388,
+          "mae": 7.879189469580902,
+          "rmse": 9.697385139305583,
+          "bias": -0.6667533770653261
+        },
+        "marketRidge": {
+          "n": 388,
+          "mae": 7.183781888337112,
+          "rmse": 8.784443292003811,
+          "bias": -0.4034602997018523
+        },
+        "v1": {
+          "n": 388,
+          "mae": 7.7294700016123015,
+          "rmse": 9.608631443224478,
+          "bias": -0.5718852843824382
+        },
+        "expandingMean": {
+          "n": 388,
+          "mae": 7.910103081820095,
+          "rmse": 9.757759048401548,
+          "bias": -0.711547286159504
+        }
+      }
+    }
+  ],
+  "weatherCohorts": [
+    {
+      "season": 2023,
+      "metrics": {
+        "marketHistoryAll": {
+          "n": 544,
+          "mae": 0.1912615291031149,
+          "rmse": 0.2393210275473671,
+          "bias": 0.0008418702744628259
+        },
+        "marketHistorySameWeatherCases": {
+          "n": 494,
+          "mae": 0.19171605675459322,
+          "rmse": 0.24063848254546727,
+          "bias": 0.0011917508243356652
+        },
+        "observedWeatherSameCases": {
+          "n": 494,
+          "mae": 0.1908959729819027,
+          "rmse": 0.2395737329627225,
+          "bias": -0.00022961271266037228
+        }
+      },
+      "weatherCases": 494,
+      "windGustAvailability": "Only sparse observed gust data; not enough coverage to estimate a gust effect"
+    },
+    {
+      "season": 2024,
+      "metrics": {
+        "marketHistoryAll": {
+          "n": 544,
+          "mae": 0.18403218186300135,
+          "rmse": 0.23622517582986746,
+          "bias": -0.03097367965536384
+        },
+        "marketHistorySameWeatherCases": {
+          "n": 484,
+          "mae": 0.17954594525545065,
+          "rmse": 0.22925228583034343,
+          "bias": -0.03736408665287071
+        },
+        "observedWeatherSameCases": {
+          "n": 484,
+          "mae": 0.17891620864130894,
+          "rmse": 0.22833615700858292,
+          "bias": -0.035901912140891674
+        }
+      },
+      "weatherCases": 484,
+      "windGustAvailability": "Only sparse observed gust data; not enough coverage to estimate a gust effect"
+    },
+    {
+      "season": 2025,
+      "metrics": {
+        "marketHistoryAll": {
+          "n": 544,
+          "mae": 0.19072871066383504,
+          "rmse": 0.24264849680688225,
+          "bias": -0.005838461005524232
+        },
+        "marketHistorySameWeatherCases": {
+          "n": 488,
+          "mae": 0.1909882361728105,
+          "rmse": 0.2424663999444799,
+          "bias": -0.005166972192295819
+        },
+        "observedWeatherSameCases": {
+          "n": 488,
+          "mae": 0.1918259886362517,
+          "rmse": 0.24248300530698758,
+          "bias": -0.006117238542245627
+        }
+      },
+      "weatherCases": 488,
+      "windGustAvailability": "Only sparse observed gust data; not enough coverage to estimate a gust effect"
+    },
+    {
+      "season": 2026,
+      "metrics": {
+        "marketHistoryAll": {
+          "n": 388,
+          "mae": 0.1849399124664436,
+          "rmse": 0.236379727994356,
+          "bias": -0.005847228928849855
+        },
+        "marketHistorySameWeatherCases": {
+          "n": 346,
+          "mae": 0.18750951220613302,
+          "rmse": 0.24031554218734716,
+          "bias": -0.008096214244930941
+        },
+        "observedWeatherSameCases": {
+          "n": 346,
+          "mae": 0.18783622258176208,
+          "rmse": 0.2402431594175287,
+          "bias": -0.00939386155643996
+        }
+      },
+      "weatherCases": 346,
+      "windGustAvailability": "Only sparse observed gust data; not enough coverage to estimate a gust effect"
+    }
+  ]
+}

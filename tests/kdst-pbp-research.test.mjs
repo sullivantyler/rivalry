@@ -6,6 +6,8 @@ const data=JSON.parse(await readFile('data/kdst-research/pbp-team-games.json','u
 const report=JSON.parse(await readFile('reports/kdst-pbp-walkforward.json','utf8'));
 const drive=JSON.parse(await readFile('reports/kdst-drive-walkforward.json','utf8'));
 const kicker=JSON.parse(await readFile('reports/kdst-kicker-walkforward.json','utf8'));
+const marketWeather=JSON.parse(await readFile('reports/kdst-market-weather-walkforward.json','utf8'));
+const kickerWeather=JSON.parse(await readFile('reports/kdst-kicker-weather-walkforward.json','utf8'));
 
 test('PBP feature artifact joins schedules without treating historical context as pregame evidence',()=>{
  assert.equal(data.coverage.teamGames,5666);
@@ -13,13 +15,13 @@ test('PBP feature artifact joins schedules without treating historical context a
  assert.equal(data.coverage.driveOutcomes,62856);
  assert.ok(data.coverage.playerAttributedFgAttempts>10000);
  assert.ok(data.coverage.playerAttributedPatAttempts>10000);
- assert.equal(data.coverage.weather,'Observed historical conditions only; not archived forecasts and excluded');
- assert.equal(data.coverage.markets,'Historical schedule lines have no reliable quote timestamp/cutoff; excluded from predictive comparisons');
+ assert.equal(data.coverage.weather,'Observed in-game weather only; retrospective experiments are labelled separately from archived forecasts');
+ assert.equal(data.coverage.markets,'nflverse schedule spread/total are closing lines; benchmarked as close-only, with no opening or earlier-week line history');
  const row=data.games.find(g=>g.schedule?.marketObserved?.total!=null);
  assert.ok(row);
- assert.equal(row.schedule.marketTimestamp,null);
- assert.match(row.schedule.marketEligibility,/excluded/);
- assert.match(row.schedule.weatherEligibility,/excluded/);
+ assert.equal(row.schedule.marketObserved.capturedAt,null);
+ assert.match(row.schedule.marketEligibility,/closing-line research only/);
+ assert.match(row.schedule.weatherEligibility,/not an archived pregame forecast/);
  assert.ok(row.fieldPositionReach.opponent40>=row.fieldPositionReach.opponent30);
  assert.ok(row.fieldPositionReach.opponent30>=row.fieldPositionReach.opponent20);
 });
@@ -39,6 +41,26 @@ test('D/ST walk-forward report compares same-case learned folds against baseline
   }
  }
  assert.match(report.limitations[0],/not untouched holdout/);
+});
+
+test('closing-line market and hindsight-weather reports compare matched chronological cases',()=>{
+ assert.equal(marketWeather.coverage.closingLineGames,5666);
+ assert.equal(marketWeather.coverage.archivedForecastGames,0);
+ for(const c of marketWeather.marketCohorts){assert.equal(c.metrics.closingLine.n,c.metrics.v1.n);assert.equal(c.metrics.marketRidge.n,c.metrics.v1.n);}
+ for(const c of marketWeather.weatherCohorts){assert.equal(c.metrics.marketHistorySameWeatherCases.n,c.metrics.observedWeatherSameCases.n);assert.ok(c.weatherCases>0);}
+ assert.equal(marketWeather.coverage.gustFieldGames,2);
+ assert.equal(kickerWeather.coverage.gustObservations,4);
+ for(const c of kickerWeather.cohorts)assert.equal(c.distanceOnly.n,c.observedWeatherDistanceInteraction.n);
+ const pooled=(rows,key,metric)=>{const n=rows.reduce((s,c)=>s+c[metric][key].n,0);return rows.reduce((s,c)=>s+c[metric][key].n*c[metric][key].mae,0)/n;};
+ assert.ok(pooled(marketWeather.marketCohorts,'closingLine','metrics')<pooled(marketWeather.marketCohorts,'v1','metrics'));
+ const weatherN=marketWeather.weatherCohorts.reduce((s,c)=>s+c.weatherCases,0);
+ assert.equal(weatherN,1812);
+});
+
+test('weather additions are not described as a meaningful kicker accuracy gain',()=>{
+ const n=kickerWeather.cohorts.reduce((s,c)=>s+c.distanceOnly.n,0);
+ const brier=key=>kickerWeather.cohorts.reduce((s,c)=>s+c[key].n*c[key].brier,0)/n;
+ assert.ok(brier('observedWeatherDistanceInteraction')>brier('distanceOnly'));
 });
 
 test('drive and kicker challengers report chronological samples and honest coverage',()=>{

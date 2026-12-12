@@ -1,0 +1,81 @@
+{
+  "version": "observed-weather-kicker-logistic-v1",
+  "method": "Rolling-origin regularized logistic regression, distance and distance-squared baseline vs wind, temperature, observed precipitation tag, roof, missingness indicators, and wind/temperature/precipitation by kick-distance interactions. Historical observed conditions only.",
+  "source": "nflverse PBP attributed field-goal attempt results and nflverse schedules weather fields; blocked kicks excluded.",
+  "coverage": {
+    "eligibleAttempts": 10898,
+    "weatherTextAttempts": 10581,
+    "attemptsWithWind": 9544,
+    "attemptsWithTemperature": 10098,
+    "attemptsWithPrecipTag": 4553,
+    "gustObservations": 4
+  },
+  "limitations": [
+    "These are hindsight weather conditions recorded during games, never pregame forecasts.",
+    "Only a handful of kicks carry a parsed gust value, too few for estimation. Wind direction and dated pregame forecasts are not available in this artifact.",
+    "Observational correlations do not establish causal weather effects.",
+    "No production individual-kicker model or starter-availability inference is made."
+  ],
+  "cohorts": [
+    {
+      "season": 2023,
+      "distanceOnly": {
+        "n": 1014,
+        "brier": 0.09864925353938679,
+        "logLoss": 0.3205383592497743,
+        "bias": -0.020659242910387933
+      },
+      "observedWeatherDistanceInteraction": {
+        "n": 1014,
+        "brier": 0.09959026161998666,
+        "logLoss": 0.32218441050745106,
+        "bias": -0.022720883942361207
+      }
+    },
+    {
+      "season": 2024,
+      "distanceOnly": {
+        "n": 1034,
+        "brier": 0.11141412790502385,
+        "logLoss": 0.3584560480241317,
+        "bias": -0.008800860466432428
+      },
+      "observedWeatherDistanceInteraction": {
+        "n": 1034,
+        "brier": 0.1108654862280503,
+        "logLoss": 0.3568978969729412,
+        "bias": -0.007971138937336798
+      }
+    },
+    {
+      "season": 2025,
+      "distanceOnly": {
+        "n": 976,
+        "brier": 0.10106582824699475,
+        "logLoss": 0.3343840383727261,
+        "bias": -0.0354089085662663
+      },
+      "observedWeatherDistanceInteraction": {
+        "n": 976,
+        "brier": 0.1014903244502875,
+        "logLoss": 0.335524905578367,
+        "bias": -0.03657036775509736
+      }
+    },
+    {
+      "season": 2026,
+      "distanceOnly": {
+        "n": 745,
+        "brier": 0.10462178138843813,
+        "logLoss": 0.3379350769449911,
+        "bias": -0.028433165791800063
+      },
+      "observedWeatherDistanceInteraction": {
+        "n": 745,
+        "brier": 0.10576421635246581,
+        "logLoss": 0.3404183297133864,
+        "bias": -0.031735599083388355
+      }
+    }
+  ]
+}
