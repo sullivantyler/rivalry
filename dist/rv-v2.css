@@ -68,7 +68,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .premium-app .premium-app .premium-section-nav,.premium-section-nav{border-color:var(--rv-line);background:transparent}
 
 /* ---------- 6. workspace rhythm ---------- */
-.premium-app .screen{padding:var(--v2-s2) 28px var(--v2-s5);max-width:1400px}
+.premium-app .screen{padding:var(--v2-s2) 28px var(--v2-s5);max-width:1680px}
 .premium-app .screen>*+*{margin-top:0}
 .premium-app main footer{margin-top:var(--v2-s5);padding-top:var(--v2-s3);border-top:1px solid var(--rv-line);color:var(--rv-ink-2);font-size:var(--v2-t-xs)}
 
@@ -206,7 +206,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
     radial-gradient(420px 320px at 46% 104%,rgba(255,120,150,.08),transparent 72%),
     radial-gradient(ellipse 70% 30% at 60% -8%,rgba(142,212,255,.075),transparent 80%),
     var(--rv-bg-0);
-  background-attachment:fixed;
+  background-attachment:fixed;isolation:isolate;
 }
 @media(min-width:701px){
   .premium-app{grid-template-columns:236px minmax(0,1fr)}
@@ -218,7 +218,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
     background:
       radial-gradient(240px 180px at var(--mx) var(--my),rgba(255,255,255,.20),transparent 70%) padding-box,
       var(--v2-gl-fill) padding-box,
-      linear-gradient(rgba(7,11,19,.34),rgba(7,11,19,.34)) padding-box,
+      linear-gradient(rgba(7,11,19,.40),rgba(7,11,19,.40)) padding-box,
       linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.10) 28%,rgba(255,255,255,.04) 62%,rgba(142,212,255,.45)) border-box;
     -webkit-backdrop-filter:blur(28px) saturate(1.9) brightness(1.08);backdrop-filter:blur(28px) saturate(1.9) brightness(1.08);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 22px rgba(255,255,255,.05),0 22px 60px rgba(0,0,0,.5),0 2px 10px rgba(0,0,0,.3);
@@ -261,4 +261,34 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 }
 @media(prefers-contrast:more){
   .premium-sidebar{border-color:rgba(255,255,255,.55)}
+}
+
+/* ---------- 15. refraction: real lens, vivid field behind it, no scrollbars, roomier home grid ---------- */
+@media(min-width:701px){
+  /* shapes behind the glass: they exist so the lens has something to bend, like the reference */
+  .premium-app::before,.premium-app::after{content:"";position:fixed;pointer-events:none;z-index:-1}
+  .premium-app::before{left:-34px;top:61%;width:270px;height:74px;border-radius:999px;transform:rotate(-17deg);
+    background:linear-gradient(90deg,#2a62ff,#a24dff 42%,#ff4fa3 72%,#ffb04a);opacity:.85;filter:blur(1.5px)}
+  .premium-app::after{left:118px;top:1.5%;width:112px;height:112px;border-radius:50%;
+    border:7px solid rgba(255,255,255,.36);box-shadow:0 0 0 16px rgba(120,190,255,.10),0 0 32px rgba(90,170,255,.38);filter:blur(.6px)}
+  html.rv-lens .premium-sidebar{
+    -webkit-backdrop-filter:url(#rv-lens-sb) blur(3px) saturate(1.9) brightness(1.08);
+    backdrop-filter:url(#rv-lens-sb) blur(3px) saturate(1.9) brightness(1.08);
+  }
+  .premium-sidebar{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),inset 14px 0 26px -18px rgba(255,255,255,.28),inset -14px 0 26px -18px rgba(142,212,255,.30),0 26px 70px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.3)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .premium-app::before,.premium-app::after{display:none}
+  html.rv-lens .premium-sidebar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+
+/* scrollbars hidden everywhere in the app (wheel, touch, keyboard and trackpad scrolling still work) */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none;width:0;height:0}
+.premium-app *,dialog,dialog *{scrollbar-width:none!important;-ms-overflow-style:none}
+.premium-app *::-webkit-scrollbar,dialog::-webkit-scrollbar,dialog *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+
+/* home: give the main column the room, push the feed to the right edge */
+@media(min-width:1201px){
+  .premium-app .rv-home-grid{grid-template-columns:minmax(0,1fr) clamp(300px,20vw,350px);gap:var(--v2-s4)}
 }

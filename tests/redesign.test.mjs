@@ -35,3 +35,24 @@ test('the sidebar glass has reduced-transparency and high-contrast fallbacks',()
   assert.match(css,/prefers-reduced-transparency:reduce\)\{\s*\.premium-sidebar/);
   assert.match(css,/prefers-contrast:more\)\{\s*\.premium-sidebar/);
 });
+
+import {roundRectSdf,lensMapData,isChromium} from '../dist/rv-lens.js';
+test('lens map is neutral in the middle and pulls inward at every edge',()=>{
+  const w=120,h=200,px=(x,y)=>{const m=lensMapData(w,h,30,34);const i=(y*w+x)*4;return [m[i],m[i+1]]};
+  assert.deepEqual(px(60,100),[128,128]);
+  assert.ok(px(1,100)[0]>140,'left edge samples from the right');
+  assert.ok(px(w-2,100)[0]<116,'right edge samples from the left');
+  assert.ok(px(60,1)[1]>140,'top edge samples from below');
+  assert.ok(px(60,h-2)[1]<116,'bottom edge samples from above');
+});
+test('rounded-rect distance is positive inside, zero at the rim, shrinks into corners',()=>{
+  assert.ok(roundRectSdf(60,100,120,200,30)>50);
+  assert.ok(Math.abs(roundRectSdf(0,100,120,200,30))<1e-9);
+  assert.ok(roundRectSdf(3,3,120,200,30)<roundRectSdf(3,100,120,200,30)+3);
+});
+test('refraction is Chromium-only',()=>{
+  assert.equal(isChromium({userAgent:'Mozilla/5.0 Chrome/130 Safari/537'}),true);
+  assert.equal(isChromium({userAgent:'Mozilla/5.0 (iPhone) CriOS/130 Safari'}),false);
+  assert.equal(isChromium({userAgent:'Mozilla/5.0 Firefox/130'}),false);
+  assert.equal(isChromium({userAgentData:{brands:[{brand:'Safari'}]},userAgent:''}),false);
+});
