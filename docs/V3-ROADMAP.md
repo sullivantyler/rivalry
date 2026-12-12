@@ -17,23 +17,23 @@ Status key: [x] shipped on the branch, [ ] not done. Each milestone is one commi
 10. [x] Consistent 1.75px stroke on nav icons
 11. [x] Accent themes (Azure, Mint, Gold) persisted per device
 12. [x] iOS standalone meta: black status bar, apple-touch-icon, safe-area top inset
-13. [ ] Tablet icon-only sidebar check at 760 to 1050px
-14. [ ] Boot screen in the Azure language
+13. [x] Tablet icon-only sidebar check at 760 to 1050px
+14. [x] Boot screen in the Azure language
 
 ## Surfaces and content
 15. [x] Edge-fade masks on horizontal carousels
 16. [ ] Playoff odds ring refined to the system palette
 17. [ ] Empty and loading states restyled
-18. [ ] content-visibility on long tables (Players, Standings)
+18. [x] content-visibility on long tables (Players, Standings)
 19. [x] Press feedback and overscroll behaviour on tappable cards
 20. [ ] Number tabular alignment audit on tables
 
 ## System and quality
 21. [x] Contrast test: every v3 text/background token pair meets WCAG AA
 22. [x] DESIGN_SYSTEM.md section 0c (Azure + Field)
-23. [ ] Reduced-motion audit of every new effect
-24. [ ] Phone pass: every page at 390x844 reviewed
-25. [ ] Stress pass: long team names on the field and HUD
+23. [x] Reduced-motion audit of every new effect
+24. [x] Phone pass: every page at 390x844 reviewed
+25. [x] Stress pass: long team names on the field and HUD
 26. [ ] Retire unused legacy selectors (needs the zero-pixel-diff check, owner sign-off)
 27. [ ] Home hero rebuilt as a live strip (needs owner call)
 28. [ ] Player profile as full-screen sheet (needs owner call, popups stay instant)
