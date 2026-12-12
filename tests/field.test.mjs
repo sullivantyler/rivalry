@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fieldLayout,slotKind,yardLines,tiltFor,fieldHtml} from '../dist/rv-field.js';
+import {fieldLayout,slotKind,yardLines,fieldHtml} from '../dist/rv-field.js';
 
 const slots=['QB','RB','RB','WR','WR','WR','TE','FLEX','K','DEF','BN','BN'];
 const ids=['1','2','3','4','5','6','7','8','9','10'];
@@ -34,12 +34,6 @@ test('yard lines run 10 to 90 with 50 in the middle',()=>{
   const l=yardLines();assert.equal(l.length,9);assert.equal(l[4].label,'50');assert.equal(l[8].label,'10');
   assert.ok(l.every((x,i)=>i===0||x.y>l[i-1].y));
 });
-test('pointer tilt is bounded, centred at zero and safe on empty rects',()=>{
-  const r={left:0,top:0,width:200,height:100};
-  assert.deepEqual(tiltFor(r,100,50),{rx:0,ry:0});
-  assert.equal(tiltFor(r,9999,9999).ry,3.2);assert.equal(tiltFor(r,-9999,-9999).rx,3.2);
-  assert.deepEqual(tiltFor({left:0,top:0,width:0,height:0},5,5),{rx:0,ry:0});
-});
 test('markup escapes names, makes every token a player button, and clamps the win share',()=>{
   const html=fieldHtml({home:['1','2'],away:['3'],homeName:'<b>Me</b>',awayName:'Them',homeScore:'68.2',awayScore:'47.8',caption:'Live',rosterPositions:slots,homeShare:150,
     token:id=>({name:'N'+id,last:'L"'+id,pos:'QB',color:'#123456',points:'9.9'})});
@@ -63,4 +57,25 @@ test('markup shows the hot hand, injury badge and bench sideline',()=>{
     token:id=>({last:'L'+id,pos:'RB',value:id==='2'?20:id==='1'?5:0,points:'x',status:id==='1'?'Q':''})});
   assert.match(html,/rv-fp-home hot" data-player="2"/);assert.doesNotMatch(html,/hot" data-player="1"/);
   assert.match(html,/rv-fp-status">Q</);assert.match(html,/class="rv-sideline"/);assert.match(html,/data-player="9"/);
+});
+
+import {readFileSync} from 'node:fs';
+test('the pitch never moves with the pointer, so tokens stay where the tap lands',()=>{
+  const js=readFileSync(new URL('../dist/rv-field.js',import.meta.url),'utf8');
+  assert.doesNotMatch(js,/pointermove|--tilt-[xy]/);
+});
+
+import {projectPoint} from '../dist/rv-field.js';
+test('projection: the pivot edge is unscaled, far points shrink toward the vanishing point, left and right mirror',()=>{
+  const W=1000,H=700,base={W,H,tilt:30,persp:1500},near=projectPoint({...base,x:50,y:100}),far=projectPoint({...base,x:50,y:0});
+  assert.ok(Math.abs(near.px-500)<1e-6);assert.ok(Math.abs(near.scale-1)<1e-9);
+  assert.ok(far.scale<1&&far.py<near.py);
+  const l=projectPoint({...base,x:10,y:40}),r=projectPoint({...base,x:90,y:40});
+  assert.ok(Math.abs((l.px+r.px)/2-500)<1e-6);assert.ok(Math.abs(l.py-r.py)<1e-9);
+  const flat=projectPoint({...base,tilt:0,x:0,y:0});assert.ok(Math.abs(flat.scale-1)<1e-9);assert.ok(Math.abs(flat.px-20)<1e-6);
+});
+
+test('token transform is pinned against the global :active press rule (regression: release missed the token)',()=>{
+  const css=readFileSync(new URL('../dist/rv-field.css',import.meta.url),'utf8');
+  assert.match(css,/\.rv-fp:active[^{]*\{transform:translate\(-50%,-78%\) scale\(var\(--k,1\)\)!important\}/);
 });

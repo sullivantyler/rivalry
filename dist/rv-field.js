@@ -52,7 +52,7 @@ export function fieldHtml({home,away,homeName,awayName,homeScore,awayScore,capti
   const place=(starters,side)=>fieldLayout(starters,rosterPositions,side).map(p=>{
     const t=token(p.id)||{};
     const face=t.photo?`<img src="${esc(t.photo)}"${t.alt?` data-alt="${esc(t.alt)}"`:''} alt="" loading="lazy" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:'';
-    return `<button class="rv-fp rv-fp-${side}${hot[side]===p.id?' hot':''}" data-player="${esc(p.id)}" style="--x:${p.x}%;--y:${p.y}%;--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, ${esc(p.slot)}, ${esc(t.points||'no score')}"><span class="rv-fp-face"><b>${esc((t.last||'?').slice(0,2).toUpperCase())}</b>${face}</span>${t.status?`<em class="rv-fp-status">${esc(t.status)}</em>`:''}<span class="rv-fp-tag"><i>${esc(t.pos||p.slot)}</i>${esc(t.last||'')}</span><span class="rv-fp-pts">${esc(t.points??'—')}</span></button>`;
+    return `<button class="rv-fp rv-fp-${side}${hot[side]===p.id?' hot':''}" data-player="${esc(p.id)}" data-x="${p.x}" data-y="${p.y}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, ${esc(p.slot)}, ${esc(t.points||'no score')}"><span class="rv-fp-face"><b>${esc((t.last||'?').slice(0,2).toUpperCase())}</b>${face}</span>${t.status?`<em class="rv-fp-status">${esc(t.status)}</em>`:''}<span class="rv-fp-tag"><i>${esc(t.pos||p.slot)}</i>${esc(t.last||'')}</span><span class="rv-fp-pts">${esc(t.points??'—')}</span></button>`;
   }).join('');
   const lines=yardLines().map(l=>`<i class="rv-yl${l.n===50?' mid':''}" style="--y:${l.y}%"><b>${l.label}</b><b>${l.label}</b></i>`).join('');
   const side=ids=>!ids?.length?'':`<div class="rv-sideline" aria-label="Bench"><span>Bench</span>${ids.map(id=>{const t=token(id)||{};return `<button data-player="${esc(id)}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, bench"><i>${esc((t.last||'?').slice(0,2).toUpperCase())}${t.photo?`<img src="${esc(t.photo)}" alt="" loading="lazy" onerror="this.remove()">`:''}</i><b>${esc(t.last||'')}</b><em>${esc(t.points??'—')}</em></button>`}).join('')}</div>`;
@@ -60,20 +60,32 @@ export function fieldHtml({home,away,homeName,awayName,homeScore,awayScore,capti
   return `<section class="rv-field" aria-label="Both lineups on the field"><div class="rv-field-hud"><div class="rv-hud-side"><span>${esc(homeName)}</span><b>${esc(homeScore)}</b></div><div class="rv-hud-mid"><i style="--share:${share}%"></i><small>${esc(caption||'')}${formationLabel(fieldLayout(home,rosterPositions,'home'))?` · ${esc(formationLabel(fieldLayout(home,rosterPositions,'home')))}`:''}</small></div><div class="rv-hud-side away"><b>${esc(awayScore)}</b><span>${esc(awayName)}</span></div></div><div class="rv-field-stage"><div class="rv-pitch" aria-hidden="true"><i class="rv-ez rv-ez-away"><b>${esc(awayName)}</b></i><i class="rv-ez rv-ez-home"><b>${esc(homeName)}</b></i>${lines}<i class="rv-los"></i></div><div class="rv-roster-plane">${place(away,'away')}${place(home,'home')}</div></div>${side(bench)}</section>`;
 }
 
-/** Pointer tilt: the pitch leans a few degrees toward the pointer. Off for reduced motion and touch. */
-export function tiltFor(rect,x,y,max=3.2){
-  if(!rect||!rect.width||!rect.height)return {rx:0,ry:0};
-  const nx=Math.max(-1,Math.min(1,((x-rect.left)/rect.width)*2-1)),ny=Math.max(-1,Math.min(1,((y-rect.top)/rect.height)*2-1));
-  return {rx:round(-ny*max),ry:round(nx*max)};
+/** Project a point on the tilted pitch to flat stage pixels, mirroring the CSS (rotateX about the bottom edge, then perspective).
+ *  x, y are percentages of the plane (0 left/far, 100 right/near). Returns {px, py, scale} in stage pixels; scale is the perspective factor. */
+export function projectPoint({x,y,W,H,tilt=30,persp=1500,plane={l:2,r:2,t:15,b:1},origin={x:.5,y:.12}}){
+  const pw=W*(1-(plane.l+plane.r)/100),ph=H*(1-(plane.t+plane.b)/100);
+  const a=tilt*Math.PI/180,dx=x/100*pw-pw/2,dy=y/100*ph-ph;
+  const X=W*plane.l/100+pw/2+dx,Y=H*plane.t/100+ph+dy*Math.cos(a),Z=dy*Math.sin(a);
+  const k=persp/(persp-Z),ox=W*origin.x,oy=H*origin.y;
+  return {px:ox+(X-ox)*k,py:oy+(Y-oy)*k,scale:k};
 }
-if(typeof document!=='undefined'&&typeof matchMedia==='function'){
-  const calm=matchMedia('(prefers-reduced-motion: reduce)'),fine=matchMedia('(hover:hover) and (pointer:fine)');
-  document.addEventListener('pointermove',e=>{
-    if(calm.matches||!fine.matches)return;
-    const stage=e.target?.closest?.('.rv-field-stage');if(!stage)return;
-    const t=tiltFor(stage.getBoundingClientRect(),e.clientX,e.clientY);
-    stage.style.setProperty('--tilt-x',t.rx+'deg');stage.style.setProperty('--tilt-y',t.ry+'deg');
-  },{passive:true});
+
+if(typeof document!=='undefined'){
   document.addEventListener('pointerdown',e=>{if(e.target?.closest?.('.rv-fp'))navigator.vibrate?.(8)},{passive:true});
-  document.addEventListener('pointerout',e=>{const s=e.target?.closest?.('.rv-field-stage');if(s&&!s.contains(e.relatedTarget)){s.style.removeProperty('--tilt-x');s.style.removeProperty('--tilt-y')}},{passive:true});
+  // Place tokens on the flat overlay. The pitch is 3D for looks; tokens are flat so taps always land on them.
+  const num=(cs,name,d)=>{const v=parseFloat(cs.getPropertyValue(name));return Number.isFinite(v)?v:d};
+  const layout=field=>{
+    const stage=field.querySelector('.rv-field-stage');if(!stage)return;
+    const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+    const cs=getComputedStyle(field),plane={l:num(cs,'--pf-l',2),r:num(cs,'--pf-r',2),t:num(cs,'--pf-t',15),b:num(cs,'--pf-b',1)};
+    const tilt=num(cs,'--tilt-n',30),persp=num(cs,'--persp-n',1500);
+    for(const t of stage.querySelectorAll('.rv-fp')){
+      const q=projectPoint({x:parseFloat(t.dataset.x),y:parseFloat(t.dataset.y),W,H,tilt,persp,plane});
+      t.style.left=q.px.toFixed(1)+'px';t.style.top=q.py.toFixed(1)+'px';t.style.setProperty('--k',q.scale.toFixed(3));
+    }
+    field.classList.add('laid');
+  };
+  const ro=typeof ResizeObserver==='function'?new ResizeObserver(es=>es.forEach(e=>layout(e.target.closest('.rv-field')))):null;
+  const wire=()=>document.querySelectorAll('.rv-field:not([data-wired])').forEach(f=>{f.dataset.wired='1';const st=f.querySelector('.rv-field-stage');layout(f);ro?.observe(st)});
+  new MutationObserver(()=>wire()).observe(document.body,{childList:true,subtree:true});wire();
 }
