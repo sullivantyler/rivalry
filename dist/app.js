@@ -798,7 +798,7 @@ function fieldForPair(pair, w) {
   return `<section class="rv-fieldwrap">${fieldHtml({
     home: a.starters || [], away: b.starters || [], homeName: team(a.roster_id).name, awayName: team(b.roster_id).name,
     homeScore: started ? f(sa) : "—", awayScore: started ? f(sb) : "—", caption: final ? "Final" : started ? "Live" : "Scheduled",
-    rosterPositions: D.league.roster_positions, homeShare: started && sa + sb > 0 ? (100 * sa) / (sa + sb) : 50,
+    compact: true, rosterPositions: D.league.roster_positions, homeShare: started && sa + sb > 0 ? (100 * sa) / (sa + sb) : 50,
     bench: (a.players || []).filter((id) => !(a.starters || []).includes(id)).slice(0, 12), token,
   })}</section>`;
 }

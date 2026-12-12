@@ -79,3 +79,9 @@ test('token transform is pinned against the global :active press rule (regressio
   const css=readFileSync(new URL('../dist/rv-field.css',import.meta.url),'utf8');
   assert.match(css,/\.rv-fp:active[^{]*\{transform:translate\(-50%,-78%\) scale\(var\(--k,1\)\)!important\}/);
 });
+
+test('compact flag adds the compact class; Home no longer renders the field',()=>{
+  const html=fieldHtml({home:['1'],away:['2'],homeName:'A',awayName:'B',homeScore:'1',awayScore:'2',rosterPositions:slots,compact:true,token:()=>({})});
+  assert.match(html,/class="rv-field compact"/);
+  assert.doesNotMatch(readFileSync(new URL('../dist/rivalry-home.js',import.meta.url),'utf8'),/rv-field|fieldHtml/);
+});
