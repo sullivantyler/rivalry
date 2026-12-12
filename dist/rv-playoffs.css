@@ -1,0 +1,164 @@
+/* Playoffs: Overview, Scenarios, Title odds, Clinching, What-ifs.
+   Home style: graphite glass, ice accent, display numerals, pill controls. */
+.screen-lab .rv-lab-view{--pl-card:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));display:flex;flex-direction:column;gap:18px}
+.screen-lab .rv-lab-view>*{margin:0}
+
+/* Shared panel skin: one calm surface, no nested boxes */
+.screen-lab .rv-lab-view>.panel,.screen-lab .rv-lab-view .split>.panel{background:var(--rv-bg-2);border:1px solid var(--rv-line);border-radius:var(--rv-r-card);box-shadow:none;overflow:hidden}
+.screen-lab .rv-lab-view .panel-head{padding:22px 26px 0;border:0;background:none;min-height:0}
+.screen-lab .rv-lab-view .panel-head h2{font:700 22px/1.15 var(--rv-f-display);letter-spacing:-.01em;margin:0;color:var(--rv-ink-0)}
+.screen-lab .rv-lab-view .panel-body{padding:18px 26px 24px}
+.screen-lab .rv-lab-view .note{margin:0;padding:16px 26px;background:rgba(255,255,255,.025);border-top:1px solid var(--rv-line);font-size:12.5px;line-height:1.55;color:var(--rv-ink-2)}
+.screen-lab .rv-lab-view h3{font:650 15px var(--rv-f-ui);letter-spacing:0;color:var(--rv-ink-0);margin:0 0 12px}
+.screen-lab .rv-lab-view .panel-body p,.screen-lab .rv-lab-view .small-copy{color:var(--rv-ink-1);font-size:14px;line-height:1.55}
+.screen-lab .rv-lab-view .section-title h2{font:700 22px/1.15 var(--rv-f-display);margin:0}
+
+/* Controls: label above, glass pill select */
+.screen-lab .rv-lab-view .controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:0;padding:0;border:0;background:none}
+.screen-lab .rv-lab-view .controls label{display:flex;flex-direction:column;gap:7px;font:600 11px var(--rv-f-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--rv-ink-2)}
+.screen-lab .rv-lab-view .controls select{min-height:42px;min-width:150px;padding:0 38px 0 16px;border-radius:999px;border:1px solid var(--rv-line-2);background-color:rgba(255,255,255,.05);color:var(--rv-ink-0);font:500 14px var(--rv-f-ui);letter-spacing:0;text-transform:none}
+.screen-lab .rv-lab-view .controls select:hover{border-color:rgba(142,212,255,.4)}
+.screen-lab .rv-lab-view .controls button{min-height:42px;padding:0 20px;border-radius:999px;border:1px solid var(--rv-line-2);background:rgba(255,255,255,.06);color:var(--rv-ink-0);font:600 14px var(--rv-f-ui);cursor:pointer}
+.screen-lab .rv-lab-view .controls button:active,.screen-lab .rv-lab-view .toggle-row button:active{transform:scale(.97)}
+.screen-lab .rv-lab-view .controls button.primary{background:var(--rv-ice);border-color:var(--rv-ice);color:#06121c}
+.screen-lab .rv-lab-view .controls button.text-button{background:none;border-color:transparent;color:var(--rv-ice);padding:0 6px}
+.screen-lab .rv-lab-view input[type=range]{accent-color:var(--rv-ice)}
+
+/* ── Overview ─────────────────────────────────────────── */
+.screen-lab .playoff-overview{display:block;margin:0}
+.screen-lab .title-outlook{padding:26px;border-radius:var(--rv-r-card);background:var(--rv-bg-2);border:1px solid var(--rv-line);box-shadow:none}
+.screen-lab .title-outlook .kicker{font:600 11px var(--rv-f-ui);letter-spacing:.09em;color:var(--rv-ice);margin:0 0 6px}
+.screen-lab .title-outlook h2{font:700 28px/1.1 var(--rv-f-display);letter-spacing:-.015em;margin:0 0 18px}
+.screen-lab .title-outlook-row{position:relative;display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:62px;margin:0 0 8px;padding:0 20px 0 16px;border:1px solid var(--rv-line);border-radius:16px;background:rgba(255,255,255,.025);color:var(--rv-ink-0);text-align:left;cursor:pointer;overflow:hidden;isolation:isolate}
+.screen-lab .title-outlook-row::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:left;transform:scaleX(var(--p,0));background:linear-gradient(90deg,rgba(142,212,255,.03),rgba(142,212,255,.13));border-right:2px solid rgba(142,212,255,.45)}
+.screen-lab .title-outlook-row span:first-child{font:700 15px var(--rv-f-display);color:var(--rv-ink-2);text-align:center}
+.screen-lab .title-outlook-row:nth-of-type(1) span:first-child{color:#e8cf94}
+.screen-lab .title-outlook-row strong{font:600 16px var(--rv-f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen-lab .title-outlook-row b{font:800 28px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;font-variant-numeric:tabular-nums;color:var(--rv-ink-0);letter-spacing:-.01em}
+.screen-lab .title-outlook-row.is-mine{border-color:rgba(142,212,255,.5)}
+.screen-lab .title-outlook-row.is-mine strong::after{content:"YOU";margin-left:10px;padding:3px 7px;border-radius:99px;background:rgba(142,212,255,.16);font:700 10px var(--rv-f-ui);letter-spacing:.08em;color:var(--rv-ice);vertical-align:2px}
+.screen-lab .title-outlook-row:hover{border-color:var(--rv-line-2)}
+.screen-lab .title-outlook>p{margin:12px 0 0;font-size:13px;color:var(--rv-ink-2)}
+
+/* ── Title odds ───────────────────────────────────────── */
+.screen-lab .championship-section .section-title{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 18px}
+.screen-lab .championship-section .section-title .eyebrow{display:block;margin:0 0 6px;font:600 11px var(--rv-f-ui);letter-spacing:.09em;color:var(--rv-ice)}
+.screen-lab .championship-section .section-title h2{margin:0}
+.screen-lab .championship-section .badge{font:600 10px var(--rv-f-ui);letter-spacing:.08em;color:var(--rv-ink-2);background:none;border:1px solid var(--rv-line);border-radius:999px;padding:6px 10px}
+.screen-lab .championship-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.screen-lab .title-card{display:flex;flex-direction:column;gap:6px;min-height:0;padding:18px 18px 16px;text-align:left;border:1px solid var(--rv-line);border-radius:18px;background:var(--pl-card);color:var(--rv-ink-0);cursor:pointer;transition:transform .2s var(--rv-ease-out),border-color .2s}
+.screen-lab .title-card:hover{border-color:var(--rv-line-2);transform:translateY(-2px)}
+.screen-lab .title-card:active{transform:scale(.985)}
+.screen-lab .title-card.is-mine{border-color:rgba(142,212,255,.5);background:linear-gradient(180deg,rgba(142,212,255,.10),rgba(142,212,255,.03))}
+.screen-lab .title-card .eyebrow{font:600 11px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen-lab .title-card strong{font:800 38px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;letter-spacing:-.02em;color:var(--rv-ink-0);font-variant-numeric:tabular-nums}
+.screen-lab .title-card small{font-size:12px;color:var(--rv-ink-2)}
+.screen-lab .title-card p{margin:4px 0 0;font-size:12px;color:var(--rv-ink-2)}
+.screen-lab .bar-track{height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.screen-lab .bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#5bb4e8,var(--rv-ice))!important}
+.screen-lab .championship-section .split{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:30px!important;padding-top:24px;border-top:1px solid var(--rv-line)}
+.screen-lab .bar-row{display:grid;grid-template-columns:minmax(110px,30%) 1fr 56px;align-items:center;gap:14px;padding:7px 0;font-size:13.5px;color:var(--rv-ink-1)}
+.screen-lab .bar-row .mono{font:600 13.5px var(--rv-f-ui);font-variant-numeric:tabular-nums;text-align:right;color:var(--rv-ink-0)}
+.screen-lab details.sample-path,.screen-lab .panel details.panel-body{margin-top:18px}
+.screen-lab .panel details>summary{cursor:pointer;color:var(--rv-ink-0);font:600 14px var(--rv-f-ui);min-height:40px;display:flex;align-items:center;gap:8px}
+.screen-lab .panel details>summary:hover{color:var(--rv-ice)}
+
+/* ── Scenarios ────────────────────────────────────────── */
+.screen-lab .scenario-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:22px 0}
+.screen-lab .scenario-game{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--rv-line);border-radius:18px;background:var(--pl-card)}
+.screen-lab .scenario-game>strong{font:650 14px/1.3 var(--rv-f-ui);color:var(--rv-ink-0)}
+.screen-lab .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid var(--rv-line)}
+.screen-lab .toggle-row button{min-height:38px;min-width:0;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--rv-ink-1);font:600 13px var(--rv-f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.screen-lab .toggle-row button:hover{color:var(--rv-ink-0);background:rgba(255,255,255,.06)}
+.screen-lab .toggle-row button[aria-pressed=true],.screen-lab .toggle-row button.active{background:var(--rv-ice);color:#06121c}
+.screen-lab .scenario-game details summary{font-size:12.5px;font-weight:500;color:var(--rv-ink-2)}
+.screen-lab .scenario-score{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.screen-lab .scenario-score label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--rv-ink-2)}
+.screen-lab .scenario-score input{min-height:38px;border-radius:12px;border:1px solid var(--rv-line-2);background:rgba(255,255,255,.05);color:var(--rv-ink-0);padding:0 10px;font:600 14px var(--rv-f-ui)}
+.screen-lab .scenario-score button{grid-column:1/-1;min-height:38px;border-radius:999px;border:0;background:var(--rv-ice);color:#06121c;font:700 13px var(--rv-f-ui)}
+#sim-results>p{margin:18px 0 12px;font-size:13.5px;color:var(--rv-ink-1)}
+
+/* Result tables: quiet rows, percentage cells carry a bar */
+.screen-lab .rv-lab-view .table-wrap{border:0;background:none;border-radius:0;overflow-x:auto}
+.screen-lab .rv-lab-view table{width:100%;border-collapse:separate;border-spacing:0 6px}
+.screen-lab .rv-lab-view th{padding:8px 14px;font:600 10.5px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2);background:none;border:0;text-align:left;white-space:nowrap}
+.screen-lab .rv-lab-view td{padding:12px 14px;border:0;background:rgba(255,255,255,.03);font:500 14px var(--rv-f-ui);font-variant-numeric:tabular-nums;color:var(--rv-ink-0);position:relative}
+.screen-lab .rv-lab-view td:first-child{border-radius:14px 0 0 14px}
+.screen-lab .rv-lab-view td:last-child{border-radius:0 14px 14px 0}
+.screen-lab .rv-lab-view tr.is-mine td{background:rgba(142,212,255,.08)}
+.screen-lab .rv-lab-view td.rv-pct{background:linear-gradient(90deg,rgba(142,212,255,.17) calc(var(--p)*100%),rgba(255,255,255,.03) calc(var(--p)*100%))}
+.screen-lab .rv-lab-view tr.is-mine td.rv-pct{background:linear-gradient(90deg,rgba(142,212,255,.28) calc(var(--p)*100%),rgba(142,212,255,.08) calc(var(--p)*100%))}
+.screen-lab .rv-lab-view td .team-name{font-weight:600}
+
+/* ── Clinching ────────────────────────────────────────── */
+.screen-lab .rv-lab-view>.panel:has(>.panel-body>.match-line){background:none;border:0}
+.screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0}
+.screen-lab .rv-lab-view>.panel>.panel-body>h3,.screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line)>p{grid-column:1/-1}
+.screen-lab .rv-lab-view>.panel>.panel-body>h3{font:700 24px var(--rv-f-display);letter-spacing:-.01em;margin:0}
+.screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line)>p:nth-of-type(1){margin:0}
+.screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line)>p:nth-of-type(1) strong{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(142,212,255,.12);color:var(--rv-ice);font:650 13px var(--rv-f-ui)}
+.screen-lab .rv-lab-view .match-line{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;border:1px solid var(--rv-line);border-radius:18px;background:var(--pl-card)}
+.screen-lab .rv-lab-view .match-line strong{font:700 12px var(--rv-f-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--rv-ink-2)}
+.screen-lab .rv-lab-view .match-line>span{font:700 22px/1.15 var(--rv-f-display);color:var(--rv-ink-0)}
+.screen-lab .rv-lab-view .match-line>.text-button{font:600 14px var(--rv-f-ui);color:var(--rv-ice)}
+
+/* ── What-ifs ─────────────────────────────────────────── */
+.screen-lab .rv-lab-view .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.screen-lab .rv-lab-view .eyebrow.lime{font:600 11px var(--rv-f-ui);letter-spacing:.09em;color:var(--rv-ice)}
+.screen-lab .panel-body>h2{font:800 clamp(34px,4vw,48px)/1 var(--rv-f-display);font-variation-settings:"wdth" 85;letter-spacing:-.02em;margin:12px 0!important;color:var(--rv-ink-0)}
+.screen-lab #swing-value{font:800 24px var(--rv-f-display);color:var(--rv-ice)}
+.screen-lab #section-lab-2 .table-wrap{padding:6px 18px 18px}
+.screen-lab #section-lab-2 .panel-head{padding-bottom:6px}
+
+@media(max-width:900px){
+  .screen-lab .championship-section .split,.screen-lab .rv-lab-view .split{grid-template-columns:1fr;gap:24px}
+  .screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line){grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  .screen-lab .title-outlook{padding:18px 14px}
+  .screen-lab .title-outlook-row{grid-template-columns:22px 32px minmax(0,1fr) auto;gap:10px;padding:0 14px 0 10px;min-height:56px}
+  .screen-lab .title-outlook-row b{font-size:24px}
+  .screen-lab .rv-lab-view .panel-head{padding:18px 18px 0}.screen-lab .rv-lab-view .panel-body{padding:14px 18px 20px}
+  .screen-lab .championship-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .screen-lab .title-card strong{font-size:30px}
+  .screen-lab .bar-row{grid-template-columns:minmax(90px,38%) 1fr 50px;gap:10px}
+  .screen-lab .rv-lab-view .controls select{min-width:0;width:100%}
+  .screen-lab .rv-lab-view .controls label{flex:1 1 140px}
+  .screen-lab .scenario-grid{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.screen-lab .title-card,.screen-lab .title-card:hover{transition:none;transform:none}}
+
+/* Refinements after first review */
+.screen-lab .rv-lab-view .panel-head{height:auto;min-height:0;border:0;margin:0;padding:22px 26px 0}
+.screen-lab .rv-lab-view .panel-head::after,.screen-lab .rv-lab-view .panel-head::before{display:none}
+.screen-lab .rv-lab-view .panel-head+.panel-body{padding-top:14px}
+.screen-lab .rv-lab-view .upgrade-controls{border:0;padding:0}
+.screen-lab .rv-lab-view td.rv-pct,.screen-lab .rv-lab-view tr.is-mine td.rv-pct{background:inherit}
+.screen-lab .rv-lab-view td.rv-pct::after{content:"";position:absolute;left:14px;bottom:7px;height:3px;border-radius:3px;width:calc((100% - 28px)*var(--p));background:rgba(142,212,255,.55);max-width:calc(100% - 28px)}
+.screen-lab .rv-lab-view tr.is-mine td{background:rgba(142,212,255,.09)}
+.screen-lab .rv-lab-view tr.is-mine td.rv-pct::after{background:var(--rv-ice)}
+.screen-lab .rv-lab-view td.rv-pct{padding-bottom:18px}
+.screen-lab .scenario-game{justify-content:flex-start}
+.screen-lab .toggle-row button{white-space:normal;line-height:1.15;font-size:12.5px;padding:6px 8px;overflow-wrap:anywhere}
+.screen-lab .scenario-game details summary::marker{color:var(--rv-ink-3)}
+.screen-lab .rv-lab-view td.rv-pct{background:rgba(255,255,255,.03)}
+.screen-lab .rv-lab-view tr.is-mine td.rv-pct{background:rgba(142,212,255,.09)}
+.screen-lab .upgrade-controls,.screen-lab .upgrade-controls::before{border:0!important;box-shadow:none!important}
+.screen-lab .scenario-game{min-height:0;gap:10px}
+.screen-lab .scenario-game details{margin:0}
+.screen-lab .rv-lab-view>.panel>.panel-body:has(>.match-line){padding-top:6px}
+.screen-lab .rv-lab-view>.panel>.panel-body>h3{padding:2px 0 0 2px}
+.screen-lab #section-lab-2 table{min-width:0;width:100%;table-layout:auto}
+.screen-lab #section-lab-2 th,.screen-lab #section-lab-2 td{padding-left:10px;padding-right:10px}
+.screen-lab #section-lab-2 th{letter-spacing:.05em}
+.screen-lab #section-lab-2 .table-wrap{padding:6px 14px 18px}
+.screen-lab .scenario-game>strong{margin:0}
+.screen-lab .scenario-game .toggle-row{margin:0}
+.screen-lab .rv-lab-view section.panel>.panel-head>h2{font-size:22px!important;line-height:1.15!important}
+@media(max-width:700px){.screen-lab .rv-lab-view section.panel>.panel-head>h2{font-size:20px!important}.screen-lab .rv-lab-view>.panel,.screen-lab .rv-lab-view .split>.panel{border-radius:20px}}
+@media(max-width:700px){
+  .screen-lab .rv-lab-view .panel-head{padding:18px 16px 0}
+  .screen-lab .rv-lab-view .panel-head+.panel-body,.screen-lab .rv-lab-view .panel-body{padding-left:16px;padding-right:16px}
+  .screen-lab .rv-lab-view .note{padding:14px 16px}
+}
+.screen-lab .championship-section .section-title h2{color:var(--rv-ink-0)}

@@ -111,3 +111,13 @@ test('Trades hero summarises the ledger', () => {
   assert.match(tradeHeroHtml(s, 1, (x) => x), /Team 1/);
   assert.equal(tradeSummary([], String).topCount, 0);
 });
+
+import { pctValue, ownerName } from '../dist/rv-playoffs.js';
+test('Playoffs helpers read percentages and the owner name', () => {
+  assert.equal(pctValue('25.5%'), 25.5);
+  assert.equal(pctValue('44.5% final'), 44.5);
+  assert.equal(pctValue('8.9–5.1'), null);
+  assert.equal(pctValue('140%'), 100);
+  assert.equal(ownerName("ultimatetds's odds, every scenario"), 'ultimatetds');
+  assert.equal(ownerName('nothing'), '');
+});
