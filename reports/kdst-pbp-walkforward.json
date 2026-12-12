@@ -1,0 +1,249 @@
+{
+  "version": "pbp-learned-ridge-v1",
+  "source": "nflverse PBP aggregates + PBP sack/interception outcomes; Sleeper labels only used for V1 comparator",
+  "generatedAt": "2026-12-12T02:47:42.204Z",
+  "dataset": {
+    "seasons": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "teamGames": 5666,
+    "coverage": {
+      "rows": 470006,
+      "playRows": 358266,
+      "drives": 62856,
+      "dropbacks": 216269,
+      "playsWithEPA": 358264,
+      "weatherDescriptions": 457228,
+      "linesPresentNoCutoff": 470006,
+      "teamGames": 5666,
+      "scheduleCoverage": 5666,
+      "labelCoverage": 2562,
+      "weather": "Observed historical conditions only; not archived forecasts and excluded",
+      "markets": "Historical schedule lines have no reliable quote timestamp/cutoff; excluded from predictive comparisons"
+    }
+  },
+  "methodology": {
+    "features": [
+      "intercept",
+      "opponent prior mean dropbacks",
+      "expected dropbacks × team prior defensive sack/interception rate",
+      "expected dropbacks × opponent prior offense sack/interception rate"
+    ],
+    "fit": "standardized ridge regression (lambda 1), refit independently inside each chronological fold; intercept unpenalized; nonnegative output floor",
+    "baselines": [
+      "existing V1 model on same test rows",
+      "expanding historical mean on same test rows"
+    ]
+  },
+  "limitations": [
+    "2025–2026 were previously examined during V1 development; metrics are diagnostic, not untouched holdout evidence.",
+    "Market lines have no verified historical capture cutoff and were excluded.",
+    "PBP weather descriptions are not archived pregame forecasts and were excluded.",
+    "Injury, active-status and depth-chart data are not point-in-time complete, so excluded.",
+    "This is a D/ST stat-component research challenger, not a complete fantasy projection or promoted replacement. Individual kicker model and shared drive simulation remain future work."
+  ],
+  "cohorts": [
+    {
+      "season": 2023,
+      "method": "chronological season folds; learned ridge coefficients fit only to earlier team-games; within-season features exclude the target week",
+      "byMetric": {
+        "def_sacks": {
+          "trainingN": 3614,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 1.4553548535384278,
+            "rmse": 1.819164223589539,
+            "bias": -0.19083315743593796
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 1.4738912931408732,
+            "rmse": 1.8494342983960634,
+            "bias": -0.20566291784241328
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 1.4747446839404992,
+            "rmse": 1.8474850755676953,
+            "bias": -0.24769892872124194
+          }
+        },
+        "def_interceptions": {
+          "trainingN": 3614,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 0.7249750737638788,
+            "rmse": 0.9042980935288464,
+            "bias": 0.020790068318685375
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 0.7280632732797913,
+            "rmse": 0.9037415331318295,
+            "bias": -0.019223464293466153
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 0.7255090187473782,
+            "rmse": 0.9036215457780324,
+            "bias": 0.012356409925462275
+          }
+        }
+      }
+    },
+    {
+      "season": 2024,
+      "method": "chronological season folds; learned ridge coefficients fit only to earlier team-games; within-season features exclude the target week",
+      "byMetric": {
+        "def_sacks": {
+          "trainingN": 4158,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 1.41122919118869,
+            "rmse": 1.7589548135511914,
+            "bias": 0.03363301124485372
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 1.4159418670783221,
+            "rmse": 1.7696047796847434,
+            "bias": 0.08271144783880406
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 1.4156429875052674,
+            "rmse": 1.7775875105793597,
+            "bias": -0.0390688614347884
+          }
+        },
+        "def_interceptions": {
+          "trainingN": 4158,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 0.7281766930736769,
+            "rmse": 0.8803489815615712,
+            "bias": 0.09879576189985967
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 0.7297943918589533,
+            "rmse": 0.883548909120029,
+            "bias": 0.07339662211569725
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 0.7290704408254952,
+            "rmse": 0.8808374717160513,
+            "bias": 0.08979625859890386
+          }
+        }
+      }
+    },
+    {
+      "season": 2025,
+      "method": "chronological season folds; learned ridge coefficients fit only to earlier team-games; within-season features exclude the target week",
+      "byMetric": {
+        "def_sacks": {
+          "trainingN": 4702,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 1.4540806445987635,
+            "rmse": 1.7916867881961664,
+            "bias": 0.08257388975153473
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 1.4425889796102491,
+            "rmse": 1.8144330114361926,
+            "bias": 0.001445777697582012
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 1.4372204204875847,
+            "rmse": 1.781402759727556,
+            "bias": 0.015053026914187901
+          }
+        },
+        "def_interceptions": {
+          "trainingN": 4702,
+          "learnedPbp": {
+            "n": 544,
+            "mae": 0.6949716545374108,
+            "rmse": 0.8422090943209503,
+            "bias": 0.10049988693731292
+          },
+          "v1FantasyStatComponent": {
+            "n": 544,
+            "mae": 0.6973091844099599,
+            "rmse": 0.8432682719100144,
+            "bias": 0.05993492872609191
+          },
+          "expandingMean": {
+            "n": 544,
+            "mae": 0.6956217848356072,
+            "rmse": 0.8414774392611027,
+            "bias": 0.09234511295012397
+          }
+        }
+      }
+    },
+    {
+      "season": 2026,
+      "method": "chronological season folds; learned ridge coefficients fit only to earlier team-games; within-season features exclude the target week",
+      "byMetric": {
+        "def_sacks": {
+          "trainingN": 5246,
+          "learnedPbp": {
+            "n": 388,
+            "mae": 1.391227379557639,
+            "rmse": 1.7217335199025208,
+            "bias": 0.03780867188635686
+          },
+          "v1FantasyStatComponent": {
+            "n": 388,
+            "mae": 1.3946520025796898,
+            "rmse": 1.7224275879456323,
+            "bias": 0.01725073265110627
+          },
+          "expandingMean": {
+            "n": 388,
+            "mae": 1.3987735513686443,
+            "rmse": 1.733330453402806,
+            "bias": -0.025328830430145055
+          }
+        },
+        "def_interceptions": {
+          "trainingN": 5246,
+          "learnedPbp": {
+            "n": 388,
+            "mae": 0.6844107467639083,
+            "rmse": 0.8390505377962187,
+            "bias": 0.03193895232150826
+          },
+          "v1FantasyStatComponent": {
+            "n": 388,
+            "mae": 0.6859690792780658,
+            "rmse": 0.8384067987379632,
+            "bias": -0.022718289722019364
+          },
+          "expandingMean": {
+            "n": 388,
+            "mae": 0.6826576374212341,
+            "rmse": 0.8372852375658993,
+            "bias": 0.026201935284765426
+          }
+        }
+      }
+    }
+  ]
+}
