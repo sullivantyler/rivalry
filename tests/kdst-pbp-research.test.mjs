@@ -9,6 +9,7 @@ const kicker=JSON.parse(await readFile('reports/kdst-kicker-walkforward.json','u
 const marketWeather=JSON.parse(await readFile('reports/kdst-market-weather-walkforward.json','utf8'));
 const kickerWeather=JSON.parse(await readFile('reports/kdst-kicker-weather-walkforward.json','utf8'));
 const fourthDown=JSON.parse(await readFile('reports/kdst-fourth-down-walkforward.json','utf8'));
+const opportunity=JSON.parse(await readFile('reports/kdst-opportunity-components-walkforward.json','utf8'));
 
 test('PBP feature artifact joins schedules without treating historical context as pregame evidence',()=>{
  assert.equal(data.coverage.teamGames,5666);
@@ -95,4 +96,36 @@ test('drive and kicker challengers report chronological samples and honest cover
  assert.ok(kicker.coverage.uniqueVerifiedKickers>50);
  assert.equal(kicker.cohorts[0].overall.distanceOnly.n,kicker.cohorts[0].overall.empiricalBayes.n);
  assert.match(kicker.limitations[0],/does not predict/);
+});
+
+test('kicker opportunity components are separate, chronological targets with eligibility-aware samples',()=>{
+ assert.equal(opportunity.version,'kdst-opportunity-components-v1');
+ assert.deepEqual(opportunity.targets,['scoringRangeEntry','scoringRangeStall','touchdownDrive','fieldGoalAttempt','conditionalAttemptDistance']);
+ assert.match(opportunity.evaluation,/prior weeks only/);
+ assert.match(opportunity.limitations[0],/not a joint drive simulator/);
+ for(const row of data.games){
+  const reach=row.fieldPositionReach?.opponent40;
+  assert.equal(row.scoringRangeOutcomes?.entry40,reach);
+  const scoring=row.scoringRangeOutcomes;
+  if(scoring)assert.ok(scoring.touchdown+scoring.fieldGoal+scoring.stalled<=scoring.entry40);
+ }
+ for(const target of opportunity.targets){
+  const folds=opportunity.results[target].folds;
+  assert.deepEqual(folds.map(f=>f.season),[2023,2024,2025,2026]);
+  for(const fold of folds){
+   const methods=fold.metrics;
+   if(target==='conditionalAttemptDistance'){
+    assert.ok(methods.ridge.n>0&&methods.expandingMean.n===methods.ridge.n);
+    assert.equal(methods.poisson.n,0);
+   }else{
+    assert.ok(methods.ridge.n>0);
+    assert.equal(methods.ridge.n,methods.poisson.n);
+    assert.equal(methods.ridge.n,methods.expandingMean.n);
+   }
+   for(const key of ['ridge','expandingMean']){
+    assert.ok(Number.isFinite(methods[key].mae));
+    assert.ok(Number.isFinite(methods[key].rmse));
+   }
+  }
+ }
 });

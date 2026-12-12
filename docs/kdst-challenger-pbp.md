@@ -63,3 +63,17 @@ The free nflverse source documentation calls `spread_line` and `total_line` clos
 ## Defensive sack and interception factor ablation
 
 The D/ST challenger now compares its prior dropback/sack-rate ridge baseline with an opponent-adjusted variant that adds opponent pass EPA, interception tendency, and aggregate prior quarterback sack/interception rates. Across the same 2,020 held-out team-games, the richer model lowered sack-count MAE from **1.431** to **1.427** and RMSE from **1.777** to **1.773**. The absolute change is small. Interception MAE moved from **0.7100** to **0.7114** and RMSE was essentially flat (**0.8690** to **0.8689**), so the added factors did not improve interceptions. It is not a reliable general improvement and remains research-only. The data does not identify a point-in-time starting QB for each matchup, and it lacks archived game-script forecasts; opponent team QB rates are a proxy and closing spreads remain excluded.
+
+## Separate scoring-opportunity component challenger
+
+`node scripts/evaluate-kdst-opportunity-components.mjs` evaluates five distinct outcomes using weekly expanding historical features: scoring-range entries (opponent 40), non-TD/non-FG drive endings after such an entry, touchdown drives, field-goal attempts, and mean kick distance conditional on a kick. Ridge and Poisson count models are compared with an expanding mean over the same chronological 2023–2026 cases. The four team-game count targets each have **2,020** held-out rows; conditional kick distance has **1,794** eligible team-games with attempts. It is not a linked drive simulator: predicted component counts are not summed into a kicker or D/ST fantasy score, and conditional attempt distance says nothing about whether a kicker is active.
+
+| Target | Ridge MAE / RMSE | Poisson MAE / RMSE | Expanding-mean MAE / RMSE |
+|---|---:|---:|---:|
+| Scoring-range entries | 1.2195 / 1.5374 | 1.2194 / 1.5374 | 1.2224 / 1.5380 |
+| Non-TD/non-FG range-drive endings | 1.3585 / 1.6548 | 1.3584 / 1.6542 | 1.3828 / 1.6811 |
+| Touchdown drives from range | 1.1475 / 1.4200 | 1.1477 / 1.4201 | 1.1687 / 1.4353 |
+| Field-goal attempts | 1.0056 / 1.3090 | 1.0060 / 1.3091 | 1.0060 / 1.3098 |
+| Attempt distance, conditional on kick | 6.6937 / 8.2839 | n/a | 6.7304 / 8.3273 |
+
+The apparent improvement over expanding means is small for range entries and FG attempts, and modest for drive-ending and TD counts; ridge and Poisson are essentially tied. Conditional attempt distance is also only modestly better. These are exploratory retrospective component metrics, not validated fantasy projections or promotion evidence. Ridge/Poisson output is evaluated per component; the architecture still needs a coherent sequence model that predicts possession/drive states, decisions, attempts and fantasy scoring jointly. No game-script market, archived forecast weather, or game-day kicker availability is used. The report records each target's exact fold metrics and test counts in `reports/kdst-opportunity-components-walkforward.json`.

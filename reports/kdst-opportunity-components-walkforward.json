@@ -1,0 +1,519 @@
+{
+  "version": "kdst-opportunity-components-v1",
+  "source": "nflverse PBP drive and kicking attempt records",
+  "evaluation": "Chronological rolling-origin NFL-week tests for seasons 2023–2026. Every feature uses prior weeks only; 2025–2026 are diagnostic and previously reviewed, not untouched holdouts.",
+  "features": [
+    "prior offense drives",
+    "scoring-range entries and stall rate",
+    "touchdown-drive rate",
+    "field-goal-attempt rate",
+    "opponent offense drive and scoring rates",
+    "historical team kick distance"
+  ],
+  "targets": [
+    "scoringRangeEntry",
+    "scoringRangeStall",
+    "touchdownDrive",
+    "fieldGoalAttempt",
+    "conditionalAttemptDistance"
+  ],
+  "methods": [
+    "nonnegative standardized ridge regression",
+    "Poisson regression for count targets",
+    "expanding mean on the same eligible cases"
+  ],
+  "limitations": [
+    "The targets are independent team-game components, not a joint drive simulator; their predictions do not automatically form a coherent fantasy-point projection.",
+    "Stall classification is based on PBP drive end text and a drive entering the opponent 40; only identified touchdown or field-goal outcomes are treated as scoring decisions.",
+    "Kick distance is conditional on an attempt and does not predict active kicker identity.",
+    "No point-in-time market or pregame weather feature was available for these historical tests.",
+    "No candidate is promoted."
+  ],
+  "results": {
+    "scoringRangeEntry": {
+      "description": "Team-game count target; every component is modeled separately.",
+      "folds": [
+        {
+          "season": 2023,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.2792151216367234,
+              "rmse": 1.6214137686367307,
+              "bias": 0.12103002305467739
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.279098358803612,
+              "rmse": 1.621361802140327,
+              "bias": 0.12084962897330076
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.2834480161842878,
+              "rmse": 1.624612593403088,
+              "bias": 0.14071943603413903
+            }
+          }
+        },
+        {
+          "season": 2024,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.201758122531822,
+              "rmse": 1.495738844753607,
+              "bias": 0.13718201778485134
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.2017156897668646,
+              "rmse": 1.495712409930242,
+              "bias": 0.1370820341640509
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.202416238010645,
+              "rmse": 1.4964150531483842,
+              "bias": 0.15539709606863378
+            }
+          }
+        },
+        {
+          "season": 2025,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.1661864066300507,
+              "rmse": 1.4798953125760133,
+              "bias": 0.21763922633412236
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.16621212533703,
+              "rmse": 1.4798922051162173,
+              "bias": 0.21765816180656644
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.1741344121491628,
+              "rmse": 1.4826841921191685,
+              "bias": 0.2385907571463246
+            }
+          }
+        },
+        {
+          "season": 2026,
+          "metrics": {
+            "ridge": {
+              "n": 388,
+              "mae": 1.2352879917507378,
+              "rmse": 1.5532165516188794,
+              "bias": 0.039394531046779445
+            },
+            "poisson": {
+              "n": 388,
+              "mae": 1.235245314271716,
+              "rmse": 1.5531382514093284,
+              "bias": 0.03924742739808916
+            },
+            "expandingMean": {
+              "n": 388,
+              "mae": 1.232347321102659,
+              "rmse": 1.5469026534568855,
+              "bias": 0.040358534728033406
+            }
+          }
+        }
+      ]
+    },
+    "scoringRangeStall": {
+      "description": "Team-game count target; every component is modeled separately.",
+      "folds": [
+        {
+          "season": 2023,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.354471741407069,
+              "rmse": 1.6679877405492365,
+              "bias": -0.08392859648263476
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.3545695623855856,
+              "rmse": 1.6678639119217706,
+              "bias": -0.08961003796820251
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.3870447395867702,
+              "rmse": 1.7002595959273896,
+              "bias": -0.047199667597660554
+            }
+          }
+        },
+        {
+          "season": 2024,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.384997283467046,
+              "rmse": 1.6987959073940004,
+              "bias": 0.23522840662095412
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.384830570770963,
+              "rmse": 1.6975336410921842,
+              "bias": 0.23005523455498542
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.4222828955423816,
+              "rmse": 1.733549703900212,
+              "bias": 0.26841165884857165
+            }
+          }
+        },
+        {
+          "season": 2025,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.380668037232812,
+              "rmse": 1.6614307783324034,
+              "bias": 0.24818019372228253
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.3799749483628816,
+              "rmse": 1.6605207128181887,
+              "bias": 0.24439635765247764
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.4002836015280928,
+              "rmse": 1.6898943121542942,
+              "bias": 0.29743837321389827
+            }
+          }
+        },
+        {
+          "season": 2026,
+          "metrics": {
+            "ridge": {
+              "n": 388,
+              "mae": 1.295807613669065,
+              "rmse": 1.56164901986856,
+              "bias": 0.10489616645674668
+            },
+            "poisson": {
+              "n": 388,
+              "mae": 1.2963466185959547,
+              "rmse": 1.5617389688152588,
+              "bias": 0.10123439736706348
+            },
+            "expandingMean": {
+              "n": 388,
+              "mae": 1.2971638456086712,
+              "rmse": 1.5629802954201562,
+              "bias": 0.17274814380362277
+            }
+          }
+        }
+      ]
+    },
+    "touchdownDrive": {
+      "description": "Team-game count target; every component is modeled separately.",
+      "folds": [
+        {
+          "season": 2023,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.1343615188297036,
+              "rmse": 1.4201221225971727,
+              "bias": 0.2122881721929344
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.1341274504350578,
+              "rmse": 1.4199016626981327,
+              "bias": 0.20615364641713957
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.1605083164005425,
+              "rmse": 1.4443892924208885,
+              "bias": 0.1988235021947433
+            }
+          }
+        },
+        {
+          "season": 2024,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.1365196822100456,
+              "rmse": 1.4173734030849179,
+              "bias": -0.0036509684252865457
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.1376010049309797,
+              "rmse": 1.4183104181152093,
+              "bias": -0.009084159201662122
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.157316484003048,
+              "rmse": 1.4270558777660964,
+              "bias": -0.011768793708558593
+            }
+          }
+        },
+        {
+          "season": 2025,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.1530592533812902,
+              "rmse": 1.4181938923298623,
+              "bias": 0.004962848514510871
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.1530461618155559,
+              "rmse": 1.4185030854051113,
+              "bias": 0.0004896258944090028
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.1739156600211882,
+              "rmse": 1.4307723416623186,
+              "bias": -0.014373049104939035
+            }
+          }
+        },
+        {
+          "season": 2026,
+          "metrics": {
+            "ridge": {
+              "n": 388,
+              "mae": 1.1735181343545986,
+              "rmse": 1.426166032167624,
+              "bias": 0.042596667487407515
+            },
+            "poisson": {
+              "n": 388,
+              "mae": 1.1731712124783065,
+              "rmse": 1.425314020289121,
+              "bias": 0.038070762667466965
+            },
+            "expandingMean": {
+              "n": 388,
+              "mae": 1.1889426020441087,
+              "rmse": 1.4404545862279987,
+              "bias": 0.009704813110866531
+            }
+          }
+        }
+      ]
+    },
+    "fieldGoalAttempt": {
+      "description": "Team-game count target; every component is modeled separately.",
+      "folds": [
+        {
+          "season": 2023,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 1.0380067443757302,
+              "rmse": 1.3042934925849772,
+              "bias": -0.017696969985451377
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.0383728048112322,
+              "rmse": 1.3044502294649867,
+              "bias": -0.019475015844105197
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.0387398612680814,
+              "rmse": 1.3041066771023144,
+              "bias": -0.020057329321908075
+            }
+          }
+        },
+        {
+          "season": 2024,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 0.9998762026041921,
+              "rmse": 1.3243909236410578,
+              "bias": -0.10854289954009982
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 1.0003253728492512,
+              "rmse": 1.324650086000993,
+              "bias": -0.10998561487344338
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 1.005145842131775,
+              "rmse": 1.3280489680070207,
+              "bias": -0.11454799033826024
+            }
+          }
+        },
+        {
+          "season": 2025,
+          "metrics": {
+            "ridge": {
+              "n": 544,
+              "mae": 0.9850079756814587,
+              "rmse": 1.3242421727364826,
+              "bias": -0.04703789859918229
+            },
+            "poisson": {
+              "n": 544,
+              "mae": 0.9853234863764607,
+              "rmse": 1.3241948543231676,
+              "bias": -0.04820898179374766
+            },
+            "expandingMean": {
+              "n": 544,
+              "mae": 0.9824039443331136,
+              "rmse": 1.325607935861274,
+              "bias": -0.05622105380613799
+            }
+          }
+        },
+        {
+          "season": 2026,
+          "metrics": {
+            "ridge": {
+              "n": 388,
+              "mae": 0.9971523475576107,
+              "rmse": 1.2716840427672833,
+              "bias": -0.12081425915884282
+            },
+            "poisson": {
+              "n": 388,
+              "mae": 0.9975919810038373,
+              "rmse": 1.2719327020708513,
+              "bias": -0.12182969183539397
+            },
+            "expandingMean": {
+              "n": 388,
+              "mae": 0.9942796428731091,
+              "rmse": 1.2692225558646941,
+              "bias": -0.15779036069920332
+            }
+          }
+        }
+      ]
+    },
+    "conditionalAttemptDistance": {
+      "description": "Mean actual field-goal distance conditional on one or more attempts; no-attempt games excluded.",
+      "folds": [
+        {
+          "season": 2023,
+          "metrics": {
+            "ridge": {
+              "n": 474,
+              "mae": 6.571031920924554,
+              "rmse": 8.132567212035443,
+              "bias": -0.3963975004325387
+            },
+            "poisson": {
+              "n": 0,
+              "mae": null,
+              "rmse": 0,
+              "bias": null
+            },
+            "expandingMean": {
+              "n": 474,
+              "mae": 6.580418244008443,
+              "rmse": 8.138249899373445,
+              "bias": -0.5280096510048444
+            }
+          }
+        },
+        {
+          "season": 2024,
+          "metrics": {
+            "ridge": {
+              "n": 487,
+              "mae": 6.913584930193249,
+              "rmse": 8.386977134763598,
+              "bias": -1.2393899206585544
+            },
+            "poisson": {
+              "n": 0,
+              "mae": null,
+              "rmse": 0,
+              "bias": null
+            },
+            "expandingMean": {
+              "n": 487,
+              "mae": 6.91619200674227,
+              "rmse": 8.402868418406841,
+              "bias": -1.3900769193465952
+            }
+          }
+        },
+        {
+          "season": 2025,
+          "metrics": {
+            "ridge": {
+              "n": 479,
+              "mae": 6.424691258570315,
+              "rmse": 8.073892770826236,
+              "bias": -1.3172079990499705
+            },
+            "poisson": {
+              "n": 0,
+              "mae": null,
+              "rmse": 0,
+              "bias": null
+            },
+            "expandingMean": {
+              "n": 479,
+              "mae": 6.487106564874965,
+              "rmse": 8.143252540248033,
+              "bias": -1.6000424173988301
+            }
+          }
+        },
+        {
+          "season": 2026,
+          "metrics": {
+            "ridge": {
+              "n": 354,
+              "mae": 6.919392683070057,
+              "rmse": 8.61573129056927,
+              "bias": -1.2704933129897809
+            },
+            "poisson": {
+              "n": 0,
+              "mae": null,
+              "rmse": 0,
+              "bias": null
+            },
+            "expandingMean": {
+              "n": 354,
+              "mae": 7.0050405827382285,
+              "rmse": 8.710734896363673,
+              "bias": -1.8262758797431387
+            }
+          }
+        }
+      ]
+    }
+  }
+}
