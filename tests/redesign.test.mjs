@@ -4,13 +4,13 @@ import {readFileSync,existsSync} from 'node:fs';
 
 const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
 const read=f=>readFileSync(new URL('../dist/'+f,import.meta.url),'utf8');
-const base=read('rv-v3-base.css'),shell=read('rv-v3-shell.css'),pages=read('rv-v3-pages.css'),polish=read('rv-v3-polish.css');
-const v3=base+shell+pages+polish;
+const base=read('rv-v3-base.css'),shell=read('rv-v3-shell.css'),pages=read('rv-v3-pages.css'),polish=read('rv-v3-polish.css'),entry=read('rv-v3-entry.css');
+const v3=base+shell+pages+polish+entry;
 const sheets=[...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"/g)].map(m=>m[1]);
 
 test('every linked stylesheet exists and the v3 layers load last, in order',()=>{
   for(const s of sheets)assert.ok(existsSync(new URL('../dist/'+s,import.meta.url)),`${s} is linked but missing`);
-  assert.deepEqual(sheets.slice(-4),['rv-v3-base.css','rv-v3-shell.css','rv-v3-pages.css','rv-v3-polish.css']);
+  assert.deepEqual(sheets.slice(-5),['rv-v3-base.css','rv-v3-shell.css','rv-v3-pages.css','rv-v3-polish.css','rv-v3-entry.css']);
 });
 test('the retired v2 layer and glass scripts are gone',()=>{
   assert.ok(!sheets.includes('rv-v2.css'));
