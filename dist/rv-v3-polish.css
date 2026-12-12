@@ -59,3 +59,9 @@
 .premium-app .screen .controls>button:not(.primary):hover{background:#242428}
 .premium-app .rv-lh{margin-top:var(--v3-s2)}
 .premium-app .screen .panel>:is(h2,h3):first-child,.premium-app .screen .panel>header{padding:var(--v3-s3) var(--v3-s3) var(--v3-s1)}
+
+/* radio-driven segmented controls (D/ST & kicker, filters) use the same white capsule */
+.premium-app .rv-seg input:checked+span,.premium-app .market-filter input:checked+span{background:var(--v3-sel);color:var(--v3-sel-ink);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.premium-app .rv-seg label span,.premium-app .market-filter label span{border-radius:999px;color:var(--rv-ink-1);font-weight:600}
+.premium-section-nav button[aria-current],.premium-section-nav button[aria-current=page],.rv-lab-tabs button[aria-selected=true],.rv-lab-tabs button[aria-pressed=true]{background:var(--v3-sel)!important;color:var(--v3-sel-ink)!important;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.premium-section-nav,.rv-lab-tabs{background:var(--rv-bg-3);border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
