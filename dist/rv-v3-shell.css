@@ -1,0 +1,44 @@
+/* RIVALRY v3 · stage 2 of 4 · shell: sidebar, top bar, week control, search. Restore point: tag v3-2-shell. */
+
+/* ---- sidebar: flat, docked, quiet ---- */
+@media(min-width:701px){.premium-app{grid-template-columns:248px minmax(0,1fr)}}
+@media(min-width:701px) and (max-width:1050px){.premium-app{grid-template-columns:76px minmax(0,1fr)}}
+.premium-sidebar{background:#000;border-right:1px solid var(--rv-line);box-shadow:none;padding:28px 12px 16px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.premium-logo{padding:2px 12px 28px;letter-spacing:.2em;font:700 .8125rem/1 var(--rv-f-ui);color:var(--rv-ink-0)}
+.premium-logo-mark{border-radius:8px;background:var(--rv-ice);color:#fff;box-shadow:none}
+.premium-nav-group{margin:0 0 24px;gap:2px}
+.premium-nav-group>span{font:600 .6875rem/1 var(--rv-f-ui);letter-spacing:.09em;color:var(--rv-ink-3);margin:0 12px 8px;text-transform:uppercase}
+.premium-app .premium-nav-group button{min-height:38px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:var(--rv-ink-1);font:500 .875rem/1.2 var(--rv-f-ui);letter-spacing:-.01em;box-shadow:none;gap:12px}
+.premium-app .premium-nav-group button svg{opacity:.75}
+.premium-app .premium-nav-group button:hover{background:var(--v3-hover);color:var(--rv-ink-0)}
+.premium-app .premium-nav-group button[aria-current],.premium-app .premium-nav-group button[aria-current=page]{background:var(--rv-bg-3);color:var(--rv-ink-0);font-weight:600;box-shadow:none}
+.premium-nav-group button[aria-current] svg,.premium-nav-group button[aria-current=page] svg{color:var(--rv-ice);opacity:1}
+.premium-sidebar-team{border:0;background:var(--rv-bg-2);border-radius:14px;box-shadow:none;padding:10px 12px}
+.premium-sidebar-team:hover{background:var(--rv-bg-3)}
+.premium-sidebar-team strong{font-weight:600;letter-spacing:-.01em}
+.premium-sidebar-team small{color:var(--rv-ink-2)}
+
+/* ---- top bar: a translucent bar, the one place blur is used ---- */
+.premium-topbar{height:68px;padding:0 var(--v3-s4);background:rgba(0,0,0,.72);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);border:0;border-bottom:1px solid var(--rv-line);box-shadow:none}
+.premium-app .premium-search{min-height:40px;border:0;background:var(--rv-bg-3);border-radius:999px;box-shadow:none;color:var(--rv-ink-2);font-size:.875rem}
+.premium-app .premium-search:hover{background:#222226}
+.premium-app .premium-search kbd{background:transparent;border:1px solid var(--rv-line-2);color:var(--rv-ink-2);border-radius:6px}
+.premium-app .premium-top-actions button{border:0;background:var(--rv-bg-3);box-shadow:none;min-width:40px;min-height:40px;border-radius:50%}
+.premium-app .premium-top-actions button:hover{background:#222226}
+
+/* ---- week control: a segmented capsule, white thumb ---- */
+.premium-context .premium-week-group{padding:3px;border:0;border-radius:999px;background:var(--rv-bg-3);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.premium-context .premium-week-glass{border:0;background:transparent;box-shadow:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.premium-context .premium-week-group button,.premium-context .premium-week-glass button{background:transparent;border:0;box-shadow:none;color:var(--rv-ink-1);font-weight:600}
+.premium-context .premium-week-group .rv-wk-thumb{background:var(--v3-sel);box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .34s var(--v3-ease)}
+.premium-context .premium-week-group .rv-wk button{color:var(--rv-ink-1)}
+.premium-context .premium-week-group .rv-wk button[aria-pressed=true]{color:var(--v3-sel-ink)}
+.premium-context .premium-week-glass:hover{box-shadow:none}
+.premium-context .premium-season{color:var(--rv-ink-2)}
+.premium-section-nav{border-color:var(--rv-line);background:transparent}
+
+/* ---- workspace rhythm ---- */
+.premium-app .screen{padding:var(--v3-s3) 40px var(--v3-s6);max-width:1560px}
+.premium-app .screen>*+*{margin-top:0}
+.premium-app main footer{margin-top:var(--v3-s6);padding-top:var(--v3-s3);border-top:1px solid var(--rv-line);color:var(--rv-ink-2);font-size:.75rem}
+.premium-app main footer a,.premium-app main footer button{color:var(--rv-ice)}

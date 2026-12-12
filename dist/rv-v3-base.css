@@ -1,0 +1,64 @@
+/* RIVALRY v3 · stage 1 of 4 · tokens, type, rhythm. Restore point: tag v3-1-base.
+   Direction "Azure": true-black canvas, neutral greys, one blue, white as the selected state.
+   PROTECTED: player cards, NFL slate cards and D/ST & kicker cards keep their original tokens
+   (restored in the card-scope block) and are never restyled by v3. */
+
+/* ---- 1. tokens, scoped to the app shell ---- */
+.premium-app,dialog.rv-v3-skin{
+  --rv-bg-0:#000;--rv-bg-1:#08080a;--rv-bg-2:#111113;--rv-bg-3:#1a1a1d;
+  --rv-ink-0:#f5f5f7;--rv-ink-1:#c7c7cc;--rv-ink-2:#98989f;--rv-ink-3:#76767c;
+  --rv-line:rgba(255,255,255,.08);--rv-line-2:rgba(255,255,255,.15);
+  --rv-ice:#0a84ff;--rv-good:#30d158;--rv-warn:#ffd60a;--rv-bad:#ff453a;
+  --rv-f-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Geist",system-ui,sans-serif;
+  --rv-f-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Geist",system-ui,sans-serif;
+  --v3-lead:#64d2ff;            /* the one big figure per page */
+  --v3-plane:#0c0c0e;           /* grouped surface */
+  --v3-raise:#161618;           /* controls, hover */
+  --v3-hover:rgba(255,255,255,.045);
+  --v3-sel:#f5f5f7;--v3-sel-ink:#000;  /* selected state: white capsule */
+  --v3-r-lg:24px;--v3-r-md:18px;--v3-r-sm:12px;
+  --v3-s1:8px;--v3-s2:16px;--v3-s3:24px;--v3-s4:32px;--v3-s5:48px;--v3-s6:72px;
+  --v3-ease:cubic-bezier(.2,.8,.2,1);
+  --v3-title:clamp(2.75rem,6vw,4.75rem);
+}
+/* card scope: original values, so protected cards cannot change */
+.premium-app .rv-pc,.premium-app .rv-player-card,.premium-app .rv-market-card,
+.premium-app .rv-pc *,.premium-app .rv-market-card *{
+  --rv-bg-0:#06080d;--rv-bg-1:#0a0e15;--rv-bg-2:#10161f;--rv-bg-3:#18202c;
+  --rv-ink-0:#f3f6fb;--rv-ink-1:#b4bfd0;--rv-ink-2:#7b879a;--rv-ink-3:#4d586a;
+  --rv-line:rgba(190,215,255,.09);--rv-line-2:rgba(190,215,255,.16);
+  --rv-ice:#8ed4ff;--rv-good:#7fe3b4;--rv-warn:#f3c673;--rv-bad:#ff8f8f;
+  --rv-f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --rv-f-ui:"Geist",-apple-system,"SF Pro Text",system-ui,sans-serif;
+}
+
+/* ---- 2. canvas ---- */
+html{scrollbar-width:none;color-scheme:dark}
+html::-webkit-scrollbar{display:none;width:0;height:0}
+.premium-app *,dialog,dialog *{scrollbar-width:none!important;-ms-overflow-style:none}
+.premium-app *::-webkit-scrollbar,dialog::-webkit-scrollbar,dialog *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+body{background:#000;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}
+.premium-app{background:#000;font-family:var(--rv-f-ui);font-feature-settings:"ss01","cv11";isolation:isolate}
+.premium-app button,.premium-app [role=button],.premium-app select,.premium-app summary,.premium-app a{touch-action:manipulation}
+.premium-app :where(button,a,select,input,summary,[tabindex]):focus-visible{outline:2px solid var(--rv-ice);outline-offset:2px;border-radius:inherit}
+.premium-app main :where(.rv-lh-tiles strong,.metric strong,.stat .value,td,.rv-prow,.league-ladder,.rv-vs-side strong){font-variant-numeric:tabular-nums}
+::selection{background:rgba(10,132,255,.4)}
+
+/* ---- 3. type: SF-style optical sizing. Bigger = tighter. ---- */
+.premium-app .screen h1:not(.rv-pc *),.premium-app .rv-lh h1{font-family:var(--rv-f-display);font-weight:700;letter-spacing:-.045em;line-height:.98;font-variation-settings:normal}
+.premium-app .screen h2:not(.rv-pc *):not(.rv-market-card *){font-family:var(--rv-f-display);font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.premium-app .screen h3:not(.rv-pc *):not(.rv-market-card *){font-family:var(--rv-f-ui);font-weight:600;letter-spacing:-.015em;line-height:1.25}
+.premium-app .screen :where(.eyebrow,.kicker){letter-spacing:.1em}
+.premium-app main :where(.rv-slate>header h2,.rv-roster>header h2,.rv-standings>header h2,.panel-head h2,.section-title,.rv-section>h2,.rv-home h2,.rv-roster-group>header h2){font:700 1.75rem/1.1 var(--rv-f-display);font-variation-settings:normal;letter-spacing:-.03em}
+.premium-app p{letter-spacing:-.005em}
+
+@media(prefers-reduced-motion:no-preference){
+  .premium-app :where(button,select,.premium-nav-group button){transition:background-color .2s var(--v3-ease),border-color .2s var(--v3-ease),color .2s var(--v3-ease),transform .14s var(--v3-ease)}
+}
+@media(prefers-contrast:more){
+  .premium-app{--rv-line:rgba(255,255,255,.3);--rv-line-2:rgba(255,255,255,.5);--rv-ink-2:#c7c7cc;--rv-ink-3:#aeaeb2}
+}
+@media(prefers-reduced-motion:reduce){
+  .premium-app *{scroll-behavior:auto!important}
+  .premium-app button:active:not(:disabled){transform:none}
+}

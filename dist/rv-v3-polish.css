@@ -1,0 +1,61 @@
+/* RIVALRY v3 · stage 4 · page polish: neutral planes instead of navy gradients, one selected state,
+   home, matchups, playoffs, research panels, phone dock. Loads after rv-v3-pages.css. */
+
+/* neutral planes: no navy gradients */
+.premium-app .po .po-hero,.premium-app .mu .mu-feature{background:var(--v3-plane);border:1px solid var(--rv-line);border-radius:28px;box-shadow:none}
+.premium-app .po .po-hero{background:radial-gradient(ellipse 60% 120% at 100% 0,rgba(10,132,255,.10),transparent 65%),var(--v3-plane)}
+.premium-app .mu .mu-feature{background:radial-gradient(ellipse 70% 100% at 50% 0,rgba(255,255,255,.05),transparent 70%),var(--v3-plane)}
+.premium-app main .player-market-controls,.premium-app main .player-market-card,.premium-app main .player-market-empty,.rv-bars{background:var(--v3-plane);border-color:var(--rv-line);border-radius:var(--v3-r-lg)}
+.premium-app .po .po-pod.is-gold{background:radial-gradient(120% 100% at 50% 0,rgba(100,210,255,.12),transparent 70%),var(--v3-plane);border-color:rgba(100,210,255,.3)}
+
+/* every remaining ice-filled active state becomes the white capsule */
+.premium-app .rv-feed button[aria-pressed=true],.premium-app .rv-feed [role=tab][aria-selected=true],.premium-app .rv-feed .is-active,
+.premium-app .rv-feed-tabs button[aria-pressed=true],.premium-app .market-filter input:checked+span,.premium-app .rv-gd-toggle.active,
+.premium-app .po-tabs [aria-selected=true],.premium-app .po-tabs .is-active,.premium-app .mu-wk.is-active{background:var(--v3-sel)!important;color:var(--v3-sel-ink)!important;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.premium-app .rv-feed :where(.rv-seg,[role=tablist]){background:var(--rv-bg-3);border:0}
+
+/* home: the stat tiles lose their boxes, the feed becomes a quiet column */
+.premium-app .rv-home .rv-home-tiles,.premium-app .rv-home [class*=tiles]{gap:0}
+.premium-app .rv-feed{border-left:1px solid var(--rv-line);padding-left:var(--v3-s3)}
+.premium-app .rv-feed h2{font-size:1.25rem}
+
+/* planes inside planes get flatter */
+.premium-app .mu .mu-tug{background:var(--rv-bg-3)}
+.premium-app .rv-tile,.premium-app .rv-stat,.premium-app .mu-stat{background:var(--v3-plane);border:1px solid var(--rv-line);border-radius:var(--v3-r-md);box-shadow:none}
+
+/* phone: floating dock in thumb reach */
+@media(max-width:700px){
+  .premium-app .screen{padding:var(--v3-s2) var(--v3-s2) calc(112px + env(safe-area-inset-bottom))}
+  .premium-topbar{height:60px;padding:0 var(--v3-s2)}
+  .premium-app .mobile-dock{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid var(--rv-line-2);border-radius:26px;background:rgba(20,20,22,.86);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);box-shadow:0 12px 36px rgba(0,0,0,.6)}
+  .premium-app .mobile-dock button{min-height:52px;border:0;border-radius:20px;background:transparent;color:var(--rv-ink-2);font:600 .6875rem/1.1 var(--rv-f-ui);letter-spacing:0}
+  .premium-app .mobile-dock button[aria-current]{color:var(--rv-ink-0);background:rgba(255,255,255,.12)}
+  .premium-app .mobile-dock button[aria-current] svg{color:var(--rv-ice)}
+  .premium-app input,.premium-app select,.premium-app textarea{font-size:16px}
+  .premium-app .screen :where(.segmented,.tabs,.toggle-row){max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .premium-app .rv-feed{border-left:0;padding-left:0}
+  .premium-app .rv-mgr-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .premium-app .rv-mgr{padding:16px 10px 12px!important}
+  .premium-app .screen .analysis-chapter{padding:var(--v3-s3) var(--v3-s2)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .premium-app .mobile-dock,.premium-topbar{background:#141416;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* legacy sheets paint navy gradients as background-image: flatten them to the plane */
+.premium-app .screen :where(.panel,.market-game,.trade-card,.controls.premium-player-filters,.kdst-plan-group,.kdst-plan,.rv-matchup-body,.mu-feature.mu-live,.rv-pod){background-image:none!important;background-color:var(--v3-plane)!important}
+.premium-app .screen .controls.premium-player-filters{border:1px solid var(--rv-line);border-radius:var(--v3-r-lg)}
+.premium-app .screen .rv-pod.rv-pod-1{background-image:radial-gradient(ellipse 80% 60% at 50% 0,rgba(100,210,255,.10),transparent 72%)}
+.premium-app .screen .mu-feature.mu-live{background-image:radial-gradient(ellipse 70% 100% at 50% 0,rgba(255,255,255,.05),transparent 70%)}
+.premium-app .po .po-hero{background-image:radial-gradient(ellipse 60% 120% at 100% 0,rgba(10,132,255,.10),transparent 65%)}
+.premium-app .screen .rv-seg button,.premium-app main button.rv-chip{background-color:transparent}
+
+/* tables: headers sit on the plane, never on a tinted band */
+.premium-app .screen :is(thead,thead tr,th,thead th){background:transparent!important}
+/* the one primary action is solid blue; every other button is a quiet capsule */
+.premium-app .screen button.primary,.premium-app .screen .primary{background:var(--rv-ice);background-image:none;color:#fff;border:0;border-radius:999px;font-weight:600;box-shadow:none}
+.premium-app .screen button.primary:hover{background:#2b95ff}
+.premium-app .screen .controls>button:not(.primary){background:var(--rv-bg-3);border:0;border-radius:999px;color:var(--rv-ink-0);font-weight:600;box-shadow:none}
+.premium-app .screen .controls>button:not(.primary):hover{background:#242428}
+.premium-app .rv-lh{margin-top:var(--v3-s2)}
+.premium-app .screen .panel>:is(h2,h3):first-child,.premium-app .screen .panel>header{padding:var(--v3-s3) var(--v3-s3) var(--v3-s1)}
