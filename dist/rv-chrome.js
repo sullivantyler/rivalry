@@ -21,7 +21,7 @@ if(typeof document!=='undefined'){
   document.addEventListener('click',e=>{
     const b=e.target?.closest?.('[data-rv-theme]');if(!b)return;
     const t=normalizeTheme(b.dataset.rvTheme);apply(t);try{localStorage.setItem('rv-theme',t)}catch{}
-    document.querySelectorAll('[data-rv-theme]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.rvTheme===t)));
+    document.querySelectorAll('button[data-rv-theme]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.rvTheme===t)));
   });
 
   let io=null,brandText=null;

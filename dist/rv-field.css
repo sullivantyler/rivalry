@@ -65,7 +65,7 @@
 /* hot hand, injury badge */
 .rv-fp.hot .rv-fp-face{box-shadow:0 0 0 2px #ffd60a,0 0 22px 4px rgba(255,214,10,.55),0 10px 22px -4px rgba(0,0,0,.7)}
 .rv-fp.hot .rv-fp-pts{background:#ffd60a;color:#000}
-.rv-fp-status{position:absolute;top:calc(var(--tk)*-.02);right:calc(50% - var(--tk)*.62);z-index:1;font:800 calc(var(--tk)*.2)/1 var(--rv-f-ui,system-ui);font-style:normal;padding:.28em .45em;border-radius:999px;background:#ff453a;color:#fff;box-shadow:0 0 0 2px #000}
+.rv-fp-status{position:absolute;top:calc(var(--tk)*-.02);right:calc(50% - var(--tk)*.62);z-index:1;font:800 calc(var(--tk)*.2)/1 var(--rv-f-ui,system-ui);font-style:normal;padding:.28em .45em;border-radius:999px;background:#d70015;color:#fff;box-shadow:0 0 0 2px #000}
 
 /* bench sideline */
 .rv-sideline{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px;overflow-x:auto;border-top:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,#07100c,#050806);scrollbar-width:none}

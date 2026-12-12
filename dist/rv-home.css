@@ -478,7 +478,7 @@
 .premium-app main .trade-delta{display:block;margin:6px 0 2px;font:800 30px/1 var(--rv-f-display);font-variation-settings:"wdth" 84}
 .premium-app main .trade-sides small{display:block;color:var(--rv-ink-2);font-size:11px}
 .premium-app main .trade-sides p{margin:10px 0;font:600 14px/1.35 var(--rv-f-ui);color:var(--rv-ink-0)}
-.premium-app main .trade-signal{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(142,212,255,.08);font:700 9.5px var(--rv-f-ui);letter-spacing:.06em;color:var(--rv-ice)}
+.premium-app main .trade-signal{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(142,212,255,.08);font:700 9.5px var(--rv-f-ui);letter-spacing:.06em;color:#5eb0ff}
 .premium-app main .trade-open{align-self:flex-start;min-height:40px;padding:0 16px;border:1px solid var(--rv-ice);border-radius:999px;background:transparent;color:var(--rv-ice);font:600 13px var(--rv-f-ui)}
 .premium-app main .trade-open:hover{background:rgba(142,212,255,.1)}
 .premium-app main .section-title{border:0;margin:26px 0 0}

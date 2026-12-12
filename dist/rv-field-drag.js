@@ -103,6 +103,15 @@ if(typeof document!=='undefined'){
   };
   document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',finish);
   document.addEventListener('click',e=>{if(swallow&&e.target?.closest?.('.rv-fp')){e.stopImmediatePropagation();e.preventDefault()}},true);
+  // keyboard alternative: arrow keys nudge the focused player; Escape-free, Enter still opens the profile
+  document.addEventListener('keydown',e=>{
+    const t=e.target?.closest?.('.rv-fp');if(!t||!e.key.startsWith('Arrow')||!e.shiftKey)return;
+    e.preventDefault();
+    const step=e.altKey?1:3,dx={ArrowLeft:-step,ArrowRight:step}[e.key]||0,dy={ArrowUp:-step,ArrowDown:step}[e.key]||0;
+    const side=sideOf(t),c=clampToSide(side,+t.dataset.x+dx,+t.dataset.y+dy);
+    t.dataset.x=c.x;t.dataset.y=c.y;t.dataset.moved='1';place(t,geometry(t.closest('.rv-field')));
+    const map=loadPositions(store());map[posKey(side,t.dataset.player)]={x:c.x,y:c.y};savePositions(store(),map);syncReset(t.closest('.rv-field'));
+  });
   document.addEventListener('dragstart',e=>{if(e.target?.closest?.('.rv-fp'))e.preventDefault()});
   document.addEventListener('contextmenu',e=>{if(drag?.on||e.target?.closest?.('.rv-fp.holding'))e.preventDefault()});
 
