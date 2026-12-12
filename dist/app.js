@@ -795,7 +795,7 @@ function fieldForPair(pair, w) {
     const p = D.players?.[id] || {}, ident = teamIdentity(p.team), name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || String(id);
     const raw = rowOf(id).players_points?.[id], value = started && raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
     const code = { Out: "OUT", IR: "IR", Questionable: "Q", Doubtful: "D", Suspended: "SUS" }[p.injury_status] || "";
-    return { value, status: code, name, last: splitName(name).last, pos: p.position, color: teamColor(ident.abbr), photo: p.position === "DEF" ? ident.logo : portraitUrl(p) || headshotUrl(id), alt: p.position === "DEF" || !portraitUrl(p) ? null : headshotUrl(id), points: value != null ? f(value) : "—" };
+    return { value, status: code, name, last: splitName(name).last, pos: p.position, logo: p.position === "DEF" ? null : ident.logo, color: teamColor(ident.abbr), photo: p.position === "DEF" ? ident.logo : portraitUrl(p) || headshotUrl(id), alt: p.position === "DEF" || !portraitUrl(p) ? null : headshotUrl(id), points: value != null ? f(value) : "—" };
   };
   const sa = Number(a.points ?? 0), sb = Number(b.points ?? 0);
   return `<section class="rv-fieldwrap">${fieldHtml({

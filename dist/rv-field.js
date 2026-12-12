@@ -5,8 +5,8 @@
 const TEMPLATES={
   QB:[[50,50]],
   RB:[[34,86],[66,86],[50,96]],
-  WR:[[8,16],[92,16],[22,18],[78,18]],
-  TE:[[72,14],[28,14]],
+  WR:[[8,21],[92,21],[22,30],[78,30]],
+  TE:[[72,21],[28,21]],
   FLEX:[[85,46],[15,46],[50,70]],
   SUPER_FLEX:[[15,50]],
   K:[[92,98]],
@@ -53,7 +53,7 @@ export function fieldHtml({home,away,homeName,awayName,homeScore,awayScore,capti
   const place=(starters,side)=>fieldLayout(starters,rosterPositions,side).map(p=>{
     const t=token(p.id)||{};
     const face=t.photo?`<img src="${esc(t.photo)}"${t.alt?` data-alt="${esc(t.alt)}"`:''} alt="" loading="lazy" onerror="if(this.dataset.alt&&!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else this.remove()">`:'';
-    return `<button class="rv-fp rv-fp-${side}${hot[side]===p.id?' hot':''}" data-player="${esc(p.id)}" data-x="${p.x}" data-y="${p.y}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, ${esc(p.slot)}, ${esc(t.points||'no score')}"><span class="rv-fp-face"><b>${esc((t.last||'?').slice(0,2).toUpperCase())}</b>${face}</span>${t.status?`<em class="rv-fp-status">${esc(t.status)}</em>`:''}<span class="rv-fp-tag"><i>${esc(t.pos||p.slot)}</i>${esc(t.last||'')}</span><span class="rv-fp-pts">${esc(t.points??'—')}</span></button>`;
+    return `<button class="rv-fp rv-fp-${side}${hot[side]===p.id?' hot':''}" data-player="${esc(p.id)}" data-x="${p.x}" data-y="${p.y}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, ${esc(p.slot)}, ${esc(t.points||'no score')}"><span class="rv-fp-face">${t.logo?`<img class="rv-fp-logo" src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.remove()">`:''}${face}</span>${t.status?`<em class="rv-fp-status">${esc(t.status)}</em>`:''}<span class="rv-fp-tag"><i>${esc(t.pos||p.slot)}</i>${esc(t.last||'')}</span><span class="rv-fp-pts">${esc(t.points??'—')}</span></button>`;
   }).join('');
   const lines=yardLines().map(l=>`<i class="rv-yl${l.n===50?' mid':''}" style="--y:${l.y}%"><b>${l.label}</b><b>${l.label}</b></i>`).join('');
   const side=ids=>!ids?.length?'':`<div class="rv-sideline" aria-label="Bench"><span>Bench</span>${ids.map(id=>{const t=token(id)||{};return `<button data-player="${esc(id)}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, bench"><i>${esc((t.last||'?').slice(0,2).toUpperCase())}${t.photo?`<img src="${esc(t.photo)}" alt="" loading="lazy" onerror="this.remove()">`:''}</i><b>${esc(t.last||'')}</b><em>${esc(t.points??'—')}</em></button>`}).join('')}</div>`;
