@@ -22,6 +22,7 @@ import {weeklyBoard, weeklyShare} from "./weekly-board.js";
 import { assetTrail, tradeFits } from "./trade-stories.js";
 import { benchmark } from "./prop-benchmark.js";
 import { renderPlayoffLive } from "./playoff-live.js";
+import { splitRooting, lowImpactLabel } from "./rv-rooting.js";
 import "./market-ledger-ui.js";
 import { makeUpgradeUI } from "./upgrade-ui.js";
 import { evaluateTrade } from "./trade-engine.js";
@@ -862,11 +863,19 @@ function lab() {
       "",
       "Three thousand reproducible model paths. Unlocked scores use adaptive historical distributions. A winner-only lock samples score pairs consistent with that winner. A narrow historical range can use the league scoring distribution. Bracket configuration is a model assumption.",
     ),
-    odds: panel("Title odds", '<div class="panel-body">' + titleOdds() + '<div id="rooting-results">' + rootingPanel() + '</div></div>'),
+    odds: oddsViewHtml(),
     clinch: renderPlayoffLive({ D, teams: T, selected, asOf, locks, esc }) || '<p class="notice">Clinching scenarios are not available for this league and week.</p>',
     whatif: `<div class="controls"><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} `,
   };
   return hero + tabs + `<div class="rv-lab-view">${views[labTab] ?? views.overview}</div>`;
+}
+function oddsViewHtml() {
+  const hasGuide = rooting.length > 0;
+  const view = hasGuide ? oddsView : "odds";
+  const sw = (id, label) => `<button data-odds-view="${id}" aria-pressed="${view === id}" class="${view === id ? "active" : ""}">${label}</button>`;
+  const switcher = hasGuide ? `<div class="rv-lab-tabs rv-sub-tabs" role="group" aria-label="Title odds sections">${sw("odds", "Odds")}${sw("guide", "Rooting guide")}</div>` : "";
+  const body = view === "guide" ? '<div id="rooting-results">' + rootingPanel() + '</div>' : titleOdds();
+  return '<section class="panel rv-odds-panel">' + switcher + '<div class="panel-body">' + body + '</div></section>';
 }
 function butterfly(t) {
   const changed = t.games.filter(
@@ -1404,6 +1413,7 @@ function stepPlayer(dir) {
 }
 let cmp = { a: null, b: null };
 let labTab = 'overview';
+let oddsView = 'odds';
 let linkedUser = saved('rivalry-sleeper-user', null);
 const myTeamId = () => T.find((t) => t.owner_id === myOwner)?.id ?? T[0]?.id;
 function comparePickerHtml(slot, query = "") {
@@ -1665,6 +1675,9 @@ document.addEventListener("click", async (e) => {
     rooting = [];
     shell();
     window.scrollTo(0, 0);
+  } else if (d.oddsView) {
+    oddsView = d.oddsView;
+    shell();
   } else if (d.labTab) {
     labTab = d.labTab;
     shell();
@@ -2057,7 +2070,7 @@ function rootingPanel() {
   const key=goal==="title"?"Title":goal==="bye"?"Bye":"Odds";
   const keyA="a"+key, keyB="b"+key;
   return (
-    '<h3 style="margin-top:28px">Your weekly rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="auto" ' + (rootingGoal === "auto" ? "selected" : "") + '>Situation-based objective</option><option value="playoffs" ' +
+    '<h3>Your weekly rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="auto" ' + (rootingGoal === "auto" ? "selected" : "") + '>Situation-based objective</option><option value="playoffs" ' +
     (rootingGoal === "playoffs" ? "selected" : "") +
     '>Make the playoffs</option><option value="seed" ' + (rootingGoal === "seed" ? "selected" : "") + '>Improve final standing</option><option value="bye" ' +
     (rootingGoal === "bye" ? "selected" : "") +
@@ -2066,37 +2079,28 @@ function rootingPanel() {
     '>Win the championship</option></select></label></div><p class="small-copy">Personalized for ' +
     esc(name(selected)) +
     (" · " + ({seed:"Final standing",title:"Championship",bye:"First-round bye",playoffs:"Playoff berth"}[goal])) +". Paired 1,500-path interventions keep other manual locks fixed. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
-    rooting
-      .map((r) => {
+    (() => {
+      const items = rooting.map((r) => {
         const focus=r.rows.find(row=>row.id===selected);
         const a = goal==="seed"?-focus.a.seed:r[keyA] || 0,
           b = goal==="seed"?-focus.b.seed:r[keyB] || 0,
           delta = Math.abs(a - b),
+          weak = delta < (goal==="seed"?.1:.03),
           different = r.aOdds > r.bOdds !== r.aTitle > r.bTitle;
-        return (
-          '<div class="match"><div class="match-line"><strong>' +
-          (delta < (goal==="seed"?.1:.03)
-            ? "No strong preference"
-            : esc(name(a >= b ? r.a : r.b))) +
-          '</strong><span class="' +
-          (delta < (goal==="seed"?.1:.03) ? "muted" : "lime") +
-          '">' +
-          (goal==="seed"?f(delta):f(delta * 100)) +
-          (goal==="seed"?' places':' pp')+' swing</span></div><p class="small-copy">' +
-          esc(name(r.a)) +
-          " wins: " +
-          (goal==="seed"?"seed "+f(-a):pct(a)) +
-          " · " +
-          esc(name(r.b)) +
-          " wins: " +
-          (goal==="seed"?"seed "+f(-b):pct(b)) +
-          (different
-            ? '<br><span class="blue">The playoff and title objectives favor different outcomes in this sample.</span>'
-            : "") +
-          "</p></div>"
-        );
-      })
-      .join("")
+        const html = '<div class="match' + (weak ? ' is-weak' : '') + '"><div class="match-line"><strong>' +
+          (weak ? esc(name(r.a)) + " vs " + esc(name(r.b)) : esc(name(a >= b ? r.a : r.b)) + " wins") +
+          '</strong><span class="' + (weak ? "muted" : "lime") + '">' +
+          (goal==="seed"?f(delta)+' places':f(delta * 100)+' pp') + '</span></div><p class="small-copy">' +
+          esc(name(r.a)) + " wins: " + (goal==="seed"?"seed "+f(-a):pct(a)) + " · " +
+          esc(name(r.b)) + " wins: " + (goal==="seed"?"seed "+f(-b):pct(b)) +
+          (different ? '<br><span class="blue">The playoff and title objectives favor different outcomes in this sample.</span>' : "") +
+          "</p></div>";
+        return { delta, strong: !weak, html };
+      });
+      const { lead, low } = splitRooting(items);
+      return (lead.length ? lead.map((x) => x.html).join("") : '<p class="small-copy rv-rt-none">No game moves this objective by a meaningful amount right now.</p>') +
+        (low.length ? '<details class="rv-rt-low"><summary>' + lowImpactLabel(low.length) + '</summary>' + low.map((x) => x.html).join("") + '</details>' : "");
+    })()
   );
 }
 function duelPanel(pair) {

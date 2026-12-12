@@ -127,3 +127,17 @@
   .bx-p{min-height:46px;padding-top:5px;padding-bottom:5px}
   .bx-stat b{white-space:normal;font-size:13px;line-height:1.2}
 }
+
+/* ── Round 3: grid without orphans, live-status pill, touch ── */
+@media(min-width:1180px){
+  .mb-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .mb-card{grid-column:span 2}
+  .mb-card:last-child:nth-child(3n+1){grid-column:span 6}
+  .mb-card:nth-last-child(2):nth-child(3n+1),.mb-card:nth-last-child(2):nth-child(3n+1)+.mb-card{grid-column:span 3}
+}
+.rv-live-note{display:inline-flex;align-items:center;gap:9px;margin:14px 0 0;padding:8px 14px;border:1px solid var(--rv-line-2);border-radius:999px;background:rgba(243,198,115,.07);color:var(--rv-ink-1);font:500 12.5px/1.3 var(--rv-f-ui)}
+.rv-live-note::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--rv-warn)}
+@media(hover:none){.mb-card:hover{transform:none;border-color:var(--rv-line)}}
+.mb-weeks button{min-height:44px}
+.mb-card:focus-visible,.mb-spot:focus-visible,.mb-weeks button:focus-visible{outline:2px solid var(--rv-ice);outline-offset:3px}
+.mb-who b,.mb-sp-side b{overflow-wrap:anywhere}

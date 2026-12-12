@@ -300,3 +300,75 @@
 .screen-lab .rv-lab-view .controls label:has(input[type=range]){flex:1 1 280px;max-width:420px}
 .screen-lab .rv-lab-view input[type=range].range{width:100%;margin:4px 0 0}
 .screen-lab .rv-lab-view .note{border-radius:0 0 var(--rv-r-card) var(--rv-r-card)}
+
+/* ── Round 3 ──────────────────────────────────────────── */
+/* Title odds: Odds / Rooting guide switch sits inside the panel, quieter than the page tabs */
+.screen-lab .rv-odds-panel{padding-top:18px}
+.screen-lab .rv-odds-panel>.rv-sub-tabs{margin:0 0 4px 26px;background:none;border-color:var(--rv-line)}
+.screen-lab .rv-odds-panel>.rv-sub-tabs button{min-height:34px;padding:0 16px}
+.screen-lab .rv-odds-panel>.panel-body{padding-top:14px}
+.screen-lab #rooting-results>h3{margin-top:0}
+.screen-lab .rv-rt-none{margin:0 0 14px}
+/* Rooting guide: low-impact games fold away */
+.screen-lab #rooting-results details.rv-rt-low{margin-top:16px;border:1px solid var(--rv-line);border-radius:16px;background:rgba(255,255,255,.02);padding:0 16px}
+.screen-lab #rooting-results details.rv-rt-low>summary{min-height:48px;display:flex;align-items:center;color:var(--rv-ink-1);font:600 14px var(--rv-f-ui);cursor:pointer}
+.screen-lab #rooting-results details.rv-rt-low[open]{padding-bottom:6px}
+.screen-lab #rooting-results .match.is-weak{background:none;border-color:transparent;border-top:1px solid var(--rv-line);border-radius:0;padding:12px 2px;margin:0}
+.screen-lab #rooting-results .match.is-weak .match-line strong{font-weight:550;color:var(--rv-ink-1)}
+
+/* Scenarios: one compact row per game, exact scores open beneath it */
+.screen-lab .scenario-grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin:18px 0}
+.screen-lab .scenario-game{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:14px 16px}
+.screen-lab .scenario-game>strong{grid-column:1/-1;font-size:13.5px;overflow-wrap:anywhere}
+.screen-lab .scenario-game>.toggle-row{grid-column:1;min-width:0}
+.screen-lab .scenario-game>details{grid-column:2}
+.screen-lab .scenario-game>details[open]{grid-column:1/-1;grid-row:3}
+.screen-lab .scenario-game>details>summary{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--rv-line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--rv-ink-1);font:600 12.5px var(--rv-f-ui);cursor:pointer;list-style:none;white-space:nowrap}
+.screen-lab .scenario-game>details>summary::-webkit-details-marker{display:none}
+.screen-lab .scenario-game>details[open]>summary{margin-bottom:8px;color:var(--rv-ice);border-color:rgba(142,212,255,.4)}
+.screen-lab .toggle-row button{min-height:44px}
+
+/* Bracket: joins you can actually see */
+.rv-bk-col:not(:last-child) .rv-bk-game::after{background:rgba(142,212,255,.38);width:34px}
+.rv-bk-game{border-color:var(--rv-line-2)}
+.rv-bk-slot.ghost{font-style:italic}
+
+/* Clinching: each branch says what it means */
+.screen-lab .rv-lab-view .match-line[data-status]::after{display:block;margin-top:auto;font:500 13px/1.4 var(--rv-f-ui);color:var(--rv-ink-2)}
+.screen-lab .rv-lab-view .match-line[data-status=in]::after{content:"Spot guaranteed whatever else happens."}
+.screen-lab .rv-lab-view .match-line[data-status=out]::after{content:"Out of reach on record. Points can't save it."}
+.screen-lab .rv-lab-view .match-line[data-status=open]::after{content:"Still depends on other games or tiebreaks."}
+
+/* What-ifs */
+.screen-lab .rv-lab-view>.controls{padding:16px 20px;border:1px solid var(--rv-line);border-radius:20px;background:var(--rv-bg-2);align-items:flex-end}
+.screen-lab .rv-lab-view>.controls .text-button{margin-left:auto}
+.screen-lab .rv-lab-view>.split .bar-fill{opacity:.5}
+.screen-lab .rv-lab-view>.split .bar-fill[style*="--lime"]{opacity:1}
+.screen-lab .rv-lab-view>.split .bar-row:has(.bar-fill[style*="--lime"])>span:first-child{color:var(--rv-ink-0);font-weight:650}
+
+/* Keyboard focus and touch, across the Playoffs tabs */
+.screen-lab button:focus-visible,.screen-lab select:focus-visible,.screen-lab summary:focus-visible,.screen-lab input:focus-visible,.rv-lab-tabs button:focus-visible,.screen-lab .title-card:focus-visible{outline:2px solid var(--rv-ice);outline-offset:2px}
+@media(hover:none){.screen-lab .title-card:hover{transform:none;border-color:var(--rv-line)}}
+@media(pointer:coarse){.rv-lab-tabs button{min-height:44px}.screen-lab .rv-lab-view .controls button,.screen-lab .rv-lab-view .controls select{min-height:44px}}
+@media(max-width:700px){
+  .screen-lab .rv-odds-panel>.rv-sub-tabs{margin-left:16px;width:auto}
+  .screen-lab .scenario-grid{grid-template-columns:1fr}
+}
+
+/* Round 3 fixes after review */
+.screen-lab #rooting-results{margin-top:0;padding-top:0;border-top:0}
+.screen-lab .scenario-grid{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+.screen-lab .scenario-game{grid-template-columns:minmax(0,1fr);gap:8px}
+.screen-lab .scenario-game>.toggle-row,.screen-lab .scenario-game>details,.screen-lab .scenario-game>details[open]{grid-column:1;grid-row:auto}
+.screen-lab .scenario-game>details>summary{padding:0 4px;border:0;background:none;min-height:40px;color:var(--rv-ink-2);font-weight:500;text-decoration:underline;text-decoration-color:rgba(255,255,255,.2);text-underline-offset:3px}
+.screen-lab .scenario-game>details[open]>summary{border:0;margin-bottom:4px}
+.screen-lab .toggle-row button{text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){.screen-lab .scenario-grid{grid-template-columns:1fr}}
+
+.screen-lab .rv-odds-panel>.panel-body{padding-top:0}
+.screen-lab .rv-odds-panel .championship-section{margin:0;padding-top:0}
+.screen-lab .rv-odds-panel>.rv-sub-tabs{margin-bottom:14px}
+@media(max-width:700px){
+  .screen-lab .rv-odds-panel>.rv-sub-tabs{width:calc(100% - 32px);box-sizing:border-box}
+  .screen-lab .rv-odds-panel>.rv-sub-tabs button{flex:1}
+}
