@@ -86,7 +86,7 @@
 /* compact: the Matchups page and box score. A scouting diagram, not a showpiece. */
 .rv-field.compact{--tk:clamp(26px,5.2cqw,38px);max-width:520px;margin-inline:auto;border-radius:22px}
 .rv-field.compact .rv-field-stage{aspect-ratio:16/12;min-height:0}
-.rv-field.compact .rv-field-hud{top:10px;padding:6px 16px;gap:12px;width:min(420px,calc(100% - 24px))}
+.rv-field.compact .rv-field-hud{top:10px;padding:6px 18px;gap:14px;width:min(600px,calc(100% - 24px))}
 .rv-field.compact .rv-hud-side b{font-size:clamp(1rem,3.6cqw,1.4rem)}
 .rv-field.compact .rv-hud-side span{font-size:.6875rem}
 .rv-field.compact .rv-fp-tag{font-size:.5625rem}
@@ -96,3 +96,5 @@
 .rv-field.compact .rv-sideline button{font-size:.6875rem}
 .rv-field.compact .rv-sideline i{width:22px;height:22px}
 @media(max-width:700px){.rv-field.compact{max-width:none}.rv-field.compact .rv-field-stage{aspect-ratio:1/1.12}.rv-field.compact{--tk:clamp(28px,8.6cqw,40px)}}
+/* compact fills the column: keep the height, let the width follow the page */
+@media(min-width:701px){.rv-field.compact{max-width:none}.rv-field.compact .rv-field-stage{aspect-ratio:auto;height:450px}}
