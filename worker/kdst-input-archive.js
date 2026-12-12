@@ -7,9 +7,16 @@ const kdstArchiveTeamCode=value=>kdstArchiveTeamAliases[value]||value;
 
 export function kdstOperationalStatus(env={}) {
   const enabled=env.KDST_ARCHIVE_ENABLED==='true';
+  const marketSources={
+    propLine:env.PROPLINE_CAPTURE_ENABLED==='true'&&Boolean(env.PROPLINE_API_KEY)?'configured':'unavailable',
+    oddsApi:env.ODDS_CAPTURE_ENABLED==='true'&&Boolean(env.ODDS_API_KEY)?'configured':'unavailable'
+  };
+  const marketConfigured=Object.values(marketSources).some(state=>state==='configured');
   return {status:enabled?'scheduled':'paused',
     inputCapture:enabled?'enabled':'disabled',predictionArchive:'not-running',
-    marketCapture:env.ODDS_CAPTURE_ENABLED==='true'&&Boolean(env.ODDS_API_KEY)?'enabled':'unavailable',
+    marketCapture:marketConfigured?'configured':'unavailable',marketSources,
+    marketCaptureVerification:'not-verified',
+    kdstArchivePersistence:enabled?'configured-not-verified':'paused',
     reason:enabled?null:(env.KDST_ARCHIVE_STATUS||'Pregame D/ST and kicker archives are paused pending D1 quota health verification.'),
     timestamp:new Date().toISOString()};
 }

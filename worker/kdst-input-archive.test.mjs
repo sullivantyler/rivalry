@@ -74,5 +74,18 @@ test('operational status makes quota-paused archives explicit without claiming p
  assert.equal(status.inputCapture,'disabled');
  assert.equal(status.predictionArchive,'not-running');
  assert.equal(status.marketCapture,'unavailable');
+ assert.equal(status.marketSources.propLine,'unavailable');
+ assert.equal(status.marketCaptureVerification,'not-verified');
+ assert.equal(status.kdstArchivePersistence,'paused');
  assert.equal(status.reason,'D1 quota not verified.');
+});
+
+test('operational status recognizes configured PropLine capture without claiming it has run or persisted',()=>{
+ const status=kdstOperationalStatus({KDST_ARCHIVE_ENABLED:'false',PROPLINE_CAPTURE_ENABLED:'true',
+  PROPLINE_API_KEY:'secret-value',ODDS_CAPTURE_ENABLED:'false'});
+ assert.equal(status.marketCapture,'configured');
+ assert.deepEqual(status.marketSources,{propLine:'configured',oddsApi:'unavailable'});
+ assert.equal(status.marketCaptureVerification,'not-verified');
+ assert.equal(status.kdstArchivePersistence,'paused');
+ assert.equal(JSON.stringify(status).includes('secret-value'),false);
 });
