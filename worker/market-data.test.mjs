@@ -179,3 +179,16 @@ test('public consensus reads stored quotes and reports bookmaker and capture tim
   assert.equal(result.feed.lastCapture,new Date(now).toISOString());
   assert.ok(result.markets.length>0);
 });
+test('market quotes page reuses a short cache and does not repeat D1 reads',async()=>{
+  const {DB,db}=await database(),entries=new Map(),cache={
+    async match(key){return entries.get(key.url)?.clone();},
+    async put(key,response){entries.set(key.url,response.clone());}
+  };
+  const first=await marketQuotesAPI({DB},now,0,cache);
+  assert.equal(first.status,200);
+  assert.match(first.headers.get('cache-control'),/max-age=30/);
+  const cached=await marketQuotesAPI({DB:{prepare(){throw Error('D1 should not be queried on cache hit');}}},now,0,cache);
+  assert.equal(cached.status,200);
+  assert.deepEqual(await cached.json(),await first.json());
+  db.close();
+});

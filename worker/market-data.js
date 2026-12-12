@@ -174,10 +174,16 @@ export async function captureMarketQuotes(env,{now=Date.now(),fetcher=fetch}={})
   return {...state,events:capture?.events??[]};
 }
 
-export async function marketQuotesAPI(env,now=Date.now(),offset=0) {
+export async function marketQuotesAPI(env,now=Date.now(),offset=0,cache=globalThis.caches?.default) {
   if (!env.DB) return Response.json({status:'unavailable',quotes:[]},{status:503});
   const pageSize=1000;
   offset=Number.isInteger(offset)&&offset>=0&&offset<=1_000_000 ? offset : 0;
+  // Public page views commonly request the same market page concurrently. A
+  // short edge cache prevents repeated full D1 reads while leaving failed or
+  // quota-limited responses uncached so they can recover immediately.
+  const bucket=Math.floor(now/30_000),cacheKey=new Request(`https://rivalryff.win/api/market-quotes?offset=${offset}&bucket=${bucket}`);
+  try {const cached=await cache?.match(cacheKey);if(cached)return cached;}
+  catch { /* Cache is an optimization; D1 remains the source of truth. */ }
   const stateRow=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-capture-state' ORDER BY created DESC LIMIT 1").first();
   const state=stateRow ? JSON.parse(stateRow.payload) : null;
   const {results}=await env.DB.prepare("SELECT payload FROM forecast_archive WHERE kind='market-quote' AND kickoff>? ORDER BY created DESC,id LIMIT ? OFFSET ?")
@@ -190,9 +196,12 @@ export async function marketQuotesAPI(env,now=Date.now(),offset=0) {
   const feedStatus=!env.ODDS_API_KEY?'not-configured':state?.status==='failed'?'provider-unavailable':
     !latestBookmakerUpdate?'no-coverage':quotes.some(q=>q.sourceType==='bookmaker'&&q.freshness==='current')?
       state?.coverage?.partial?'partial':'current':'stale';
-  return Response.json({status:state?.status??'unavailable',feedStatus,
+  const response=Response.json({status:state?.status??'unavailable',feedStatus,
     latestBookmakerUpdate,lastCapture:state?.capturedAt??null,lastAttempt:state?.attemptedAt??null,
     coverage:state?.coverage??null,quotaRemaining:state?.quotaRemaining??null,quotes,
     nextOffset:results.length>pageSize?offset+pageSize:null},
-    {headers:{'cache-control':'public, max-age=60'}});
+    {headers:{'cache-control':'public, max-age=30'}});
+  try {await cache?.put(cacheKey,response.clone());}
+  catch { /* Cache failures do not change a successful D1 response. */ }
+  return response;
 }

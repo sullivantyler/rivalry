@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rivalry-kdst-research",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": true,
+  "build": { "command": "node build-worker.mjs" },
+  "triggers": { "crons": ["0 * * * *"] },
+  "vars": {
+    "PROPLINE_DAILY_REQUEST_LIMIT": "0",
+    "PROPLINE_CAPTURE_INTERVAL_HOURS": "24",
+    "ODDS_CAPTURE_ENABLED": "false",
+    "PROPLINE_CAPTURE_ENABLED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rivalry-preview-db",
+      "database_id": "b8e6f335-76f5-4d31-9583-00fab143e3d9",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
