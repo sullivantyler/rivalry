@@ -30,6 +30,19 @@ The prototype below is the origin of the look. The live product has since settle
 
 **Labels.** "Projection evidence" is called "Matchup breakdown" on D/ST and kicker forecasts. Games that have finished show actual points and the pregame projection side by side, labelled "Actual points" and "Projected".
 
+## 0b. v2 redesign layer (December 2026)
+
+`dist/rv-v2.css` loads last and is the current look. Rollback point: tag `pre-redesign-2026-12` (local) and branch `backup/pre-redesign-ui` (pushed), both at the commit before this layer.
+
+- **Planes, not boxes.** Panels, tables, ladders and lists are flat `--v2-plane` surfaces with 1px hairlines; rows are divided by hairlines instead of stacked as bordered cards. Glass stays on floating controls only (top bar, week pill, segmented controls, mobile dock).
+- **Hero.** One lead figure (first tile, ice, large) plus three supporting tiles separated by hairlines; the tile content and wording are unchanged.
+- **Type.** Tracking and leading follow size: titles `-0.035em` at line-height 1, section titles `-0.02em`, body 0. Numbers are tabular. Scale: 12 / 13 / 15 / 20 / 28 / `clamp(40px, 5.6vw, 68px)`.
+- **One active state.** Solid `--rv-ice` with dark ink on every segmented control, tab, week pill and toggle.
+- **Contrast.** Inside the app shell `--rv-ink-3` is `#6b7890` (the old `#4d586a` was about 2.7:1 on graphite and is kept only inside protected cards).
+- **Protected cards.** Player cards, NFL slate cards and D/ST & kicker cards are not restyled. The redesign changes the `--rv-*` tokens only inside `.premium-app`, and a "card scope" block restores the original values for `.rv-pc`, `.rv-player-card` and `.rv-market-card`. `tests/redesign.test.mjs` checks this. Computed styles of every card element were compared before and after: identical except a 1px grid-column width on the D/ST page, which comes from the container.
+- **Motion.** Popups still open and close instantly with no blurred backdrop. Press feedback is `scale(.97)` on pointer-down; the week thumb uses a critically damped ease (no overshoot). Reduced-motion, reduced-transparency and more-contrast all have fallbacks.
+- **Phone.** Floating dock in the thumb zone with safe-area insets, 16px inputs (no iOS zoom), 44px targets, two-column manager grid.
+
 ## 1. Principles
 
 1. **Content is the surface, glass is the control.** Cards, tables and charts sit directly on the graphite page. Glass is only for things that float above content: navigation, segmented selectors, scroll controls, popovers, tooltips, tab bars, close buttons.
