@@ -206,3 +206,17 @@ dialog::backdrop,.rv-player-dialog::backdrop{-webkit-backdrop-filter:none!import
 /* Long names in hero tiles truncate instead of touching the border. */
 .rv-lh-tiles>div{min-width:0}
 .rv-lh-tiles>div>strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Phone performance: no live blur, no entrance motion ─────────
+   Blurred layers re-composite on every scroll frame, which is what makes
+   phones stutter. On small screens the same looks are painted solid. */
+@media(max-width:700px),(pointer:coarse){
+  .premium-sidebar,.premium-topbar,body.rv-scrolled .premium-topbar,.premium-search,.premium-top-actions button,.premium-week-glass,.premium-week-group,.rv-lab-tabs,.rv-viewing,.mobile-dock,.page-jumps,.rv-chart-tooltip,.rv-seg,.rv-ph-nav,.rv-ph-compare,.rv-cmp-open,.premium-app main .market-controls select,.premium-menu,.premium-sync,.premium-league-select{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .premium-search,.premium-top-actions button,.premium-week-glass,.premium-week-group,.rv-lab-tabs,.rv-viewing,.rv-seg,.premium-menu,.premium-sync{background-color:#162130}
+  .premium-app .mobile-dock,.mobile-dock{background:#141d2a!important}
+  body.rv-scrolled .premium-topbar{background:#0d141e}
+  .premium-sidebar{background:#121a26}
+  main.screen.rv-enter>*,.rv-lab-view,.rv-mc-grid,.market-slate,.rv-bars-plot li i{animation:none!important}
+  .premium-topbar{transition:none}
+  html{scroll-behavior:auto}
+}
