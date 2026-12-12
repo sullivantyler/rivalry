@@ -1,3 +1,4 @@
+import { stageHtml } from "./playoff-stage.js";
 import { tradeSummary, tradeHeroHtml } from "./trade-hero.js";
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
@@ -856,7 +857,7 @@ function lab() {
   const hero = `<header class="rv-lh rv-ph2"><div class="rv-lh-top"><div><p class="rv-lh-k">PLAYOFFS · WEEK ${Math.max(1, completed(D))}</p><h1>The road to the trophy.</h1><p class="rv-lh-sub">${esc(t.name)}'s odds, every scenario and the exact math — one place.</p></div><button class="rv-lh-btn" data-lab-tab="scenarios">Explore a scenario →</button></div><div class="rv-lh-tiles"><div><small>Make playoffs</small><strong>${row ? pct(row.odds) : "—"}</strong><span>${esc(t.name)}</span></div><div><small>First-round bye</small><strong>${row ? share("bye") : "—"}</strong><span>top seed reward</span></div><div><small>Reach final</small><strong>${row ? share("finals") : "—"}</strong><span>championship game</span></div><div><small>Win title</small><strong>${row ? share("champion") : "—"}</strong><span>${sim ? "with your locks" : "model estimate"}</span></div></div></header>`;
   const tabs = `<div class="rv-lab-tabs" role="group" aria-label="Playoff sections">${tab("overview", "Overview")}${tab("scenarios", "Scenarios")}${tab("odds", "Title odds")}${tab("clinch", "Clinching")}${tab("whatif", "What-ifs")}</div>`;
   const views = {
-    overview: court.playoffSummary() + (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':''),
+    overview: ((sim ?? baseline) ? stageHtml({ rows: sim ?? baseline, selected, teams: T, slots: Number(D.league.settings.playoff_teams) || 6, esc, pctText: (v) => pct(v), avatar }) : court.playoffSummary()) + (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':''),
     scenarios: panel(
       "Remaining schedule",
       '<div class="panel-body">' + scenarioControls(future, supported) +

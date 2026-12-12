@@ -121,3 +121,25 @@ test('Playoffs helpers read percentages and the owner name', () => {
   assert.equal(ownerName("ultimatetds's odds, every scenario"), 'ultimatetds');
   assert.equal(ownerName('nothing'), '');
 });
+
+import { niceMax, dotLanes, convert, seedCells, stageHtml } from '../dist/playoff-stage.js';
+test('Playoff stage maths', () => {
+  assert.equal(niceMax(25.5), 28);
+  assert.equal(niceMax(0), 10);
+  const lanes = dotLanes([0, 1, 2, 50]);
+  assert.equal(new Set(lanes.slice(0, 3)).size, 3);
+  assert.equal(lanes[3], 0);
+  assert.equal(convert(1, 0), null);
+  assert.equal(convert(1, 2), 0.5);
+  const sc = seedCells({ n: 10, seeds: [5, 3, 0] }, 2);
+  assert.deepEqual(sc.cells, [0.5, 0.3]);
+  assert.ok(Math.abs(sc.miss - 0.2) < 1e-9);
+});
+test('Playoff stage renders path, field and seed map', () => {
+  const rows = [{ id: 1, n: 10, odds: 0.9, semifinals: 6, finals: 4, champion: 2, bye: 3, seeds: [4, 3, 2, 0], expectedSeed: 1.9 }];
+  const html = stageHtml({ rows, selected: 1, teams: [{ id: 1, name: 'Ann' }], slots: 2, esc: (x) => x, pctText: (v) => `${Math.round(v * 100)}%`, avatar: () => '' });
+  assert.match(html, /Ann, stage by stage/);
+  assert.match(html, /data-title-team="1"/);
+  assert.match(html, /rv-st-grid/);
+  assert.equal(stageHtml({ rows, selected: 9, teams: [], slots: 2, esc: String, pctText: String, avatar: () => '' }), '');
+});

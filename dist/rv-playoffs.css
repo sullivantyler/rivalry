@@ -162,3 +162,81 @@
   .screen-lab .rv-lab-view .note{padding:14px 16px}
 }
 .screen-lab .championship-section .section-title h2{color:var(--rv-ink-0)}
+
+/* ── The stage: path, field, seed map ─────────────────── */
+.rv-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.rv-st-card{padding:26px;border:1px solid var(--rv-line);border-radius:var(--rv-r-card);background:var(--rv-bg-2);min-width:0}
+.rv-st-path,.rv-st-field{grid-column:1/-1}
+.rv-st-seeds{grid-column:1/-1}
+.rv-st-h{margin:0 0 20px}
+.rv-st-h p{margin:0 0 6px;font:600 11px var(--rv-f-ui);letter-spacing:.09em;color:var(--rv-ice)}
+.rv-st-h h2{margin:0;font:700 26px/1.1 var(--rv-f-display);letter-spacing:-.015em;color:var(--rv-ink-0)}
+.rv-st-foot{margin:16px 0 0;font-size:12.5px;line-height:1.5;color:var(--rv-ink-2)}
+
+/* Path: four rings on one rail */
+.rv-st-path ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.rv-st-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 8px}
+.rv-st-node+.rv-st-node::before{content:"";position:absolute;top:60px;right:calc(50% + 70px);width:calc(100% - 140px);height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(142,212,255,.55),rgba(142,212,255,.15))}
+.rv-st-ring{--size:118px;position:relative;width:var(--size);height:var(--size);border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--rv-ice) calc(var(--v)*1%),rgba(255,255,255,.07) 0);margin-bottom:6px}
+.rv-st-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--rv-bg-2)}
+.rv-st-ring b{position:relative;font:800 25px/1 var(--rv-f-display);font-variation-settings:"wdth" 85;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--rv-ink-0)}
+.rv-st-node:last-child .rv-st-ring{background:conic-gradient(#e8cf94 calc(var(--v)*1%),rgba(255,255,255,.07) 0)}
+.rv-st-node>span{font:650 14px var(--rv-f-ui);color:var(--rv-ink-0)}
+.rv-st-node>small{font-size:12px;color:var(--rv-ink-2);line-height:1.35;max-width:150px}
+
+/* Field: dot plot on a 0..max axis */
+.rv-st-plot{position:relative;height:calc(var(--lanes)*46px + 58px);margin:8px 14px 0}
+.rv-st-plot::after{content:"";position:absolute;left:0;right:0;bottom:26px;height:2px;border-radius:2px;background:rgba(255,255,255,.1)}
+.rv-st-plot>i{position:absolute;left:calc(var(--x)*1%);bottom:0;width:0;height:100%;border-left:1px dashed rgba(255,255,255,.06)}
+.rv-st-plot>i span{position:absolute;bottom:0;left:0;transform:translateX(-50%);font:600 11px var(--rv-f-ui);color:var(--rv-ink-2);font-variant-numeric:tabular-nums}
+.rv-st-dot{position:absolute;left:calc(var(--x)*1%);bottom:calc(36px + var(--lane)*46px);transform:translateX(-50%);padding:0;border:0;background:none;cursor:pointer;z-index:1}
+.rv-st-dot-av{display:block;border-radius:50%;box-shadow:0 0 0 3px var(--rv-bg-2),0 6px 14px -4px rgba(0,0,0,.7);transition:transform .18s var(--rv-ease-out)}
+.rv-st-dot .avatar{width:36px;height:36px;font-size:12px}
+.rv-st-dot:hover .rv-st-dot-av,.rv-st-dot:focus-visible .rv-st-dot-av{transform:scale(1.18)}
+.rv-st-dot:active .rv-st-dot-av{transform:scale(.94)}
+.rv-st-dot.is-mine .rv-st-dot-av{box-shadow:0 0 0 3px var(--rv-bg-2),0 0 0 5px var(--rv-ice),0 6px 14px -4px rgba(0,0,0,.7)}
+.rv-st-dot em{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:9px;background:#0b1118;border:1px solid var(--rv-line-2);font:600 12px var(--rv-f-ui);font-style:normal;white-space:nowrap;color:var(--rv-ink-0);opacity:0;pointer-events:none}
+.rv-st-dot:hover em,.rv-st-dot:focus-visible em,.rv-st-dot.is-mine em{opacity:1}
+.rv-st-dot.is-mine{z-index:2}
+.rv-st-dot:hover{z-index:3}
+
+/* Seed map: heat grid */
+.rv-st-grid{display:flex;flex-direction:column;gap:5px;overflow-x:auto;padding-bottom:4px}
+.rv-st-row{display:grid;grid-template-columns:minmax(150px,210px) repeat(calc(var(--slots) + 1),minmax(36px,1fr));gap:5px;align-items:stretch;min-width:560px;width:100%}
+.rv-st-headrow>span{font:600 10.5px var(--rv-f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--rv-ink-2);text-align:center;padding:2px 0 4px}
+.rv-st-who{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 4px;border:0;background:none;color:var(--rv-ink-0);font:600 14px var(--rv-f-ui);text-align:left;cursor:pointer;min-width:0}
+.rv-st-who strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rv-st-who .avatar{width:28px;height:28px;font-size:10px;flex:none}
+.rv-st-cell{display:grid;place-items:center;min-height:38px;border-radius:9px;background:rgba(142,212,255,calc(var(--a)*.78 + .04));font:600 12px var(--rv-f-ui);font-variant-numeric:tabular-nums;color:var(--rv-ink-1)}
+.rv-st-cell.hot{color:#06121c}
+.rv-st-cell:empty{color:transparent}
+.rv-st-cell.out{background:rgba(255,255,255,calc(var(--a)*.16 + .03));color:var(--rv-ink-1)}
+.rv-st-row.is-mine .rv-st-who{color:var(--rv-ice)}
+.rv-st-row.is-mine{position:relative}
+.rv-st-row.is-mine::before{content:"";position:absolute;inset:-3px -6px;border:1px solid rgba(142,212,255,.45);border-radius:13px;pointer-events:none}
+.rv-st-cell[style*="--a:0.0"]{color:transparent}
+
+@media(max-width:900px){
+  .rv-stage{grid-template-columns:1fr}
+  .rv-st-field{grid-column:1/-1}
+  .rv-st-path ol{grid-template-columns:1fr 1fr;row-gap:26px}
+  .rv-st-node+.rv-st-node::before{display:none}
+}
+@media(max-width:700px){
+  .rv-st-card{padding:20px 16px}
+  .rv-st-h h2{font-size:22px}
+  .rv-st-ring{--size:92px}.rv-st-ring b{font-size:22px}
+  .rv-st-plot{margin:8px 10px 0}
+  .rv-st-row{grid-template-columns:120px repeat(calc(var(--slots) + 1),34px)}
+  .rv-st-who strong{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.rv-st-dot-av{transition:none}}
+@media(max-width:700px){
+  .rv-st-dot .avatar{width:28px;height:28px;font-size:10px}
+  .rv-st-plot{height:calc(var(--lanes)*38px + 52px)}
+  .rv-st-dot{bottom:calc(34px + var(--lane)*38px)}
+  .rv-st-row{grid-template-columns:104px repeat(calc(var(--slots) + 1),minmax(0,1fr));min-width:0;gap:4px}
+  .rv-st-who{gap:6px;padding:0}.rv-st-who .avatar{width:22px;height:22px;font-size:8px}
+  .rv-st-who strong{font-size:12.5px}
+  .rv-st-cell{min-height:34px;font-size:11px;border-radius:7px}
+}
