@@ -1,6 +1,6 @@
 // The Field: hold a player and drag him around his own half of the pitch (a customization toy; nothing is saved to the league).
 // Pure functions (unprojection, clamping, storage) are separate from the pointer code so `node --test` can reach them.
-import {projectPoint} from './rv-field.js';
+import {projectPoint,tokenPos} from './rv-field.js';
 
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 const round=n=>Math.round(n*10)/10+0;
@@ -38,7 +38,7 @@ if(typeof document!=='undefined'){
       plane:{l:num(cs,'--pf-l',2),r:num(cs,'--pf-r',2),t:num(cs,'--pf-t',15),b:num(cs,'--pf-b',1)}};
   };
   const place=(t,g)=>{
-    const q=projectPoint({x:+t.dataset.x,y:+t.dataset.y,W:g.W,H:g.H,tilt:g.tilt,persp:g.persp,plane:g.plane});
+    const q=projectPoint({...tokenPos(t,matchMedia('(max-width:700px)').matches),W:g.W,H:g.H,tilt:g.tilt,persp:g.persp,plane:g.plane});
     t.style.left=q.px.toFixed(1)+'px';t.style.top=q.py.toFixed(1)+'px';t.style.setProperty('--k',q.scale.toFixed(3));
   };
   const syncReset=field=>{
@@ -87,7 +87,7 @@ if(typeof document!=='undefined'){
     const g=geometry(drag.field),r=g.stage.getBoundingClientRect(),side=sideOf(drag.t);
     const p=unprojectPoint({px:e.clientX-drag.ox-r.left,py:e.clientY-drag.oy-r.top,W:g.W,H:g.H,tilt:g.tilt,persp:g.persp,plane:g.plane});
     const c=clampToSide(side,p.x,p.y);
-    drag.t.dataset.x=c.x;drag.t.dataset.y=c.y;place(drag.t,g);
+    drag.t.dataset.x=c.x;drag.t.dataset.y=c.y;drag.t.dataset.moved='1';place(drag.t,g);
   });
   // once a touch drag is live the page must not scroll under the finger
   document.addEventListener('touchmove',e=>{if(drag?.on&&e.cancelable)e.preventDefault()},{passive:false});
@@ -108,7 +108,7 @@ if(typeof document!=='undefined'){
     const t=e.target?.closest?.('.rv-fp');if(!t||!e.key.startsWith('Arrow')||!e.shiftKey)return;
     e.preventDefault();
     const step=e.altKey?1:3,dx={ArrowLeft:-step,ArrowRight:step}[e.key]||0,dy={ArrowUp:-step,ArrowDown:step}[e.key]||0;
-    const side=sideOf(t),c=clampToSide(side,+t.dataset.x+dx,+t.dataset.y+dy);
+    const side=sideOf(t),cur=tokenPos(t,matchMedia('(max-width:700px)').matches),c=clampToSide(side,cur.x+dx,cur.y+dy);
     t.dataset.x=c.x;t.dataset.y=c.y;t.dataset.moved='1';place(t,geometry(t.closest('.rv-field')));
     const map=loadPositions(store());map[posKey(side,t.dataset.player)]={x:c.x,y:c.y};savePositions(store(),map);syncReset(t.closest('.rv-field'));
   });
@@ -119,7 +119,7 @@ if(typeof document!=='undefined'){
     const b=e.target?.closest?.('.rv-field-reset');if(!b)return;
     const field=b.closest('.rv-field'),g=geometry(field),map=loadPositions(store());
     for(const t of field.querySelectorAll('.rv-fp[data-moved]')){
-      delete map[posKey(sideOf(t),t.dataset.player)];t.dataset.x=t.dataset.dx;t.dataset.y=t.dataset.dy;delete t.dataset.moved;place(t,g);
+      delete map[posKey(sideOf(t),t.dataset.player)];delete t.dataset.moved;place(t,g);
     }
     savePositions(store(),map);syncReset(field);
   });

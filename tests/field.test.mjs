@@ -104,3 +104,13 @@ test('saved positions survive junk storage',()=>{
   assert.deepEqual(loadPositions(s),{'home:7':{x:20,y:70}});
   assert.deepEqual(loadPositions({getItem:()=>'not json'}),{});assert.deepEqual(loadPositions({getItem:()=>'[1]'}),{});assert.deepEqual(loadPositions(null),{});
 });
+
+test('phone layout: every token carries phone coordinates, receivers still face off, columns stay 20+ apart within a row',()=>{
+  const home=fieldLayout(ids,slots,'home',true),away=fieldLayout(ids,slots,'away',true);
+  home.forEach((p,i)=>assert.equal(p.x,away[i].x));
+  assert.ok(home.every(p=>p.y>=54&&p.y<=100)&&away.every(p=>p.y<=46));
+  const rows={};for(const p of home)(rows[p.y]??=[]).push(p.x);
+  for(const xs of Object.values(rows)){xs.sort((a,b)=>a-b);xs.forEach((x,i)=>i&&assert.ok(x-xs[i-1]>=20,'row '+xs))}
+  const html=fieldHtml({home:['1'],away:['2'],homeName:'A',awayName:'B',homeScore:'1',awayScore:'2',rosterPositions:slots,token:()=>({})});
+  assert.match(html,/data-mx="[\d.]+" data-my="[\d.]+"/);
+});
