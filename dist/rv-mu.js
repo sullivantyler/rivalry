@@ -123,7 +123,7 @@ export function matchupsPageHtml(ctx) {
     : 'Scores are live, scheduled or not yet verified. They do not enter completed-week rankings.';
   const body = !pairs.length
     ? `<p class="mu-empty">No matchups are posted for week ${week} yet. Check back once Sleeper publishes the schedule.</p>`
-    : (feat ? featureHtml(feat.pair, ctx, feat.mine) : '') + notesHtml(notes, ctx) +
+    : (feat ? featureHtml(feat.pair, ctx, feat.mine) + (ctx.fieldFor ? ctx.fieldFor(feat.pair, feat.mine) : '') : '') + notesHtml(notes, ctx) +
       (rest.length ? `<section class="mu-league" aria-label="Around the league"><header class="mu-section"><h2>Around the league</h2><span>${rest.length} ${rest.length === 1 ? 'game' : 'games'}</span></header><div class="mu-grid">${rest.map((p) => gameCardHtml(p, ctx)).join('')}</div></section>` : '');
   void esc; void mineId;
   return `<div class="mu"><header class="mu-head"><div class="mu-title"><h1>Week ${week}</h1><span class="mu-chip mu-chip-${state}"><i aria-hidden="true"></i>${STATE_LABEL[state]}</span></div><div class="mu-nav">${prev}${next}${back}</div></header>${weekRailHtml({ weeks, active: week, completedWeeks, currentWeek })}${body}<p class="mu-foot">${foot}</p></div>`;
@@ -160,7 +160,7 @@ export function outlookHtml(o, esc, pct) {
   return `<section class="bx2-outlook" aria-label="Matchup outlook"><header><h3>Matchup outlook</h3><span class="mu-chip mu-chip-model"><i aria-hidden="true"></i>Baseline</span></header><div class="bx2-outlook-grid">${cell(esc(o.name), pct(o.win), 'win frequency')}${cell('Tie', pct(o.tie), `${o.samples} score pairs`)}${cell('Within 5', pct(o.close), 'close finish')}${cell('30+ margin', pct(o.blowout), 'lopsided')}</div><p class="bx2-note">Every historical score from one team paired with every score from the other. It describes both teams’ past, not this week’s injuries or lineups.</p></section>`;
 }
 
-export function boxScoreHtml({ pair, week, final, slots, pts, f, esc, team, avatar, record, playerName, outlook = '' }) {
+export function boxScoreHtml({ pair, week, final, slots, pts, f, esc, team, avatar, record, playerName, outlook = '', field = '' }) {
   const [a, b] = pair;
   const sa = Number(a.points ?? 0), sb = Number(b.points ?? 0);
   const m = gameModel(pair, { score: (r) => Number(r.points ?? 0), final, live: !final });
@@ -182,5 +182,5 @@ export function boxScoreHtml({ pair, week, final, slots, pts, f, esc, team, avat
   const bench = (x) => (x.players || []).filter((id) => !(x.starters || []).includes(id)).sort((p, q) => pts(x, q) - pts(x, p))
     .map((id) => `<div class="bx2-bn"><span>${esc(playerName(id))}</span><em>${f(pts(x, id), 2)}</em></div>`).join('') || '<p class="bx2-note">No bench data.</p>';
   const names = [ta.name, tb.name];
-  return `<div class="bx2"><header class="bx2-head"><p class="bx2-k"><span>Week ${week}</span><span class="mu-chip mu-chip-${m.state}"><i aria-hidden="true"></i>${STATE_LABEL[m.state]}</span></p><div class="bx2-top">${side(ta, 0, sa)}<span class="mu-vs" aria-hidden="true">vs</span>${side(tb, 1, sb)}</div><div class="mu-tug" aria-hidden="true"><i style="width:${m.share.toFixed(1)}%"></i></div><p class="bx2-verdict">${verdictText(m, names, esc, f)}</p></header>${outlook}<section class="bx2-compare" aria-label="Head to head">${compare('Starters', f(sa, 2), f(sb, 2), sa, sb)}${compare('Bench', f(ba, 2), f(bb, 2), ba, bb)}<div class="bx2-cmp bx2-cmp-text"><b>${star(ma)}</b><span>Top starter</span><b>${star(mb)}</b></div></section><section class="bx2-lineup" aria-label="Lineup by slot"><div class="bx2-cols"><span>${esc(ta.name)}</span><span></span><span>${esc(tb.name)}</span></div>${lineup}</section><details class="bx2-bench"><summary>Bench</summary><div class="bx2-bgrid"><div>${bench(a)}</div><div>${bench(b)}</div></div></details></div>`;
+  return `<div class="bx2"><header class="bx2-head"><p class="bx2-k"><span>Week ${week}</span><span class="mu-chip mu-chip-${m.state}"><i aria-hidden="true"></i>${STATE_LABEL[m.state]}</span></p><div class="bx2-top">${side(ta, 0, sa)}<span class="mu-vs" aria-hidden="true">vs</span>${side(tb, 1, sb)}</div><div class="mu-tug" aria-hidden="true"><i style="width:${m.share.toFixed(1)}%"></i></div><p class="bx2-verdict">${verdictText(m, names, esc, f)}</p></header>${field}${outlook}<section class="bx2-compare" aria-label="Head to head">${compare('Starters', f(sa, 2), f(sb, 2), sa, sb)}${compare('Bench', f(ba, 2), f(bb, 2), ba, bb)}<div class="bx2-cmp bx2-cmp-text"><b>${star(ma)}</b><span>Top starter</span><b>${star(mb)}</b></div></section><section class="bx2-lineup" aria-label="Lineup by slot"><div class="bx2-cols"><span>${esc(ta.name)}</span><span></span><span>${esc(tb.name)}</span></div>${lineup}</section><details class="bx2-bench"><summary>Bench</summary><div class="bx2-bgrid"><div>${bench(a)}</div><div>${bench(b)}</div></div></details></div>`;
 }

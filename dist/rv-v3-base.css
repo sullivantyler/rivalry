@@ -6,11 +6,12 @@
 /* ---- 1. tokens, scoped to the app shell ---- */
 .premium-app,dialog.rv-v3-skin{
   --rv-bg-0:#000;--rv-bg-1:#08080a;--rv-bg-2:#111113;--rv-bg-3:#1a1a1d;
-  --rv-ink-0:#f5f5f7;--rv-ink-1:#c7c7cc;--rv-ink-2:#98989f;--rv-ink-3:#76767c;
+  --rv-ink-0:#f5f5f7;--rv-ink-1:#c7c7cc;--rv-ink-2:#98989f;--rv-ink-3:#8e8e93;
   --rv-line:rgba(255,255,255,.08);--rv-line-2:rgba(255,255,255,.15);
   --rv-ice:#0a84ff;--rv-good:#30d158;--rv-warn:#ffd60a;--rv-bad:#ff453a;
   --rv-f-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Geist",system-ui,sans-serif;
   --rv-f-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Geist",system-ui,sans-serif;
+  --v3-fill:#0071e3;            /* solid blue behind white text: 4.6:1 */
   --v3-lead:#64d2ff;            /* the one big figure per page */
   --v3-plane:#0c0c0e;           /* grouped surface */
   --v3-raise:#161618;           /* controls, hover */

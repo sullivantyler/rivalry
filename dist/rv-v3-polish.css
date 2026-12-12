@@ -52,8 +52,8 @@
 /* tables: headers sit on the plane, never on a tinted band */
 .premium-app .screen :is(thead,thead tr,th,thead th){background:transparent!important}
 /* the one primary action is solid blue; every other button is a quiet capsule */
-.premium-app .screen button.primary,.premium-app .screen .primary{background:var(--rv-ice);background-image:none;color:var(--v3-on,#fff);border:0;border-radius:999px;font-weight:600;box-shadow:none}
-.premium-app .screen button.primary:hover{background:#2b95ff}
+.premium-app .screen button.primary,.premium-app .screen .primary{background:var(--v3-fill);background-image:none;color:var(--v3-on,#fff);border:0;border-radius:999px;font-weight:600;box-shadow:none}
+.premium-app .screen button.primary:hover{filter:brightness(1.12)}
 .premium-app .screen .controls>button:not(.primary){background:var(--rv-bg-3);border:0;border-radius:999px;color:var(--rv-ink-0);font-weight:600;box-shadow:none}
 .premium-app .screen .controls>button:not(.primary):hover{background:#242428}
 .premium-app .rv-lh{margin-top:var(--v3-s2)}
@@ -77,8 +77,8 @@
 .boot p{color:#98989f}
 
 /* ---- accent themes: tokens only. Azure is the default. ---- */
-html[data-rv-theme=mint] .premium-app{--rv-ice:#5eead4;--v3-lead:#5eead4;--v3-on:#04201b}
-html[data-rv-theme=gold] .premium-app{--rv-ice:#e6c27a;--v3-lead:#f0d49a;--v3-on:#1d1404}
+html[data-rv-theme=mint] .premium-app{--v3-fill:#5eead4;--rv-ice:#5eead4;--v3-lead:#5eead4;--v3-on:#04201b}
+html[data-rv-theme=gold] .premium-app{--v3-fill:#e6c27a;--rv-ice:#e6c27a;--v3-lead:#f0d49a;--v3-on:#1d1404}
 .premium-app{--v3-on:#fff}
 html[data-rv-theme=mint] .premium-app .rv-pc,html[data-rv-theme=mint] .premium-app .rv-market-card,html[data-rv-theme=gold] .premium-app .rv-pc,html[data-rv-theme=gold] .premium-app .rv-market-card{--rv-ice:#8ed4ff}
 .rv-theme{display:inline-flex;align-items:center;gap:8px;margin-left:16px;vertical-align:middle}

@@ -45,6 +45,19 @@ The prototype below is the origin of the look. The live product has since settle
 - **Refraction.** On Chromium the sidebar bends what is behind it: `dist/rv-lens.js` paints a displacement map for the sidebar's exact rounded rectangle and feeds it to `feDisplacementMap` through `backdrop-filter:url(#rv-lens-sb)` (flat in the middle, strongest at the rim). A fixed vivid field (gradient band, ring) sits behind the glass so there is something to bend. Other engines, reduced motion/transparency and phones keep the plain glass. The page, feed, roster and popups have no visible scrollbars (scrolling still works). Home: the content column is capped at 1680px and the feed sits at the right edge (`clamp(300px,20vw,350px)`).
 - **Phone.** Floating dock in the thumb zone with safe-area insets, 16px inputs (no iOS zoom), 44px targets, two-column manager grid.
 
+## 0c. v3 "Azure" and The Field (December 2026)
+
+Supersedes 0b. `dist/rv-v2.css`, `rv-glass.js` and `rv-lens.js` are gone. Stylesheets after the legacy ones: `rv-v3-base` (tokens, type), `rv-v3-shell` (sidebar, top bar, week control), `rv-v3-pages` (heroes, controls, grouped surfaces, tables), `rv-v3-polish` (neutral planes, white capsules, phone dock, accent themes), `rv-v3-entry` (league picker, popups, toast), `rv-field` (The Field). Restore points: tags `v3-0-prototypes` to `v3-6-*`, listed with their commits in `docs/V3-ROADMAP.md`.
+
+- **Canvas.** True black, neutral greys (`--rv-bg-2/3`, `--v3-plane`), one blue (`--rv-ice` #0a84ff for text and links, `--v3-fill` #0071e3 behind white text). The single large figure on a page uses `--v3-lead`.
+- **Selected state.** A white capsule with black ink (`--v3-sel`), everywhere: week control, segmented controls, tabs, radio segments, section tabs. Blue is only for the main action, links, focus and the lead figure.
+- **Type.** System UI stack (SF on Apple devices, Geist elsewhere). Titles `clamp(2.75rem,6vw,4.75rem)` at -0.045em and line-height .98; section titles 1.75rem at -0.03em; body 15px; labels 11 to 12px uppercase at .07 to .12em. Bigger means tighter.
+- **Materials.** Following Apple's HIG: glass is the functional layer only (top bar, week control, phone dock, the Field scoreboard, toast). Content sits on flat planes with hairlines.
+- **Contrast.** `tests/redesign.test.mjs` computes WCAG ratios; every ink token passes 4.5:1 on every surface, white on `--v3-fill` passes, the capsule passes.
+- **Accent themes.** `html[data-rv-theme=mint|gold]` swaps `--rv-ice`, `--v3-fill`, `--v3-lead`, `--v3-on`. Cards keep their original ice. Picker lives in the page footer (`rv-chrome.js`), choice stored per device.
+- **The Field** (`rv-field.js`, `rv-field.css`). Both lineups on a tilted pitch, home on the near half. `fieldLayout` is pure and tested. Tokens stand upright on the plane (counter-rotation). Gold ring and pill mark each side's top scorer; red badge marks injury status; bench sits in a sideline strip. Pointer tilt is off for reduced motion and touch. Used on Home, the Matchups feature, and the box-score popup.
+- **Phone.** The brand in the top bar becomes the page title once the hero scrolls away. iOS standalone meta (black translucent status bar, safe-area inset on the bar).
+
 ## 1. Principles
 
 1. **Content is the surface, glass is the control.** Cards, tables and charts sit directly on the graphite page. Glass is only for things that float above content: navigation, segmented selectors, scroll controls, popovers, tooltips, tab bars, close buttons.

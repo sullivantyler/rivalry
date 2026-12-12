@@ -45,6 +45,7 @@ import {
   duel,
 } from "./analytics.js";
 import { gameDialogHtml } from "./rv-game.js";
+import { fieldHtml } from "./rv-field.js";
 import { normalizeWeekly, buildGameRows, scoringField, OUT_STATUSES } from "./player-weeks.js";
 import { buildActualGames, setActual, getActual } from "./actual-ppg.js";
 import { playedPoints, ppgOf, isThinSample, aggregatePlayers, filterPlayers, sortPlayers } from "./player-rows.js";
@@ -782,6 +783,25 @@ function pairs(w) {
   return [...groups.values()].filter((a) => a.length === 2);
 }
 installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
+function fieldForPair(pair, w) {
+  let [a, b] = pair;
+  if (b.roster_id === selected) [a, b] = [b, a]; // your team always stands on the near half
+  const final = w <= completed(D), started = final || pair.some((r) => Number(r.points) > 0);
+  const rowOf = (id) => (((a.players?.length ? a.players : a.starters) || []).map(String).includes(String(id)) ? a : b);
+  const token = (id) => {
+    const p = D.players?.[id] || {}, ident = teamIdentity(p.team), name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || String(id);
+    const raw = rowOf(id).players_points?.[id], value = started && raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
+    const code = { Out: "OUT", IR: "IR", Questionable: "Q", Doubtful: "D", Suspended: "SUS" }[p.injury_status] || "";
+    return { value, status: code, name, last: splitName(name).last, pos: p.position, color: teamColor(ident.abbr), photo: p.position === "DEF" ? ident.logo : portraitUrl(p) || headshotUrl(id), alt: p.position === "DEF" || !portraitUrl(p) ? null : headshotUrl(id), points: value != null ? f(value) : "—" };
+  };
+  const sa = Number(a.points ?? 0), sb = Number(b.points ?? 0);
+  return `<section class="rv-fieldwrap">${fieldHtml({
+    home: a.starters || [], away: b.starters || [], homeName: team(a.roster_id).name, awayName: team(b.roster_id).name,
+    homeScore: started ? f(sa) : "—", awayScore: started ? f(sb) : "—", caption: final ? "Final" : started ? "Live" : "Scheduled",
+    rosterPositions: D.league.roster_positions, homeShare: started && sa + sb > 0 ? (100 * sa) / (sa + sb) : 50,
+    bench: (a.players || []).filter((id) => !(a.starters || []).includes(id)).slice(0, 12), token,
+  })}</section>`;
+}
 function matchups() {
   const wk = D.weeks[matchWeek - 1] ?? [];
   const final = matchWeek <= completed(D);
@@ -789,6 +809,7 @@ function matchups() {
     pairs: pairs(wk).filter((x) => x[0] && x[1]), week: matchWeek, weeks: D.weeks.length,
     completedWeeks: completed(D), currentWeek: nflWeek(D),
     score, team, avatar, esc, f, record, mineId: selected, final, live: !final && matchWeek === nflWeek(D),
+    fieldFor: (pair, mine) => fieldForPair(pair, matchWeek, mine),
   });
 }
 function matchupDialog(w, id) {
@@ -803,6 +824,7 @@ function matchupDialog(w, id) {
       pts: (m, pid) => Number(m.players_points?.[pid] ?? 0),
       f, esc, team, avatar, record, playerName: player,
       outlook: w > completed(D) ? outlookHtml(duelModel(pair), esc, pct) : "",
+      field: fieldForPair(pair, w, pair.some((r) => r.roster_id === selected)),
     }),
   );
   $("#dialog").className = "rv-player-dialog rv-box-dialog";

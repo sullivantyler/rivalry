@@ -13,8 +13,8 @@
 .premium-app .rv-lh-tiles strong{font:700 2.125rem/1 var(--rv-f-display);font-variation-settings:normal;letter-spacing:-.035em}
 .premium-app .rv-lh-tiles>div:first-child strong{font-size:clamp(2.75rem,5vw,4.25rem);letter-spacing:-.05em;color:var(--v3-lead)}
 .premium-app .rv-lh-tiles>div>span{font-size:.8125rem;color:var(--rv-ink-2)}
-.premium-app .rv-lh-btn{min-height:44px;padding:0 22px;border:0;background:var(--rv-ice);color:var(--v3-on,#fff);font-weight:600;border-radius:999px;box-shadow:none}
-.premium-app .rv-lh-btn:hover{background:#2b95ff}
+.premium-app .rv-lh-btn{min-height:44px;padding:0 22px;border:0;background:var(--v3-fill);color:var(--v3-on,#fff);font-weight:600;border-radius:999px;box-shadow:none}
+.premium-app .rv-lh-btn:hover{filter:brightness(1.12)}
 @media(max-width:800px){
   .premium-app .rv-lh{margin:var(--v3-s2) 0 var(--v3-s4);padding-top:var(--v3-s2)}
   .premium-app .rv-lh-tiles{grid-template-columns:1fr 1fr;margin-top:var(--v3-s4)}
