@@ -153,7 +153,6 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .premium-app .rv-home-head{margin:var(--v2-s1) 0 var(--v2-s3);align-items:flex-end}
 .premium-app .rv-home-head h1{font:800 clamp(2.25rem,4.2vw,3.25rem)/1 var(--rv-f-display);font-variation-settings:"wdth" 84;letter-spacing:-.035em}
 .premium-app .rv-home-head p{color:var(--rv-ink-2);font-size:var(--v2-t-sm);margin-top:8px}
-.premium-app .rv-matchup,.premium-app .rv-lineup,.premium-app .rv-standings,.premium-app .premium-feed{background:var(--v2-plane);border:1px solid var(--rv-line);border-radius:var(--v2-r-lg);box-shadow:none}
 .premium-app .rv-home-grid{gap:var(--v2-s3)}
 .premium-app .rv-slate>header,.premium-app .rv-standings>header,.premium-app .rv-roster-group>header{margin-bottom:var(--v2-s2)}
 .premium-app .rv-section-count{color:var(--rv-ink-2);font-size:var(--v2-t-xs);letter-spacing:.04em}
@@ -195,3 +194,71 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 
 /* seed heat map: fit the narrower column instead of scrolling */
 @media(min-width:701px){.premium-app .po .po-seed-row{min-width:0}}
+
+/* ---------- 14. Liquid Glass: floating sidebar, lens-style active item, glass pills ---------- */
+/* Something colourful has to sit behind glass for it to read as glass, so the page gets a quiet
+   fixed ambient field. Content planes stay near-opaque, so text contrast is unaffected. */
+.premium-app{
+  background:
+    radial-gradient(520px 420px at 4% 96%,rgba(70,150,255,.30),transparent 70%),
+    radial-gradient(460px 380px at 2% 52%,rgba(150,105,255,.20),transparent 72%),
+    radial-gradient(520px 360px at 98% 6%,rgba(90,200,255,.14),transparent 72%),
+    radial-gradient(420px 320px at 46% 104%,rgba(255,120,150,.08),transparent 72%),
+    radial-gradient(ellipse 70% 30% at 60% -8%,rgba(142,212,255,.075),transparent 80%),
+    var(--rv-bg-0);
+  background-attachment:fixed;
+}
+@media(min-width:701px){
+  .premium-app{grid-template-columns:236px minmax(0,1fr)}
+  .premium-app.sidebar-collapsed,.premium-app{--v2-gl-fill:linear-gradient(165deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 38%,rgba(255,255,255,.08))}
+  .premium-sidebar{
+    --mx:28%;--my:0%;
+    top:12px;height:calc(100dvh - 24px);margin:12px 0 12px 12px;padding:22px 10px 12px;
+    border:1px solid transparent;border-radius:30px;
+    background:
+      radial-gradient(240px 180px at var(--mx) var(--my),rgba(255,255,255,.20),transparent 70%) padding-box,
+      var(--v2-gl-fill) padding-box,
+      linear-gradient(rgba(7,11,19,.34),rgba(7,11,19,.34)) padding-box,
+      linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.10) 28%,rgba(255,255,255,.04) 62%,rgba(142,212,255,.45)) border-box;
+    -webkit-backdrop-filter:blur(28px) saturate(1.9) brightness(1.08);backdrop-filter:blur(28px) saturate(1.9) brightness(1.08);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 22px rgba(255,255,255,.05),0 22px 60px rgba(0,0,0,.5),0 2px 10px rgba(0,0,0,.3);
+    overflow:hidden auto;scrollbar-width:none;
+  }
+  .premium-sidebar::-webkit-scrollbar{display:none}
+  .premium-logo{padding:2px 12px 20px}
+  .premium-nav-group>span{color:rgba(232,242,255,.72)}
+  .premium-sidebar-team small{color:rgba(240,246,255,.8)}
+  .premium-app .premium-nav-group button{--mx:50%;--my:50%;color:rgba(240,246,255,.82);border:1px solid transparent}
+  .premium-app .premium-nav-group button:hover{background:rgba(255,255,255,.10);color:#fff}
+  /* active item = a glass lens capsule */
+  .premium-app .premium-nav-group button[aria-current],.premium-app .premium-nav-group button[aria-current=page]{
+    color:#fff;font-weight:600;border-radius:999px;
+    background:
+      radial-gradient(90px 60px at var(--mx) var(--my),rgba(255,255,255,.30),transparent 70%) padding-box,
+      linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.08)) padding-box,
+      linear-gradient(150deg,rgba(255,255,255,.85),rgba(255,255,255,.12) 40%,rgba(142,212,255,.6)) border-box;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -6px 12px rgba(120,190,255,.14),0 6px 16px rgba(0,0,0,.28),0 0 0 .5px rgba(255,255,255,.12);
+    -webkit-backdrop-filter:blur(8px) saturate(1.6);backdrop-filter:blur(8px) saturate(1.6);
+  }
+  .premium-nav-group button[aria-current] svg,.premium-nav-group button[aria-current=page] svg{color:#fff;filter:drop-shadow(0 0 6px rgba(142,212,255,.55))}
+  .premium-sidebar-team{border:1px solid rgba(255,255,255,.22);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.25)}
+  /* floating controls share the material */
+  .premium-app .premium-search,.premium-context .premium-week-group,.premium-app .premium-top-actions button{
+    border:1px solid rgba(255,255,255,.16);
+    background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+    -webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px rgba(0,0,0,.28);
+  }
+  .premium-app .premium-search:hover{background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));border-color:rgba(255,255,255,.26)}
+  .premium-context .premium-week-group .rv-wk-thumb{background:linear-gradient(180deg,#bfe6ff,#7cc6f5);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 12px rgba(80,170,255,.35)}
+}
+@media(min-width:701px) and (max-width:1050px){
+  .premium-app{grid-template-columns:86px minmax(0,1fr)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .premium-sidebar,.premium-app .premium-search,.premium-context .premium-week-group,.premium-app .premium-top-actions button{background:#18212e;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .premium-app .premium-nav-group button[aria-current]{background:#2a3a4e;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(prefers-contrast:more){
+  .premium-sidebar{border-color:rgba(255,255,255,.55)}
+}

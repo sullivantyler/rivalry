@@ -23,3 +23,15 @@ test('the redesign layer never restyles card internals or animates popups',()=>{
 test('contrast floor: tertiary ink used for text is lighter than the old #4d586a',()=>{
   assert.match(css,/--rv-ink-3:#6b7890/);
 });
+
+import {specularPos} from '../dist/rv-glass.js';
+test('specular highlight position is clamped to the element and rounded',()=>{
+  const r={left:100,top:50,width:200,height:400};
+  assert.deepEqual(specularPos(r,200,250),{x:50,y:50});
+  assert.deepEqual(specularPos(r,-500,9999),{x:0,y:100});
+  assert.deepEqual(specularPos({left:0,top:0,width:0,height:0},5,5),{x:50,y:0});
+});
+test('the sidebar glass has reduced-transparency and high-contrast fallbacks',()=>{
+  assert.match(css,/prefers-reduced-transparency:reduce\)\{\s*\.premium-sidebar/);
+  assert.match(css,/prefers-contrast:more\)\{\s*\.premium-sidebar/);
+});
