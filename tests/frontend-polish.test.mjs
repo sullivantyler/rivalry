@@ -112,62 +112,54 @@ test('Trades hero summarises the ledger', () => {
   assert.equal(tradeSummary([], String).topCount, 0);
 });
 
-import { pctValue, ownerName } from '../dist/rv-playoffs.js';
-test('Playoffs helpers read percentages and the owner name', () => {
-  assert.equal(pctValue('25.5%'), 25.5);
-  assert.equal(pctValue('44.5% final'), 44.5);
-  assert.equal(pctValue('8.9–5.1'), null);
-  assert.equal(pctValue('140%'), 100);
-  assert.equal(ownerName("ultimatetds's odds, every scenario"), 'ultimatetds');
-  assert.equal(ownerName('nothing'), '');
-});
-
-import { niceMax, dotLanes, convert, seedCells, stageHtml } from '../dist/playoff-stage.js';
-test('Playoff stage maths', () => {
-  assert.equal(niceMax(25.5), 28);
-  assert.equal(niceMax(0), 10);
-  const lanes = dotLanes([0, 1, 2, 50]);
-  assert.equal(new Set(lanes.slice(0, 3)).size, 3);
-  assert.equal(lanes[3], 0);
-  assert.equal(convert(1, 0), null);
-  assert.equal(convert(1, 2), 0.5);
-  const sc = seedCells({ n: 10, seeds: [5, 3, 0] }, 2);
-  assert.deepEqual(sc.cells, [0.5, 0.3]);
-  assert.ok(Math.abs(sc.miss - 0.2) < 1e-9);
-});
-test('Playoff stage renders path, field and seed map', () => {
-  const rows = [{ id: 1, n: 10, odds: 0.9, semifinals: 6, finals: 4, champion: 2, bye: 3, seeds: [4, 3, 2, 0], expectedSeed: 1.9 }];
-  const html = stageHtml({ rows, selected: 1, teams: [{ id: 1, name: 'Ann' }], slots: 2, esc: (x) => x, pctText: (v) => `${Math.round(v * 100)}%`, avatar: () => '' });
-  assert.match(html, /Ann, stage by stage/);
-  assert.match(html, /data-title-team="1"/);
-  assert.match(html, /rv-st-grid/);
-  assert.equal(stageHtml({ rows, selected: 9, teams: [], slots: 2, esc: String, pctText: String, avatar: () => '' }), '');
-});
-
-import { weekState, gameModel, boardHtml } from '../dist/matchup-board.js';
-test('Matchups board model and markup', () => {
-  assert.equal(weekState(3, 5, 6), 'final');
-  assert.equal(weekState(6, 5, 6), 'live');
-  assert.equal(weekState(7, 5, 6), 'next');
-  const pair = [{ roster_id: 1, matchup_id: 9, points: 70 }, { roster_id: 2, matchup_id: 9, points: 50 }];
-  const score = (r) => r.points;
-  const m = gameModel(pair, { score, final: true, live: false });
+import { weekState, gameModel, weekNotes, featuredGame, matchupsPageHtml, boxScoreHtml, outlookHtml, slotRows } from '../dist/rv-mu.js';
+const muPair = [{ roster_id: 1, matchup_id: 9, points: 70, starters: ['a', 'b'], players: ['a', 'b', 'c'], players_points: { a: 40, b: 30, c: 9 } }, { roster_id: 2, matchup_id: 9, points: 50, starters: ['d', 'e'], players: ['d', 'e'], players_points: { d: 35, e: 15 } }];
+const muCtx = (over = {}) => ({ pairs: [muPair], week: 4, weeks: 14, completedWeeks: 3, currentWeek: 4, score: (r) => r.points, team: (id) => ({ id, name: 'T' + id }), avatar: () => '', esc: String, f: (n, d = 1) => Number(n).toFixed(d), record: () => '1–0', mineId: 1, final: false, live: true, ...over });
+test('Matchups week state and game model', () => {
+  assert.equal(weekState(3, 5, 6), 'final'); assert.equal(weekState(6, 5, 6), 'live'); assert.equal(weekState(7, 5, 6), 'next');
+  const m = gameModel(muPair, { score: (r) => r.points, final: true, live: false });
   assert.equal(m.lead, 0); assert.equal(m.gap, 20); assert.ok(Math.abs(m.share - 58.3333) < 0.001);
-  const ctx = { score, final: false, live: true, team: (id) => ({ name: 'T' + id, id }), avatar: () => '', esc: String, f: (n) => n.toFixed(2), record: () => '1-0', week: 4, mineId: 2 };
-  const html = boardHtml([pair], ctx);
-  assert.match(html, /mb-spot/); assert.match(html, /Your matchup/); assert.match(html, /data-match="4:9"/);
-  assert.doesNotMatch(boardHtml([pair], { ...ctx, mineId: 99 }), /mb-spot/);
+  assert.equal(gameModel([{ points: 0 }, { points: 0 }], { score: (r) => r.points }).lead, -1);
+});
+test('Matchups notes and featured game ignore unplayed games', () => {
+  const none = [[{ roster_id: 1, points: 0 }, { roster_id: 2, points: 0 }]];
+  assert.equal(weekNotes(none, { score: (r) => r.points }), null);
+  const n = weekNotes([muPair], { score: (r) => r.points });
+  assert.equal(n.high.value, 70); assert.equal(n.close.value, 20);
+  assert.equal(featuredGame([muPair], { score: (r) => r.points, mineId: 2 }).mine, true);
+  assert.equal(featuredGame([muPair], { score: (r) => r.points, mineId: 9 }).mine, false);
+  assert.equal(featuredGame([], { score: () => 0, mineId: 1 }), null);
+});
+test('Matchups page keeps its click hooks and handles an empty week', () => {
+  const html = matchupsPageHtml(muCtx());
+  assert.match(html, /data-match="4:9"/); assert.match(html, /data-week="5"/); assert.match(html, /Your matchup/);
+  assert.match(html, /data-team="1"/); assert.doesNotMatch(html, /Around the league/);
+  assert.match(matchupsPageHtml(muCtx({ pairs: [], week: 9 })), /No matchups are posted for week 9/);
+  assert.match(matchupsPageHtml(muCtx({ week: 6 })), /data-action="current-week"/);
+  const three = matchupsPageHtml(muCtx({ pairs: [muPair, [...muPair], [...muPair]], mineId: 99 }));
+  assert.match(three, /2 games/);
+});
+test('Box score lines up starters by slot and shows the outlook only when given', () => {
+  const rows = slotRows(muPair[0], muPair[1], ['QB', 'RB'], (m, id) => m.players_points[id] ?? 0);
+  assert.equal(rows[0].slot, 'QB'); assert.equal(rows[0].edge, 1); assert.equal(rows[1].edge, 1);
+  const base = { pair: muPair, week: 4, final: true, slots: ['QB', 'RB'], pts: (m, id) => m.players_points[id] ?? 0, f: (n, d = 1) => Number(n).toFixed(d), esc: String, team: (id) => ({ id, name: 'T' + id }), avatar: () => '', record: () => '1–0', playerName: (id) => 'P' + id };
+  const html = boxScoreHtml({ ...base, outlook: outlookHtml({ name: 'T1', win: .6, tie: .01, close: .2, blowout: .1, samples: 25 }, String, (v) => `${Math.round(v * 100)}%`) });
+  assert.match(html, /bx2-lineup/); assert.match(html, /Matchup outlook/); assert.match(html, /T1 won by 20\.00/);
+  assert.doesNotMatch(boxScoreHtml(base), /Matchup outlook/);
+  assert.match(outlookHtml(null, String, String), /Not enough completed games/);
 });
 
-import { outcomeStatus } from '../dist/rv-playoffs.js';
-test('Clinching outcome status', () => {
-  assert.equal(outcomeStatus('Open on record'), 'open');
-  assert.equal(outcomeStatus('Eliminated'), 'out');
-  assert.equal(outcomeStatus('Clinched playoff spot'), 'in');
-  assert.equal(outcomeStatus('Unknown'), 'other');
+import { stageChances, ringsSvg, titleRank, bracketModel, roundNames, seedCells, resultsModel, rootingModel, statusKind, tabsHtml, scenarioHtml, bracketHtml, heroHtml } from '../dist/rv-po.js';
+const poRow = (id, o = {}) => ({ id, n: 10, odds: .9, semifinals: 6, finals: 4, champion: 2, bye: 3, seeds: [4, 3, 2, 0], expectedSeed: id, expectedWins: 7, cutoff: { 7: 10 }, ...o });
+test('Playoff rings nest the four stages and never exceed a full turn', () => {
+  const st = stageChances(poRow(1));
+  assert.deepEqual(st.map((s) => s.key), ['playoffs', 'semi', 'final', 'title']);
+  assert.deepEqual(st.map((s) => s.v), [.9, .6, .4, .2]);
+  const svg = ringsSvg(st);
+  assert.equal((svg.match(/po-ring-track/g) || []).length, 4);
+  assert.match(ringsSvg(stageChances(poRow(1, { odds: 1.4 }))), /stroke-dasharray/);
+  assert.equal(titleRank([poRow(1), poRow(2, { champion: 5 })], 2), 1);
 });
-
-import { bracketModel, roundNames, bracketHtml } from '../dist/playoff-stage.js';
 test('Bracket model matches the simulator for 4, 6 and 8 teams', () => {
   assert.equal(bracketModel(4).length, 2);
   assert.deepEqual(bracketModel(6)[0].map((g) => g.map((s) => s.seed)), [[3, 6], [4, 5]]);
@@ -175,8 +167,39 @@ test('Bracket model matches the simulator for 4, 6 and 8 teams', () => {
   assert.deepEqual(bracketModel(8)[0].map((g) => g.map((s) => s.seed)), [[1, 8], [4, 5], [2, 7], [3, 6]]);
   assert.deepEqual(bracketModel(5), []);
   assert.deepEqual(roundNames(6, 3), ['Wild card', 'Semifinals', 'Final']);
-  const rows = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, n: 10, champion: i, expectedSeed: i + 1 }));
-  const teams = rows.map((r) => ({ id: r.id, name: 'T' + r.id }));
-  const html = bracketHtml({ rows, selected: 1, teams, slots: 6, esc: String, pctText: (v) => `${v}`, avatar: () => '' });
-  assert.match(html, /Wild card/); assert.match(html, /bye/); assert.match(html, /is-mine/);
+  const rows = Array.from({ length: 6 }, (_, i) => poRow(i + 1));
+  const html = bracketHtml({ rows, selected: 1, slots: 6, team: (id) => ({ id, name: 'T' + id }), esc: String, pct: (v) => String(v), avatar: () => '' });
+  assert.match(html, /data-title-team="1"/); assert.match(html, /Wild card/);
+  const sc = seedCells({ n: 10, seeds: [5, 3, 0] }, 2);
+  assert.deepEqual(sc.cells, [.5, .3]); assert.ok(Math.abs(sc.miss - .2) < 1e-9);
+});
+test('Scenario results compare against the baseline', () => {
+  const base = [poRow(1, { odds: .5 }), poRow(2, { odds: .5 })], sim = [poRow(1, { odds: .8 }), poRow(2, { odds: .2 })];
+  const m = resultsModel({ sim, baseline: base, selected: 1, lockCount: 1, places: 13, slots: 6 });
+  assert.equal(m.rows[0].id, 1); assert.equal(m.biggest.up[0].id, 1); assert.equal(m.biggest.down[0].id, 2);
+  assert.equal(resultsModel({ sim, baseline: base, selected: 1, lockCount: 0, places: 13, slots: 6 }).biggest, null);
+  assert.equal(resultsModel({ sim: null, baseline: base }), null);
+});
+test('Rooting guide splits strong from weak games and honours the goal', () => {
+  const rows = [{ id: 1, goal: 'playoffs', a: { seed: 2 }, b: { seed: 4 } }];
+  const rooting = [
+    { a: 5, b: 6, aOdds: .7, bOdds: .4, aTitle: .2, bTitle: .1, aBye: 0, bBye: 0, rows },
+    { a: 7, b: 8, aOdds: .5, bOdds: .49, aTitle: .1, bTitle: .1, aBye: 0, bBye: 0, rows },
+  ];
+  const m = rootingModel({ rooting, selected: 1, goal: 'auto', name: String });
+  assert.equal(m.lead.length, 1); assert.equal(m.low.length, 1); assert.equal(m.lead[0].pick, 5);
+  assert.equal(rootingModel({ rooting: [], selected: 1, goal: 'auto' }), null);
+  assert.equal(rootingModel({ rooting, selected: 99, goal: 'seed', name: String }).goal, 'seed');
+});
+test('Playoff status kinds, tabs and scenario hooks', () => {
+  assert.equal(statusKind('Open on record'), 'open'); assert.equal(statusKind('Eliminated on record'), 'out');
+  assert.equal(statusKind('Clinched on record'), 'in'); assert.equal(statusKind('Tied at the cutoff after points'), 'tied');
+  assert.match(tabsHtml('odds'), /data-lab-tab="odds"[^>]*aria-pressed="true"/);
+  const html = scenarioHtml({ esc: String, avatar: () => '', team: (id) => ({ id, name: 'T' + id }), record: () => '1–0', supported: true, games: [{ key: '0:3', a: 1, b: 2, winner: 1, scores: [100, 90] }], lockChips: [{ key: '0:3', label: 'W9 · T1' }], weekOptions: '<option value="0">Week 9</option>', reseed: false, finalWeeks: 1, busy: false, locks: { '0:3': 1 }, results: '' });
+  assert.match(html, /data-lock="0:3:1"/); assert.match(html, /data-lock="0:3:0"/); assert.match(html, /form class="scenario-score" data-key="0:3" data-ids="1:2"/);
+  assert.match(html, /id="scenario-week"/); assert.match(html, /id="reseed"/); assert.match(html, /id="final-weeks"/); assert.match(html, /data-action="simulate"/);
+  assert.match(scenarioHtml({ esc: String, supported: false, locks: {}, lockChips: [], games: [] }), /complete head-to-head schedule/);
+  const hero = heroHtml({ rows: [poRow(1)], selected: 1, teamName: 'Ann', teamOptions: '<option>Ann</option>', pct: (v) => `${Math.round(v * 100)}%`, esc: String, slots: 6 });
+  assert.match(hero, /20%<\/span> to win the title/); assert.match(hero, /id="lab-team"/);
+  assert.match(heroHtml({ rows: null, selected: 1, teamName: 'Ann', teamOptions: '', pct: String, esc: String, slots: 6, busy: true }), /Simulating the season/);
 });

@@ -1,6 +1,5 @@
-import { boxScoreHtml } from "./box-score.js";
-import { weekStripHtml, boardHtml } from "./matchup-board.js";
-import { stageHtml } from "./playoff-stage.js";
+import { matchupsPageHtml, boxScoreHtml, outlookHtml } from "./rv-mu.js";
+import { heroHtml, tabsHtml, overviewHtml, scenarioHtml, resultsModel, resultsHtml, oddsSwitchHtml, oddsHtml, frontierHtml, pathHtml, rootingModel, rootingHtml, clinchModel, clinchHtml, whatifHtml, butterflyHtml, pageHtml } from "./rv-po.js";
 import { tradeSummary, tradeHeroHtml } from "./trade-hero.js";
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
@@ -18,11 +17,9 @@ import {nflWeek,retainWeekSelections,needsLeagueRefresh} from './week-refresh.js
 import {installPageUsability,jumpPageFromHash,publicPage,revealCurrentRoute} from './page-jumps.js';
 import { installLiveMatchups } from "./live-matchups.js";
 import { weeklyEdition } from "./weekly-edition.js";
-import {weeklyBoard, weeklyShare} from "./weekly-board.js";
+import {weeklyShare} from "./weekly-board.js";
 import { assetTrail, tradeFits } from "./trade-stories.js";
 import { benchmark } from "./prop-benchmark.js";
-import { renderPlayoffLive } from "./playoff-live.js";
-import { splitRooting, lowImpactLabel } from "./rv-rooting.js";
 import "./market-ledger-ui.js";
 import { makeUpgradeUI } from "./upgrade-ui.js";
 import { evaluateTrade } from "./trade-engine.js";
@@ -784,40 +781,15 @@ function pairs(w) {
   });
   return [...groups.values()].filter((a) => a.length === 2);
 }
-function matchCard(pair, w) {
-  const final = w <= completed(D);
-  const live = !final && w === Number(D.league.settings.leg);
-  const top = Math.max(...pair.map(score));
-  const gap = Math.abs(score(pair[0]) - score(pair[1]));
-  const side = (m, i) => {
-    const t = team(m.roster_id);
-    const win = final && score(m) === top && gap > 0;
-    const ahead = !final && score(m) === top && gap > 0;
-    return `<div class="rv-mc-side ${win ? "win" : ahead ? "ahead" : ""} ${i ? "right" : ""}">${avatar(t, true)}<button class="team-button rv-mc-name" data-team="${t.id}"><span class="team-name">${esc(t.name)}</span><span class="team-sub">${record(t)}</span></button><b class="rv-mc-score">${f(score(m), 2)}</b></div>`;
-  };
-  const total = score(pair[0]) + score(pair[1]) || 1;
-  const share = (score(pair[0]) / total) * 100;
-  const lead = score(pair[0]) >= score(pair[1]) ? pair[0] : pair[1];
-  return `<div class="match rv-mc ${final ? "final" : live ? "live" : ""}" data-match="${w}:${pair[0].matchup_id}" role="button" tabindex="0" aria-label="Open box score"><div class="match-meta"><span class="rv-mc-state">${live ? '<i class="rv-live-dot"></i>' : ""}${final ? "Final" : live ? "Live" : "Scheduled"}</span><span class="rv-mc-open">Box score ↗</span></div><div class="rv-mc-body">${side(pair[0], 0)}<span class="rv-mc-vs">VS</span>${side(pair[1], 1)}</div><div class="rv-mc-bar" aria-hidden="true"><i style="width:${share.toFixed(1)}%"></i></div><p class="rv-mc-foot">${final && gap > 0 ? `${esc(team(lead.roster_id).name)} won by ${f(gap, 2)}` : final ? "Tied" : gap > 0 ? `${esc(team(lead.roster_id).name)} leads by ${f(gap, 2)}` : "Level"}</p></div>`;
-}
 installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
 function matchups() {
-  const archive = `<div class="section-title rv-mu-title"><div><h2>Week ${matchWeek} matchups</h2><span class="eyebrow">${matchWeek <= completed(D) ? "FINAL SCORES" : "LIVE / SCHEDULED"}</span></div>${matchWeek !== nflWeek(D) ? '<button class="rv-mu-return" data-action="current-week">Current week ↗</button>' : ""}</div><div class="week-buttons rv-weeks mb-weeks">${weekStripHtml({ weeks: D.weeks.length, active: matchWeek, completedWeeks: completed(D), currentWeek: nflWeek(D) })}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}${boardHtml(pairs(D.weeks[matchWeek - 1] || []), { score, team, avatar, esc, f, record, week: matchWeek, mineId: selected, final: matchWeek <= completed(D), live: matchWeek > completed(D) && matchWeek === Number(D.league.settings.leg) })}`;
-  return (
-    (() => {
-      const wk = D.weeks[matchWeek - 1] ?? [];
-      const prs = pairs(wk).filter((x) => x[0] && x[1]);
-      const sc = (r) => Number(r.points ?? 0);
-      const played = prs.filter((x) => sc(x[0]) + sc(x[1]) > 0);
-      const tile = (k, v, sub) => `<div><small>${k}</small><strong>${v}</strong><span>${sub}</span></div>`;
-      const high = [...wk].sort((x, y) => sc(y) - sc(x))[0];
-      const close = [...played].sort((x, y) => Math.abs(sc(x[0]) - sc(x[1])) - Math.abs(sc(y[0]) - sc(y[1])))[0];
-      const blow = [...played].sort((x, y) => Math.abs(sc(y[0]) - sc(y[1])) - Math.abs(sc(x[0]) - sc(x[1])))[0];
-      const nm = (r) => esc(team(r.roster_id)?.manager ?? name(r.roster_id));
-      return `<header class="rv-lh rv-mu-hero"><div class="rv-lh-top"><div><p class="rv-lh-k">MATCHUPS · WEEK ${matchWeek}</p><h1>Where the week is decided.</h1><p class="rv-lh-sub">Open any matchup to trace the result to individual players.</p></div></div><div class="rv-lh-tiles">${tile("Matchups", prs.length, matchWeek <= completed(D) ? "final" : "live or scheduled")}${tile("Top score", high && sc(high) ? f(sc(high), 1) : "—", high && sc(high) ? nm(high) : "no scores yet")}${tile("Closest", close ? f(Math.abs(sc(close[0]) - sc(close[1])), 1) : "—", close ? nm(close[0]) + " v " + nm(close[1]) : "no scores yet")}${tile("Biggest margin", blow ? f(Math.abs(sc(blow[0]) - sc(blow[1])), 1) : "—", blow ? nm(sc(blow[0]) > sc(blow[1]) ? blow[0] : blow[1]) : "no scores yet")}</div></header>`;
-    })() +
-    archive
-  );
+  const wk = D.weeks[matchWeek - 1] ?? [];
+  const final = matchWeek <= completed(D);
+  return matchupsPageHtml({
+    pairs: pairs(wk).filter((x) => x[0] && x[1]), week: matchWeek, weeks: D.weeks.length,
+    completedWeeks: completed(D), currentWeek: nflWeek(D),
+    score, team, avatar, esc, f, record, mineId: selected, final, live: !final && matchWeek === nflWeek(D),
+  });
 }
 function matchupDialog(w, id) {
   const pair = pairs(D.weeks[w - 1] || []).find((p) => p[0].matchup_id === id);
@@ -830,58 +802,68 @@ function matchupDialog(w, id) {
       slots: D.league.roster_positions.filter((x) => x !== "BN"),
       pts: (m, pid) => Number(m.players_points?.[pid] ?? 0),
       f, esc, team, avatar, record, playerName: player,
-      extra: w > completed(D) ? duelPanel(pair) : "",
+      outlook: w > completed(D) ? outlookHtml(duelModel(pair), esc, pct) : "",
     }),
   );
   $("#dialog").className = "rv-player-dialog rv-box-dialog";
 }
 function lab() {
-  const t = team(selected),
-    swaps = T.map((d) => ({ t: d, games: swapSchedule(t.id, d.id, weeks()) }))
-      .map((x) => ({ ...x, w: x.games.reduce((s, g) => s + g.result, 0) }))
-      .sort((a, b) => b.w - a.w),
-    comparison = swapSchedule(selected, other, weeks());
+  const t = team(selected);
+  const rows = sim ?? baseline ?? null;
+  const slots = Number(D.league.settings.playoff_teams) || 6;
+  const base = { rows, selected, slots, team, esc, pct, avatar, f };
   const future = scenarioFuture();
   const supported =
-    !D.league.settings.divisions &&
-    !D.league.settings.league_average_match &&
-    [4, 6, 8].includes(D.league.settings.playoff_teams) &&
-    T.every((t) => t.games.length >= 3) &&
+    !D.league.settings.divisions && !D.league.settings.league_average_match &&
+    [4, 6, 8].includes(D.league.settings.playoff_teams) && T.every((x) => x.games.length >= 3) &&
     future.length > 0 && future.every((w) => pairs(w).length * 2 === T.length);
-  const row = (sim ?? baseline)?.find((r) => r.id === selected);
-  const share = (key) => (row ? pct(row[key] / row.n) : "—");
-  const tab = (id, label) => `<button data-lab-tab="${id}" ${labTab === id ? 'class="active" aria-pressed="true"' : 'aria-pressed="false"'}>${label}</button>`;
-  const hero = `<header class="rv-lh rv-ph2"><div class="rv-lh-top"><div><p class="rv-lh-k">PLAYOFFS · WEEK ${Math.max(1, completed(D))}</p><h1>The road to the trophy.</h1><p class="rv-lh-sub">${esc(t.name)}'s odds, every scenario and the exact math — one place.</p></div><button class="rv-lh-btn" data-lab-tab="scenarios">Explore a scenario →</button></div><div class="rv-lh-tiles"><div><small>Make playoffs</small><strong>${row ? pct(row.odds) : "—"}</strong><span>${esc(t.name)}</span></div><div><small>First-round bye</small><strong>${row ? share("bye") : "—"}</strong><span>top seed reward</span></div><div><small>Reach final</small><strong>${row ? share("finals") : "—"}</strong><span>championship game</span></div><div><small>Win title</small><strong>${row ? share("champion") : "—"}</strong><span>${sim ? "with your locks" : "model estimate"}</span></div></div></header>`;
-  const tabs = `<div class="rv-lab-tabs" role="group" aria-label="Playoff sections">${tab("overview", "Overview")}${tab("scenarios", "Scenarios")}${tab("odds", "Title odds")}${tab("clinch", "Clinching")}${tab("whatif", "What-ifs")}</div>`;
-  const views = {
-    overview: ((sim ?? baseline) ? stageHtml({ rows: sim ?? baseline, selected, teams: T, slots: Number(D.league.settings.playoff_teams) || 6, esc, pctText: (v) => pct(v), avatar }) : court.playoffSummary()) + (rooting.length?'<details class="deep-dive weekly-disclosure"><summary>Explore matchup stakes & rooting interests</summary>'+weeklyBoard(rooting, completed(D)+scenarioWeek+1, name, esc)+'</details>':''),
-    scenarios: panel(
-      "Remaining schedule",
-      '<div class="panel-body">' + scenarioControls(future, supported) +
-      '<div id="sim-results" aria-live="polite">' + simulationResults() + '</div></div>',
-      "",
-      "Three thousand reproducible model paths. Unlocked scores use adaptive historical distributions. A winner-only lock samples score pairs consistent with that winner. A narrow historical range can use the league scoring distribution. Bracket configuration is a model assumption.",
-    ),
-    odds: oddsViewHtml(),
-    clinch: renderPlayoffLive({ D, teams: T, selected, asOf, locks, esc }) || '<p class="notice">Clinching scenarios are not available for this league and week.</p>',
-    whatif: `<div class="controls"><label>Borrow a schedule<select id="donor">${options(other)}</select></label><button class="text-button" data-action="method">How the experiments work ↗</button></div><div class="split">${panel("Schedule multiverse", `<div class="panel-body"><span class="eyebrow lime">FIXED SCORES · ALTERNATE OPPONENTS</span><h2 style="font-size:42px;margin:16px 0">${f(swaps.find((x) => x.t.id === other)?.w)} win-equivalents</h2><p style="font-size:12px">${esc(t.name)} against ${esc(name(other))}’s opponents, versus ${f(t.wins + t.ties * 0.5)} in reality.</p>${swaps.map((x) => bar(esc(x.t.manager), x.w, Math.max(t.games.length, 1), f(x.w), x.t.id === other ? "var(--lime)" : "#647458")).join("")}</div>`, "", "Scores stay in their original weeks. If the borrowed opponent is you, the donor becomes your opponent. A tie counts as half a win. This is a single-team counterfactual, not a coherent league rescheduling.")} ${panel("The road, week by week", `<div class="table-wrap" style="margin-top:22px"><table><thead><tr><th>Week</th><th>Alternate opponent</th><th>Your score</th><th>Their score</th><th>Result</th></tr></thead><tbody>${comparison.map((g) => `<tr><td>${g.week}</td><td>${esc(name(g.opponent))}</td><td>${f(g.points)}</td><td>${f(g.against)}</td><td class="${g.result === 1 ? "lime" : g.result === 0 ? "red" : ""}">${g.result === 1 ? "W" : g.result === 0 ? "L" : "T"}</td></tr>`).join("")}</tbody></table></div>`)}</div>${panel("The butterfly effect", `<div class="panel-body"><div class="controls"><label>Add points to each of your completed weeks <input type="range" class="range" id="swing" min="0" max="30" step="0.5" value="${swing}"></label><strong class="lime" id="swing-value">+${f(swing)} points</strong></div><div id="butterfly">${butterfly(t)}</div></div>`, "", "Sensitivity analysis, not an assertion that these points were available. Other teams’ scores stay fixed. No probabilities are implied.")} `,
-  };
-  return hero + tabs + `<div class="rv-lab-view">${views[labTab] ?? views.overview}</div>`;
-}
-function oddsViewHtml() {
-  const hasGuide = rooting.length > 0;
-  const view = hasGuide ? oddsView : "odds";
-  const sw = (id, label) => `<button data-odds-view="${id}" aria-pressed="${view === id}" class="${view === id ? "active" : ""}">${label}</button>`;
-  const switcher = hasGuide ? `<div class="rv-lab-tabs rv-sub-tabs" role="group" aria-label="Title odds sections">${sw("odds", "Odds")}${sw("guide", "Rooting guide")}</div>` : "";
-  const body = view === "guide" ? '<div id="rooting-results">' + rootingPanel() + '</div>' : titleOdds();
-  return '<section class="panel rv-odds-panel">' + switcher + '<div class="panel-body">' + body + '</div></section>';
+  const hero = heroHtml({ ...base, teamName: t.name, teamOptions: options(), busy: simulationBusy });
+  let body = "";
+  if (labTab === "overview") body = overviewHtml({ ...base, emptyNote: simulationBusy ? "Building the playoff picture…" : "" });
+  else if (labTab === "scenarios") {
+    const first = completed(D) + 1, index = Math.min(scenarioWeek, Math.max(future.length - 1, 0));
+    const message = asOf !== completed(D) ? "Choose the latest completed week to run scenarios. Completed games are fixed."
+      : !future.length ? "The regular season is over. Use Clinching for the live bracket." : "";
+    const places = Math.max(0, regularEnd() - (D.league.settings.start_week || 1) + 1);
+    const model = rows && sim && baseline ? resultsModel({ sim, baseline, selected, lockCount: Object.keys(locks).length, places, slots }) : null;
+    body = scenarioHtml({
+      esc, avatar, team, record, supported, message, busy: simulationBusy, locks,
+      reseed: !!playoffConfig.reseed, finalWeeks: playoffConfig.finalWeeks,
+      weekOptions: future.map((_, i) => `<option value="${i}"${i === index ? " selected" : ""}>Week ${first + i}</option>`).join(""),
+      games: supported ? pairs(future[index]).map(([x, y]) => {
+        const key = index + ":" + x.matchup_id, lock = locks[key];
+        return { key, a: x.roster_id, b: y.roster_id, winner: lock?.winner ?? lock, scores: lock?.scores };
+      }) : [],
+      lockChips: Object.entries(locks).map(([key, lock]) => ({ key, label: "W" + (first + Number(key.split(":")[0])) + " · " + name(lock.winner ?? lock) })),
+      results: simulationBusy && !model ? "<p class=\"po-empty\">Recalculating season paths…</p>" : resultsHtml(model, { team, esc, pct, avatar, f, selected, name }),
+    });
+  } else if (labTab === "odds") {
+    const hasGuide = rooting.length > 0, view = hasGuide ? oddsView : "odds";
+    const mine = rows?.find((r) => r.id === selected);
+    const tctx = { ...base, teamName: t.name };
+    body = (hasGuide ? oddsSwitchHtml(view) : "") + (view === "guide"
+      ? '<div id="rooting-results">' + rootingHtml(rootingModel({ rooting, selected, goal: rootingGoal, name }), { rootingGoal, esc, pct, f, name, team, avatar, teamName: t.name }) + "</div>"
+      : oddsHtml(tctx) + (sim ? frontierHtml(mine, tctx) + pathHtml(mine, tctx) : ""));
+  } else if (labTab === "clinch") {
+    body = clinchHtml(clinchModel({ D, teams: T, selected, asOf, locks, completed: completed(D), name }), { esc, pct, team, avatar });
+  } else {
+    const swaps = T.map((d) => ({ t: d, games: swapSchedule(t.id, d.id, weeks()) }))
+      .map((x) => ({ ...x, w: x.games.reduce((s, g) => s + g.result, 0) })).sort((p, q) => q.w - p.w);
+    const comparison = swapSchedule(selected, other, weeks());
+    body = whatifHtml({
+      esc, f, avatar, team, donorOptions: options(other), myName: t.name, donorName: name(other),
+      realWins: t.wins + t.ties * 0.5, donorWins: swaps.find((x) => x.t.id === other)?.w ?? 0,
+      ranking: swaps.map((x) => ({ id: x.t.id, manager: x.t.manager, w: x.w, isDonor: x.t.id === other, isMine: x.t.id === t.id })),
+      games: comparison.map((g) => ({ week: g.week, oppName: name(g.opponent), points: g.points, against: g.against, result: g.result })),
+      swing, butterfly: butterfly(t),
+    });
+  }
+  return pageHtml({ hero, tabs: tabsHtml(labTab), body });
 }
 function butterfly(t) {
-  const changed = t.games.filter(
-    (g) =>
-      g.against != null && outcome(g.points + swing, g.against) !== g.result,
-  );
-  return `<h3>${changed.length} result${changed.length === 1 ? "" : "s"} change with +${f(swing)} points.</h3>${changed.map((g) => `<div class="match-line"><button class="text-button" data-match="${g.week}:${g.raw.matchup_id}">Week ${g.week} vs. ${esc(name(g.opponent))} ↗</button><span>${g.result === 0 ? "Loss" : "Tie"} → ${outcome(g.points + swing, g.against) === 1 ? "Win" : "Tie"}</span></div>`).join("") || '<p style="font-size:12px">None of the completed results cross the win/tie boundary at this score change.</p>'}`;
+  const changed = t.games.filter((g) => g.against != null && outcome(g.points + swing, g.against) !== g.result)
+    .map((g) => ({ week: g.week, matchup: g.raw.matchup_id, opponent: g.opponent, result: g.result, points: g.points, against: g.against }));
+  return butterflyHtml({ changed, swing, f, esc, name, outcome });
 }
 function runScenario() {
   if (
@@ -953,81 +935,6 @@ function runScenario() {
 }
 function scenarioFuture() {
   return D.weeks.slice(Math.min(completed(D), regularEnd()), regularEnd());
-}
-function scenarioControls(future, supported) {
-  if (asOf !== completed(D)) return "<p>Choose the latest completed week to run live scenarios. Completed games are fixed.</p>";
-  if (!future.length) {
-    const bracket = (D.bracket ?? []).filter((game) => game.t1 && game.t2);
-    return '<h3>Sleeper playoff bracket</h3>' + (bracket.length ? bracket.map((game) =>
-      '<div class="match-line"><strong>Round ' + esc(game.r) + '</strong><span>' +
-      esc(name(game.t1)) + ' vs ' + esc(name(game.t2)) + '</span><span>' +
-      (game.w ? esc(name(game.w)) + ' advanced' : 'Pending') + '</span></div>').join('') :
-      '<p>Sleeper has not posted playoff pairings.</p>');
-  }
-  if (!supported) return "<p>Forecasting requires a complete standard head-to-head schedule, 4, 6 or 8 playoff teams, and three completed games per team.</p>";
-  const first = completed(D) + 1;
-  const index = Math.min(scenarioWeek, future.length - 1);
-  const lockRows = Object.entries(locks).map(([key, lock]) => {
-    const [week] = key.split(':');
-    return '<button type="button" data-lock="' + key + ':0">Remove W' + (first + Number(week)) +
-      ' · ' + esc(name(lock.winner ?? lock)) + '</button>';
-  }).join('');
-  return '<div id="scenario-controls" class="controls upgrade-controls"><label>Perspective<select id="lab-team">' + options() + '</select></label><label>Week<select id="scenario-week">' +
-    future.map((_, i) => '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>Week ' + (first + i) + '</option>').join('') +
-    '</select></label><label>Bracket<select id="reseed"><option value="false">Fixed bracket</option><option value="true"' +
-    (playoffConfig.reseed ? ' selected' : '') + '>Reseed each round</option></select></label><label>Final<select id="final-weeks"><option value="1">One week</option><option value="2"' +
-    (playoffConfig.finalWeeks === 2 ? ' selected' : '') + '>Two weeks</option></select></label></div>' +
-    '<div class="scenario-grid">' + pairs(future[index]).map(([a, b]) => {
-      const key = index + ':' + a.matchup_id;
-      const lock = locks[key];
-      const selectedWinner = lock?.winner ?? lock;
-      return '<article class="scenario-game"><strong>' + esc(name(a.roster_id)) + ' vs ' + esc(name(b.roster_id)) +
-        '</strong><div class="toggle-row">' + [a, b].map((row) => {
-          const pressed = row.roster_id === selectedWinner;
-          return '<button data-lock="' + key + ':' + row.roster_id + '" aria-pressed="' + pressed + '" class="' + (pressed ? 'active' : '') + '">' +
-            esc(team(row.roster_id)?.manager ?? name(row.roster_id)) + '</button>';
-        }).join('') + '</div><details><summary>Enter exact scores</summary><form class="scenario-score" data-key="' +
-        key + '" data-ids="' + a.roster_id + ':' + b.roster_id + '"><label>' + esc(name(a.roster_id)) +
-        '<input name="left" type="number" step=".01" required value="' + (lock?.scores?.[0] ?? '') + '"></label><label>' +
-        esc(name(b.roster_id)) + '<input name="right" type="number" step=".01" required value="' + (lock?.scores?.[1] ?? '') +
-        '"></label><button type="submit">Lock scores</button></form></details></article>';
-    }).join('') + '</div><div class="controls upgrade-controls">' + lockRows +
-    '<button class="primary" data-action="simulate">' + (simulationBusy ? 'Recalculating…' : 'Run simulation') +
-    '</button><button data-action="reset-sim">Reset outcomes</button></div>';
-}
-function simulationResults(part = 'table') {
-  if (!sim) return simulationBusy ? '<p>Recalculating season paths…</p>' : '';
-  const pairs = sim.map((r) => [r, baseline.find((b) => b.id === r.id)])
-    .sort((a, b) => b[0].odds - a[0].odds);
-  const delta = ([r, b]) => r.odds - b.odds;
-  const movers = [...pairs].sort((a, b) => delta(b) - delta(a));
-  const metric = (a, b) => Math.abs(a - b) < 0.0005 ? pct(a) : pct(b) + ' → ' + pct(a) + ' <small>(' + sign((a - b) * 100) + ' pp)</small>';
-  const count = (rows, key) => rows[key] / rows.n;
-  const cutoff = (row) => Object.entries(row.cutoff).reduce((sum, [wins, count]) => sum + Number(wins) * count / row.n, 0);
-  const row = sim.find((r) => r.id === selected);
-  const original = baseline.find((r) => r.id === selected);
-  const summary = Object.keys(locks).length && movers.length
-    ? '<p class="scenario-impact"><strong>Biggest playoff swing</strong> ' +
-      esc(name(movers[0][0].id)) + ' ' + sign(delta(movers[0]) * 100) + ' pp · ' +
-      esc(name(movers.at(-1)[0].id)) + ' ' + sign(delta(movers.at(-1)) * 100) + ' pp</p>' : '';
-  const wins = (result, places) => f(result.expectedWins) + '–' + f(places - result.expectedWins);
-  const places = Math.max(0, regularEnd() - (D.league.settings.start_week || 1) + 1);
-  const arrow = (x, y) => x === y ? x : x + ' → ' + y;
-  const cutA = f(cutoff(baseline[0])), cutB = f(cutoff(sim[0]));
-  return summary + '<p>Expected playoff cutoff ' + arrow(cutA, cutB) +
-    ' win equivalents. 0% and 100% describe sampled paths.</p>' +
-    '<div class="table-wrap"><table><thead><tr><th>Manager</th><th>Playoffs</th><th>Miss</th><th>First</th><th>Bye</th><th>Title</th><th>Expected W–L equivalents</th><th>Expected seed</th></tr></thead><tbody>' +
-    pairs.map(([r, b]) => '<tr><td>' + teamLink(team(r.id)) + '</td><td>' + metric(r.odds, b.odds) +
-    '</td><td>' + metric(1 - r.odds, 1 - b.odds) + '</td><td>' + metric(count(r, 'first'), count(b, 'first')) +
-    '</td><td>' + (D.league.settings.playoff_teams === 6 ? metric(count(r, 'bye'), count(b, 'bye')) : '—') +
-    '</td><td>' + metric(count(r, 'champion'), count(b, 'champion')) + '</td><td>' + arrow(wins(b, places), wins(r, places)) +
-    '</td><td>' + arrow(f(b.expectedSeed), f(r.expectedSeed)) + '</td></tr>').join('') + '</tbody></table></div>' +
-    '<details class="panel-body"><summary>Seed probabilities for ' + esc(name(selected)) + '</summary>' +
-    row.seeds.map((n, i) => bar('Seed ' + (i + 1), n / row.n * 100, 100, metric(n / row.n, original.seeds[i] / original.n))).join('') +
-    '</details>';
-}
-function titleOdds() {
-  return sim ? championshipPanel() + thresholdPanel() : (simulationBusy ? '<p>Recalculating season paths…</p>' : '');
 }
 function rivalries() {
   const t = team(selected),
@@ -2045,90 +1952,11 @@ try {
     `<div class="boot"><div class="brand">RIVALRY</div><h2>Connection interrupted.</h2><p>${esc(e.message)}</p><button onclick="location.reload()">Try again</button></div>`;
 }
 
-function thresholdPanel() {
-  const r = sim?.find((x) => x.id === selected);
-  if (!r) return "";
-  return (
-    '<h3 style="margin-top:24px">Your qualification frontier</h3><p style="font-size:11px">Playoff qualification within sampled paths at each final win-equivalent total. This is not an exact clinching threshold.</p>' +
-    Object.entries(r.records)
-      .sort((a, b) => Number(a[0]) - Number(b[0]))
-      .map(([wins, v]) =>
-        bar(
-          wins + " wins · " + v.total + " paths",
-          (v.qualified / v.total) * 100,
-          100,
-          pct(v.qualified / v.total),
-        ),
-      )
-      .join("")
-  );
-}
-function rootingPanel() {
-  if (!rooting.length) return "";
-  const goal = rootingGoal==="auto" ? rooting[0].rows.find(r=>r.id===selected)?.goal || "playoffs" : rootingGoal;
-  const key=goal==="title"?"Title":goal==="bye"?"Bye":"Odds";
-  const keyA="a"+key, keyB="b"+key;
-  return (
-    '<h3>Your weekly rooting guide</h3><div class="controls"><label>What matters most?<select id="rooting-goal"><option value="auto" ' + (rootingGoal === "auto" ? "selected" : "") + '>Situation-based objective</option><option value="playoffs" ' +
-    (rootingGoal === "playoffs" ? "selected" : "") +
-    '>Make the playoffs</option><option value="seed" ' + (rootingGoal === "seed" ? "selected" : "") + '>Improve final standing</option><option value="bye" ' +
-    (rootingGoal === "bye" ? "selected" : "") +
-    '>Earn a bye</option><option value="title" ' +
-    (rootingGoal === "title" ? "selected" : "") +
-    '>Win the championship</option></select></label></div><p class="small-copy">Personalized for ' +
-    esc(name(selected)) +
-    (" · " + ({seed:"Final standing",title:"Championship",bye:"First-round bye",playoffs:"Playoff berth"}[goal])) +". Paired 1,500-path interventions keep other manual locks fixed. Differences below 3 percentage points are weak evidence; choose an objective to see why the preferred winner can change.</p>" +
-    (() => {
-      const items = rooting.map((r) => {
-        const focus=r.rows.find(row=>row.id===selected);
-        const a = goal==="seed"?-focus.a.seed:r[keyA] || 0,
-          b = goal==="seed"?-focus.b.seed:r[keyB] || 0,
-          delta = Math.abs(a - b),
-          weak = delta < (goal==="seed"?.1:.03),
-          different = r.aOdds > r.bOdds !== r.aTitle > r.bTitle;
-        const html = '<div class="match' + (weak ? ' is-weak' : '') + '"><div class="match-line"><strong>' +
-          (weak ? esc(name(r.a)) + " vs " + esc(name(r.b)) : esc(name(a >= b ? r.a : r.b)) + " wins") +
-          '</strong><span class="' + (weak ? "muted" : "lime") + '">' +
-          (goal==="seed"?f(delta)+' places':f(delta * 100)+' pp') + '</span></div><p class="small-copy">' +
-          esc(name(r.a)) + " wins: " + (goal==="seed"?"seed "+f(-a):pct(a)) + " · " +
-          esc(name(r.b)) + " wins: " + (goal==="seed"?"seed "+f(-b):pct(b)) +
-          (different ? '<br><span class="blue">The playoff and title objectives favor different outcomes in this sample.</span>' : "") +
-          "</p></div>";
-        return { delta, strong: !weak, html };
-      });
-      const { lead, low } = splitRooting(items);
-      return (lead.length ? lead.map((x) => x.html).join("") : '<p class="small-copy rv-rt-none">No game moves this objective by a meaningful amount right now.</p>') +
-        (low.length ? '<details class="rv-rt-low"><summary>' + lowImpactLabel(low.length) + '</summary>' + low.map((x) => x.html).join("") + '</details>' : "");
-    })()
-  );
-}
-function duelPanel(pair) {
-  const a = team(pair[0].roster_id),
-    b = team(pair[1].roster_id),
-    d = duel(
-      a.games.map((g) => g.points),
-      b.games.map((g) => g.points),
-    );
-  if (!d || a.games.length < 3 || b.games.length < 3)
-    return notice(
-      "Not enough completed history for an empirical matchup model.",
-    );
-  return (
-    notice(
-      "EMPIRICAL BASELINE · Every historical score from one team is paired with every score from the other. Descriptive resampling, not a roster-aware projection or pregame archived forecast.",
-    ) +
-    '<div class="stats">' +
-    stat(
-      esc(a.manager),
-      pct(d.win),
-      "Win frequency in resampled score pairs",
-      "lime",
-    ) +
-    stat("Tie", pct(d.tie), d.samples + " score pairs") +
-    stat("Within 5 points", pct(d.close), "Close-game frequency") +
-    stat("30+ point margin", pct(d.blowout), "Either team wins by 30+") +
-    "</div>"
-  );
+function duelModel(pair) {
+  const a = team(pair[0].roster_id), b = team(pair[1].roster_id);
+  if (a.games.length < 3 || b.games.length < 3) return null;
+  const d = duel(a.games.map((g) => g.points), b.games.map((g) => g.points));
+  return d ? { ...d, name: a.name } : null;
 }
 
 function archivePanel() {
@@ -2604,110 +2432,6 @@ function powerPanel() {
       "</div></div>",
     "",
     "Ratings measure past performance, not injury-adjusted future roster strength. Schedule luck is separate. Rank-band resampling is a sensitivity measure, not a guarantee. Tied teams share a competition rank; “outright #1” excludes ties.",
-  );
-}
-function championshipPanel() {
-  if (!sim) return "";
-  const ranked = [...sim].sort((a, b) => b.champion - a.champion),
-    mine = sim.find((r) => r.id === selected);
-  return (
-    '<div class="championship-section"><div class="section-title"><div><div class="eyebrow lime">THE ROAD TO THE TROPHY</div><h2>Only one team gets the last word.</h2></div><span class="badge">3,000 COMPLETE SEASON PATHS</span></div><div class="championship-grid">' +
-    ranked
-      .map(
-        (r) =>
-          '<button class="title-card" data-title-team="' +
-          r.id +
-          '"><span class="eyebrow">' +
-          esc(team(r.id).manager) +
-          "</span><strong>" +
-          pct(r.champion / r.n) +
-          '</strong><small>championship chance</small><div class="bar-track"><div class="bar-fill" style="width:' +
-          (r.champion / r.n) * 100 +
-          '%"></div></div><p>' +
-          pct(r.finals / r.n) +
-          " final · " +
-          pct(r.semifinals / r.n) +
-          " semifinal</p></button>",
-      )
-      .join("") +
-    '</div><div class="split" style="margin-top:24px"><div><h3>' +
-    esc(name(selected)) +
-    " · the funnel</h3>" +
-    bar("Make playoffs", mine.odds * 100, 100, pct(mine.odds)) +
-    bar(
-      "Reach semifinal",
-      (mine.semifinals / mine.n) * 100,
-      100,
-      pct(mine.semifinals / mine.n),
-    ) +
-    bar(
-      "Reach final",
-      (mine.finals / mine.n) * 100,
-      100,
-      pct(mine.finals / mine.n),
-    ) +
-    bar(
-      "Win title",
-      (mine.champion / mine.n) * 100,
-      100,
-      pct(mine.champion / mine.n),
-    ) +
-    "</div><div><h3>Your possible final opponents</h3>" +
-    Object.entries(mine.finalOpponents)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map(([id, count]) =>
-        bar(
-          esc(team(Number(id)).manager),
-          (count / Math.max(mine.finals, 1)) * 100,
-          100,
-          pct(count / Math.max(mine.finals, 1)),
-        ),
-      )
-      .join("") +
-    '<p class="small-copy">Share of your sampled final appearances. Conditional on reaching the final, not the chance of that matchup occurring overall.</p></div></div>' +
-    (mine.titlePath
-      ? '<details class="sample-path"><summary>Explore one sampled championship path for ' +
-        esc(name(selected)) +
-        '</summary><p class="small-copy">One illustrative winning path, selected from the simulation. These scores and results are hypothetical, not a prediction or actual result.</p><div class="bracket-rounds">' +
-        mine.titlePath
-          .map(
-            (round, i) =>
-              '<section><span class="eyebrow">' +
-              (i === mine.titlePath.length - 1
-                ? "FINAL"
-                : i === mine.titlePath.length - 2
-                  ? "SEMIFINAL"
-                  : "OPENING ROUND") +
-              "</span>" +
-              round
-                .map(
-                  (g) =>
-                    '<div class="bracket-game"><div class="' +
-                    (g.winner === g.a ? "lime" : "") +
-                    '">#' +
-                    g.seedA +
-                    " " +
-                    esc(team(g.a).manager) +
-                    " <b>" +
-                    f(g.scoreA) +
-                    '</b></div><div class="' +
-                    (g.winner === g.b ? "lime" : "") +
-                    '">#' +
-                    g.seedB +
-                    " " +
-                    esc(team(g.b).manager) +
-                    " <b>" +
-                    f(g.scoreB) +
-                    "</b></div></div>",
-                )
-                .join("") +
-              "</section>",
-          )
-          .join("") +
-        "</div></details>"
-      : "<p>No winning path appeared for this team in this sample. That does not prove elimination.</p>") +
-    "</div>"
   );
 }
 document.addEventListener("click", (e) => {
