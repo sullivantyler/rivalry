@@ -1,0 +1,117 @@
+{
+  "version": "pbp-drive-fg-opportunity-v1",
+  "source": "nflverse PBP drive features and attempt outcomes; current V1 comparator uses existing Sleeper/nflverse model artifact",
+  "dataset": {
+    "teamGames": 5666,
+    "driveCount": 62856,
+    "kickingAttempts": 11095
+  },
+  "methodology": {
+    "candidate": "standardized ridge regression (lambda 1; intercept unpenalized)",
+    "features": [
+      "team prior-game drives",
+      "team drive reach rate at opponent 40",
+      "team FG attempts per drive",
+      "team touchdown drives per drive",
+      "opponent offense drive reach rate at opponent 40",
+      "opponent FG attempts per drive",
+      "opponent touchdown drives per drive"
+    ],
+    "output": "expected team FG attempts; no individual kicker mapping"
+  },
+  "limitations": [
+    "2025–2026 were examined during V1 development and are diagnostic, not untouched holdouts.",
+    "This estimates team-level attempt opportunity only; it does not produce individual kicker projections or incorporate point-in-time weather, coaching, active status or market quotes.",
+    "Retain V1 unless validated unseen evidence supports promotion."
+  ],
+  "cohorts": [
+    {
+      "season": 2023,
+      "method": "rolling origin by week; fit only earlier games; features summarize each offense and opposing defense drives/field-position reaches/FG and TD rates",
+      "pbpDrive": {
+        "n": 544,
+        "mae": 1.039892672960772,
+        "rmse": 1.306588595692666,
+        "bias": -0.02271327556990149
+      },
+      "v1TeamOpportunity": {
+        "n": 544,
+        "mae": 1.0413835264271762,
+        "rmse": 1.3040861305685578,
+        "bias": -0.038119471727805804
+      },
+      "expandingMean": {
+        "n": 544,
+        "mae": 1.0384898278445953,
+        "rmse": 1.3040793531102661,
+        "bias": -0.018699653951641387
+      }
+    },
+    {
+      "season": 2024,
+      "method": "rolling origin by week; fit only earlier games; features summarize each offense and opposing defense drives/field-position reaches/FG and TD rates",
+      "pbpDrive": {
+        "n": 544,
+        "mae": 1.0013768775055065,
+        "rmse": 1.3249075679396158,
+        "bias": -0.11644191969680102
+      },
+      "v1TeamOpportunity": {
+        "n": 544,
+        "mae": 1.0112442110822244,
+        "rmse": 1.330047412742058,
+        "bias": -0.14909713194670093
+      },
+      "expandingMean": {
+        "n": 544,
+        "mae": 1.004829967230121,
+        "rmse": 1.327945255465457,
+        "bias": -0.11340371238834192
+      }
+    },
+    {
+      "season": 2025,
+      "method": "rolling origin by week; fit only earlier games; features summarize each offense and opposing defense drives/field-position reaches/FG and TD rates",
+      "pbpDrive": {
+        "n": 544,
+        "mae": 0.9835495783640423,
+        "rmse": 1.32458549538891,
+        "bias": -0.05666895498969399
+      },
+      "v1TeamOpportunity": {
+        "n": 544,
+        "mae": 0.9810161606820635,
+        "rmse": 1.3265876411893576,
+        "bias": -0.047715682515337775
+      },
+      "expandingMean": {
+        "n": 544,
+        "mae": 0.9821386830870037,
+        "rmse": 1.3255658970262547,
+        "bias": -0.05525846795258264
+      }
+    },
+    {
+      "season": 2026,
+      "method": "rolling origin by week; fit only earlier games; features summarize each offense and opposing defense drives/field-position reaches/FG and TD rates",
+      "pbpDrive": {
+        "n": 388,
+        "mae": 0.999414456690045,
+        "rmse": 1.2732727682030998,
+        "bias": -0.15617628658435923
+      },
+      "v1TeamOpportunity": {
+        "n": 388,
+        "mae": 0.9929746109124701,
+        "rmse": 1.26669389546532,
+        "bias": -0.15042085945428155
+      },
+      "expandingMean": {
+        "n": 388,
+        "mae": 0.9940258849688675,
+        "rmse": 1.2691193731846486,
+        "bias": -0.15694931681733312
+      }
+    }
+  ]
+}

@@ -1,0 +1,448 @@
+{
+  "version": "kicker-distance-eb-v1",
+  "method": "Distance-specific empirical Bayes beta-binomial. The distance baseline is the prior-year/earlier-week make rate excluding the target kicker. Prior concentration is estimated from cross-kicker dispersion within each distance band using a method-of-moments estimate; bands with fewer than eight repeat kickers use the distance baseline only. Blocked attempts are excluded from kicker accuracy.",
+  "source": "nflverse PBP attributed FG attempts using GSIS kicker IDs; PAT outcomes retained in source artifact but not modeled here.",
+  "coverage": {
+    "seasons": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "eligibleAttempts": 10898,
+    "uniqueVerifiedKickers": 111,
+    "blockedExcluded": 197,
+    "playerAttributedPATAttempts": 13119
+  },
+  "limitations": [
+    "This evaluates make probability conditional on an attempt; it does not predict whether/when an individual kicker is the starter or project team FG/PAT opportunities.",
+    "Historical in-game weather is not a pregame forecast and is not used.",
+    "2025–2026 have been previously examined in V1 development; results are diagnostic, not untouched holdout evidence.",
+    "Distance bands and empirical-Bayes estimates are not yet connected to production projections."
+  ],
+  "cohorts": [
+    {
+      "season": 2023,
+      "fold": "pregame rolling origin by NFL week; only earlier seasons and weeks enter rates",
+      "byDistance": {
+        "0-19": {
+          "distanceOnly": {
+            "n": 1,
+            "brier": 0.0001562499999999989,
+            "logLoss": 0.012578782206860073,
+            "calibration": -0.012499999999999956
+          },
+          "empiricalBayes": {
+            "n": 1,
+            "brier": 0.0001562499999999989,
+            "logLoss": 0.012578782206860073,
+            "calibration": -0.012499999999999956
+          }
+        },
+        "20-29": {
+          "distanceOnly": {
+            "n": 242,
+            "brier": 0.01225954093694093,
+            "logLoss": 0.06731904372447152,
+            "calibration": -0.002582993002116516
+          },
+          "empiricalBayes": {
+            "n": 242,
+            "brier": 0.012445787246261076,
+            "logLoss": 0.07005825975187537,
+            "calibration": -0.0029778356094478584
+          }
+        },
+        "30-39": {
+          "distanceOnly": {
+            "n": 307,
+            "brier": 0.04133763441967742,
+            "logLoss": 0.18225844444150366,
+            "calibration": -0.027018896741153473
+          },
+          "empiricalBayes": {
+            "n": 307,
+            "brier": 0.04101709488349514,
+            "logLoss": 0.17809355853618986,
+            "calibration": -0.020258557665658143
+          }
+        },
+        "40-49": {
+          "distanceOnly": {
+            "n": 270,
+            "brier": 0.15360899054287247,
+            "logLoss": 0.4858480017825936,
+            "calibration": -0.015431717670034283
+          },
+          "empiricalBayes": {
+            "n": 270,
+            "brier": 0.15275279371884234,
+            "logLoss": 0.48381789255915836,
+            "calibration": -0.0014511880952780953
+          }
+        },
+        "50-59": {
+          "distanceOnly": {
+            "n": 215,
+            "brier": 0.20634906011754506,
+            "logLoss": 0.603339001716466,
+            "calibration": -0.03355855244344874
+          },
+          "empiricalBayes": {
+            "n": 215,
+            "brier": 0.21064646998140013,
+            "logLoss": 0.6138471635232614,
+            "calibration": -0.01595822995179954
+          }
+        },
+        "60+": {
+          "distanceOnly": {
+            "n": 8,
+            "brier": 0.2906701742063602,
+            "logLoss": 0.7763536390554387,
+            "calibration": -0.2210288248358426
+          },
+          "empiricalBayes": {
+            "n": 8,
+            "brier": 0.30750000075922235,
+            "logLoss": 0.829950559617659,
+            "calibration": -0.25373884473068564
+          }
+        }
+      },
+      "overall": {
+        "distanceOnly": {
+          "n": 1043,
+          "brier": 0.09954214351781328,
+          "logLoss": 0.32537373419928484,
+          "calibration": -0.021171877997108155
+        },
+        "empiricalBayes": {
+          "n": 1043,
+          "brier": 0.10028430512846641,
+          "logLoss": 0.32683506782184735,
+          "calibration": -0.012277338834181093
+        }
+      }
+    },
+    {
+      "season": 2024,
+      "fold": "pregame rolling origin by NFL week; only earlier seasons and weeks enter rates",
+      "byDistance": {
+        "0-19": {
+          "distanceOnly": {
+            "n": 2,
+            "brier": 0.00015304445249500085,
+            "logLoss": 0.012439797941311746,
+            "calibration": -0.012362637362637319
+          },
+          "empiricalBayes": {
+            "n": 2,
+            "brier": 0.00015301158924450778,
+            "logLoss": 0.012438499501387288,
+            "calibration": -0.012361355567714227
+          }
+        },
+        "20-29": {
+          "distanceOnly": {
+            "n": 236,
+            "brier": 0.02899950717749173,
+            "logLoss": 0.1393739316798669,
+            "calibration": 0.014663313638370647
+          },
+          "empiricalBayes": {
+            "n": 236,
+            "brier": 0.029490283116280047,
+            "logLoss": 0.15627762687921226,
+            "calibration": 0.0146613201484348
+          }
+        },
+        "30-39": {
+          "distanceOnly": {
+            "n": 291,
+            "brier": 0.03718148658396486,
+            "logLoss": 0.16855828229830078,
+            "calibration": -0.02799623228681707
+          },
+          "empiricalBayes": {
+            "n": 291,
+            "brier": 0.0375236209159156,
+            "logLoss": 0.17020484628791727,
+            "calibration": -0.0224808081622481
+          }
+        },
+        "40-49": {
+          "distanceOnly": {
+            "n": 294,
+            "brier": 0.16855343568011197,
+            "logLoss": 0.520147544993596,
+            "calibration": 0.009687469714692844
+          },
+          "empiricalBayes": {
+            "n": 294,
+            "brier": 0.1693855541438042,
+            "logLoss": 0.5243260627043648,
+            "calibration": 0.019103155608639802
+          }
+        },
+        "50-59": {
+          "distanceOnly": {
+            "n": 260,
+            "brier": 0.1976996581649935,
+            "logLoss": 0.5851536286044641,
+            "calibration": -0.047733462318652865
+          },
+          "empiricalBayes": {
+            "n": 260,
+            "brier": 0.19583777310935926,
+            "logLoss": 0.5811460796460286,
+            "calibration": -0.017626612629009688
+          }
+        },
+        "60+": {
+          "distanceOnly": {
+            "n": 14,
+            "brier": 0.21562439287953264,
+            "logLoss": 0.6234397663142547,
+            "calibration": 0.12020605832215196
+          },
+          "empiricalBayes": {
+            "n": 14,
+            "brier": 0.24621586889637423,
+            "logLoss": 0.6864638005791394,
+            "calibration": 0.18310074382764455
+          }
+        }
+      },
+      "overall": {
+        "distanceOnly": {
+          "n": 1097,
+          "brier": 0.11088365094976434,
+          "logLoss": 0.36076487330429735,
+          "calibration": -0.011477471414542847
+        },
+        "empiricalBayes": {
+          "n": 1097,
+          "brier": 0.11125212635953796,
+          "logLoss": 0.3658125283167182,
+          "calibration": 0.0004469029604973434
+        }
+      }
+    },
+    {
+      "season": 2025,
+      "fold": "pregame rolling origin by NFL week; only earlier seasons and weeks enter rates",
+      "byDistance": {
+        "0-19": {
+          "distanceOnly": {
+            "n": 4,
+            "brier": 0.00013271070007796117,
+            "logLoss": 0.011578183387814009,
+            "calibration": -0.011511312787546468
+          },
+          "empiricalBayes": {
+            "n": 4,
+            "brier": 0.00013268223004900002,
+            "logLoss": 0.01157697687066464,
+            "calibration": -0.011510120677705293
+          }
+        },
+        "20-29": {
+          "distanceOnly": {
+            "n": 206,
+            "brier": 0.019059049311456897,
+            "logLoss": 0.09632376756821742,
+            "calibration": 0.002983707400240237
+          },
+          "empiricalBayes": {
+            "n": 206,
+            "brier": 0.019269547298313257,
+            "logLoss": 0.10786847838251445,
+            "calibration": -0.0000514762407621078
+          }
+        },
+        "30-39": {
+          "distanceOnly": {
+            "n": 292,
+            "brier": 0.04591056115734622,
+            "logLoss": 0.19481465488780236,
+            "calibration": -0.01593873697091946
+          },
+          "empiricalBayes": {
+            "n": 292,
+            "brier": 0.046034077143583554,
+            "logLoss": 0.19526745314319555,
+            "calibration": -0.010632681052972073
+          }
+        },
+        "40-49": {
+          "distanceOnly": {
+            "n": 305,
+            "brier": 0.1208285508237055,
+            "logLoss": 0.4100346436985334,
+            "calibration": -0.06757559454603908
+          },
+          "empiricalBayes": {
+            "n": 305,
+            "brier": 0.12255675376465694,
+            "logLoss": 0.4146417345232662,
+            "calibration": -0.05386429438703229
+          }
+        },
+        "50-59": {
+          "distanceOnly": {
+            "n": 237,
+            "brier": 0.20202503670673994,
+            "logLoss": 0.5941202860764412,
+            "calibration": -0.02990136407843332
+          },
+          "empiricalBayes": {
+            "n": 237,
+            "brier": 0.20137436429905223,
+            "logLoss": 0.592294511992816,
+            "calibration": -0.004998036269863171
+          }
+        },
+        "60+": {
+          "distanceOnly": {
+            "n": 21,
+            "brier": 0.27654551666360433,
+            "logLoss": 0.7471907743031984,
+            "calibration": -0.15879486495212033
+          },
+          "empiricalBayes": {
+            "n": 21,
+            "brier": 0.27668238162324477,
+            "logLoss": 0.7474759609041224,
+            "calibration": -0.1589148575415278
+          }
+        }
+      },
+      "overall": {
+        "distanceOnly": {
+          "n": 1065,
+          "brier": 0.10128889803715363,
+          "logLoss": 0.33646288119096623,
+          "calibration": -0.03297406996181629
+        },
+        "empiricalBayes": {
+          "n": 1065,
+          "brier": 0.10171631197134566,
+          "logLoss": 0.3397388115708673,
+          "calibration": -0.022640135068685587
+        }
+      }
+    },
+    {
+      "season": 2026,
+      "fold": "pregame rolling origin by NFL week; only earlier seasons and weeks enter rates",
+      "byDistance": {
+        "0-19": {
+          "distanceOnly": {
+            "n": 3,
+            "brier": 0.00011693751915668136,
+            "logLoss": 0.010865094935888676,
+            "calibration": -0.010806200300881122
+          },
+          "empiricalBayes": {
+            "n": 3,
+            "brier": 0.00011690416056712987,
+            "logLoss": 0.010863587470398403,
+            "calibration": -0.010804709703580015
+          }
+        },
+        "20-29": {
+          "distanceOnly": {
+            "n": 149,
+            "brier": 0.006762781850869431,
+            "logLoss": 0.044088175794192344,
+            "calibration": -0.009705228673212189
+          },
+          "empiricalBayes": {
+            "n": 149,
+            "brier": 0.007152835213369906,
+            "logLoss": 0.0475366170647814,
+            "calibration": -0.009210555746774356
+          }
+        },
+        "30-39": {
+          "distanceOnly": {
+            "n": 204,
+            "brier": 0.029601866053232333,
+            "logLoss": 0.14384535358439113,
+            "calibration": -0.0320931036417147
+          },
+          "empiricalBayes": {
+            "n": 204,
+            "brier": 0.02948032847234271,
+            "logLoss": 0.14151052525865457,
+            "calibration": -0.02513297515673987
+          }
+        },
+        "40-49": {
+          "distanceOnly": {
+            "n": 246,
+            "brier": 0.1447053169902625,
+            "logLoss": 0.4649196029587335,
+            "calibration": -0.022181477041019748
+          },
+          "empiricalBayes": {
+            "n": 246,
+            "brier": 0.14894258585587514,
+            "logLoss": 0.47910952253242656,
+            "calibration": -0.001653476486601885
+          }
+        },
+        "50-59": {
+          "distanceOnly": {
+            "n": 191,
+            "brier": 0.19919147118091032,
+            "logLoss": 0.5880419555032742,
+            "calibration": -0.033291104471533946
+          },
+          "empiricalBayes": {
+            "n": 191,
+            "brier": 0.20318288104324733,
+            "logLoss": 0.5979396584886593,
+            "calibration": -0.01224136122583583
+          }
+        },
+        "60+": {
+          "distanceOnly": {
+            "n": 12,
+            "brier": 0.2431896381488566,
+            "logLoss": 0.6794579374753164,
+            "calibration": 0.007048235047806643
+          },
+          "empiricalBayes": {
+            "n": 12,
+            "brier": 0.24320982454602005,
+            "logLoss": 0.6794995233051891,
+            "calibration": 0.007127598949779064
+          }
+        }
+      },
+      "overall": {
+        "distanceOnly": {
+          "n": 805,
+          "brier": 0.10386104424365362,
+          "logLoss": 0.33638002073047973,
+          "calibration": -0.02454180907043634
+        },
+        "empiricalBayes": {
+          "n": 805,
+          "brier": 0.10614463908321685,
+          "logLoss": 0.34311193223826364,
+          "calibration": -0.011417686819622878
+        }
+      }
+    }
+  ]
+}

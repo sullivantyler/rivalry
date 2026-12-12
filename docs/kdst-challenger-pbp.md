@@ -1,37 +1,41 @@
-# Priority 2B research branch: reproducible PBP and schedule challenger
+# Priority 2B research: PBP-driven D/ST and kicker challengers
 
-Branch: `research/kdst-challenger`. This is an offline, non-production research slice. It does not replace or modify the validated production V1 artifact.
+Branch: `research/kdst-challenger`. This is an offline research branch; it does not replace production V1 or change the deployed site.
 
-## Reproduction
+## Reproduce the work
 
-Run `node scripts/build-kdst-pbp-features.mjs`, then `node scripts/evaluate-kdst-pbp.mjs`. The extractor downloads nflverse regular-season play-by-play releases for 2016–2026 and the schedules release. Raw PBP is temporary under ignored `work/`; compact aggregates are saved to `data/kdst-research/pbp-team-games.json`. The chronological comparison is `reports/kdst-pbp-walkforward.json`.
+```text
+node scripts/build-kdst-pbp-features.mjs
+node scripts/evaluate-kdst-pbp.mjs
+node scripts/evaluate-kdst-drive.mjs
+node scripts/evaluate-kdst-kicker.mjs
+```
 
-The dataset contains 470,006 regular-season PBP rows, 358,264 eligible plays with EPA, 216,269 dropbacks, 62,856 drives and 5,666 team-game rows. Schedule metadata joined for each PBP game, with kickoff, venue, roof/surface, and observed schedule weather/market fields when available. Sleeper actual D/ST labels joined on 2,562 team-game rows from 2022–2026. PBP outcomes supply sack and interception targets for earlier folds as well.
+The builder downloads public nflverse PBP releases for 2016–2026 and the schedules release. Raw CSVs stay under ignored `work/`; the compact, inspectable source artifact is `data/kdst-research/pbp-team-games.json`. Metric reports are in `reports/`.
 
-## Features and point-in-time limits
+The extract contains **470,006** regular-season PBP rows, **5,666** team-game rows, **62,856** drives, **6,947** team-game QB rows, **24,214** FG/PAT attempts, **11,095** player-attributed FG attempts, **13,119** player-attributed PAT attempts, and **2,562** joined Sleeper D/ST label rows from 2022–2026. The D/ST PBP outcomes themselves provide earlier-fold sack and interception labels. Among the FG attempts, **197 blocked kicks** are excluded from kicker make-probability scoring; **10,898** made/missed attempts have a GSIS kicker ID and distance, spanning 111 identifiers.
 
-The compact data includes offense plays/dropbacks, sacks allowed, pass attempts, interceptions thrown, turnovers, EPA/play, success rate, drive counts and outcomes, fourth-down attempts/conversions, FG attempts/distances, and opponent dropbacks/sacks/interceptions. Schedule fields include date, kickoff, venue, roof/surface, neutral-site flag, observed weather fields and schedule line/total fields. Schedule market timestamp is explicitly null; historical market values and observed weather are excluded as predictive features because there is no verified pregame capture time or forecast archive. Injuries, active status and depth charts are not historically point-in-time complete and are excluded.
+## Feature and leakage controls
 
-For each target game, rates use earlier seasons plus earlier weeks only; same-week results are excluded from features, including games played earlier that week. The candidate is standardized ridge regression (lambda 1, intercept unpenalized) with coefficients refit inside each chronological season fold. Features are expected opponent dropbacks, team prior sack/INT rate, and opponent offense prior sack/INT allowed rate. It estimates only component means; it is not a full drive simulation, full D/ST fantasy projection or individual kicker model.
+Each team-game row records offense plays/dropbacks, sack and turnover events, EPA/play, success rate, drive count/outcomes, opponent-40/30/20 reach counts, fourth-down go/FG/punt/conversion counts, field-goal distances, and available QB dropback/pass/sack/interception/touchdown counts. Each also joins schedule date, kickoff, venue, roof/surface and available schedule weather/market fields. The quoted schedule line has no reliable original timestamp, and weather fields are not archived pregame forecasts; both are retained only as provenance and are explicitly excluded from forecasts. Injuries, historical active status, and point-in-time depth charts are unavailable across the full training period, so they are excluded.
 
-## Walk-forward comparison
+For the D/ST and FG-opportunity evaluations, training is expanding/rolling-origin and target-week results are excluded from features. The D/ST component candidate is standardized ridge regression (lambda 1, intercept unpenalized) refit within each season fold. Team FG attempts are a separate nonnegative ridge candidate using prior team/opponent drive, field-position-reach and FG/TD-rate summaries. Kicker makes are evaluated separately by kick distance; a distance-only baseline is compared with distance-specific empirical-Bayes shrinkage using a method-of-moments prior concentration and only prior-season/prior-week attempts. Blocked kicks are not called kicker misses. No predictor uses target-game weather or schedule closing lines.
 
-Each row below contains 544 team-games for 2023–2025 and 388 for the available 2026 season. All methods are compared on identical cases. MAE is sacks/game or interceptions/game. Full MAE/RMSE/bias and training counts are in the JSON report.
+## Results
 
-| Season | Component | Learned PBP MAE | V1 MAE | Expanding mean MAE |
-|---|---|---:|---:|---:|
-| 2023 | Sacks | 1.455 | 1.474 | 1.475 |
-| 2023 | INT | 0.725 | 0.728 | 0.726 |
-| 2024 | Sacks | 1.411 | 1.416 | 1.416 |
-| 2024 | INT | 0.728 | 0.730 | 0.729 |
-| 2025 | Sacks | 1.454 | 1.443 | 1.437 |
-| 2025 | INT | 0.695 | 0.697 | 0.696 |
-| 2026 | Sacks | 1.391 | 1.395 | 1.399 |
-| 2026 | INT | 0.684 | 0.686 | 0.683 |
+All methods are compared over the same eligible game or kick cases. The full RMSE, bias, Brier score, log loss, calibration and counts are in the three JSON reports.
 
-This candidate is not consistently better than V1 or the expanding mean. The 2025–2026 seasons were already examined during V1 development and are not untouched holdouts, so these are diagnostic results only. Do not promote the challenger. No model superiority claim is supported.
+| Fold | Sack MAE: PBP / V1 / mean | INT MAE: PBP / V1 / mean | Team FG attempt MAE: PBP / V1 / mean | Kicker Brier: distance / EB |
+|---|---|---|---|---|
+| 2023 | 1.455 / 1.474 / 1.475 | 0.725 / 0.728 / 0.726 | 1.040 / 1.041 / 1.038 | 0.0995 / 0.1003 |
+| 2024 | 1.411 / 1.416 / 1.416 | 0.728 / 0.730 / 0.729 | 1.001 / 1.011 / 1.005 | 0.1109 / 0.1113 |
+| 2025 | 1.454 / 1.443 / 1.437 | 0.695 / 0.697 / 0.696 | 0.984 / 0.981 / 0.982 | 0.1013 / 0.1017 |
+| 2026 | 1.391 / 1.395 / 1.399 | 0.684 / 0.686 / 0.683 | 0.999 / 0.993 / 0.994 | 0.1039 / 0.1061 |
 
-## Remaining Priority 2B work
+The PBP sack/INT candidate is only slightly different from the incumbent and loses to simple means in some folds. Team FG-attempt opportunity is similarly close; the PBP candidate is not consistently better. Individual kicker empirical-Bayes adjustment had worse Brier score than the distance-only model in all four folds (and also worse log loss); the shrinkage result should not be used. No candidate meets a promotion standard, so production V1 remains the champion.
 
-This commit completes the bounded first implementation slice, not the whole advanced-model roadmap. The next work is (1) use PBP drive and field-position outcomes in a coherent, chronological environment model, (2) build individual kicker distance-band and conversion estimates from verified player-attributed attempts and dated starter evidence, and (3) predeclare a genuinely prospective evaluation period with archived point-in-time inputs and a same-case champion/challenger grading workflow. No new model was enabled in production; no deployment or production-data migration occurred.
+The 2025–2026 seasons were already examined during V1 development and are not untouched holdouts. These are diagnostics, not a claim of generalizable model improvement. Reserve a future prospective period and archive all inputs before kickoff before making a promotion decision.
 
+## Remaining Priority 2B scope
+
+This research branch now provides a reproducible play/drive/schedule feature dataset, chronological D/ST component experiment, team kicking-opportunity experiment, and individual kicker make-probability experiment. It is **not a full production model**: no joint drive simulation, conditional fourth-down policy model, offensive/defensive personnel or market/weather feature ablation, individual kicker starter/availability inference, PAT model, league-scored kicker forecast, uncertainty calibration, decision lift, hosted refresh, or prospective grading is included. Current depth-chart rank is not proof of an active kicker. None of these candidates has been connected to production; the supported conclusion is to retain the current V1 and continue research against archived future outcomes.
