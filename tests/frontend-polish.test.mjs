@@ -166,3 +166,17 @@ test('Clinching outcome status', () => {
   assert.equal(outcomeStatus('Clinched playoff spot'), 'in');
   assert.equal(outcomeStatus('Unknown'), 'other');
 });
+
+import { bracketModel, roundNames, bracketHtml } from '../dist/playoff-stage.js';
+test('Bracket model matches the simulator for 4, 6 and 8 teams', () => {
+  assert.equal(bracketModel(4).length, 2);
+  assert.deepEqual(bracketModel(6)[0].map((g) => g.map((s) => s.seed)), [[3, 6], [4, 5]]);
+  assert.deepEqual(bracketModel(6)[1][0], [{ seed: 1 }, { from: [0, 1] }]);
+  assert.deepEqual(bracketModel(8)[0].map((g) => g.map((s) => s.seed)), [[1, 8], [4, 5], [2, 7], [3, 6]]);
+  assert.deepEqual(bracketModel(5), []);
+  assert.deepEqual(roundNames(6, 3), ['Wild card', 'Semifinals', 'Final']);
+  const rows = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, n: 10, champion: i, expectedSeed: i + 1 }));
+  const teams = rows.map((r) => ({ id: r.id, name: 'T' + r.id }));
+  const html = bracketHtml({ rows, selected: 1, teams, slots: 6, esc: String, pctText: (v) => `${v}`, avatar: () => '' });
+  assert.match(html, /Wild card/); assert.match(html, /bye/); assert.match(html, /is-mine/);
+});

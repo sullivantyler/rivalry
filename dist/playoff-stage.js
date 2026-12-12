@@ -32,6 +32,43 @@ export function seedCells(row, slots) {
   return { cells, miss: Math.max(0, 1 - cells.reduce((a, b) => a + b, 0)) };
 }
 
+// Round structure for the 4, 6 and 8-team brackets the simulator supports.
+// A slot is either { seed } or { from: [round, game] } (winner of an earlier game).
+export function bracketModel(n) {
+  const S = (seed) => ({ seed });
+  const W = (r, g) => ({ from: [r, g] });
+  if (n === 4) return [[[S(1), S(4)], [S(2), S(3)]], [[W(0, 0), W(0, 1)]]];
+  if (n === 6) return [[[S(3), S(6)], [S(4), S(5)]], [[S(1), W(0, 1)], [S(2), W(0, 0)]], [[W(1, 0), W(1, 1)]]];
+  if (n === 8) return [[[S(1), S(8)], [S(4), S(5)], [S(2), S(7)], [S(3), S(6)]], [[W(0, 0), W(0, 1)], [W(0, 2), W(0, 3)]], [[W(1, 0), W(1, 1)]]];
+  return [];
+}
+export const roundNames = (n, count) => {
+  const names = n === 6 ? ['Wild card', 'Semifinals', 'Final'] : n === 8 ? ['Quarterfinals', 'Semifinals', 'Final'] : ['Semifinals', 'Final'];
+  return names.slice(-count);
+};
+
+export function bracketHtml({ rows, selected, teams, slots, esc, pctText, avatar }) {
+  const model = bracketModel(slots);
+  if (!model.length) return '';
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  const seeded = [...rows].sort((a, b) => (a.expectedSeed ?? 99) - (b.expectedSeed ?? 99)).slice(0, slots);
+  const names = roundNames(slots, model.length);
+  const slotHtml = (sl) => {
+    if (sl.seed) {
+      const r = seeded[sl.seed - 1];
+      const t = r && byId.get(r.id);
+      if (!t) return `<div class="rv-bk-slot"><b class="rv-bk-seed">${sl.seed}</b><span class="rv-bk-name">TBD</span></div>`;
+      return `<button class="rv-bk-slot${r.id === selected ? ' is-mine' : ''}" data-title-team="${r.id}"><b class="rv-bk-seed">${sl.seed}</b>${avatar(t)}<span class="rv-bk-name">${esc(t.name)}</span><em>${pctText(r.champion / r.n)}</em></button>`;
+    }
+    return `<div class="rv-bk-slot ghost"><b class="rv-bk-seed">·</b><span class="rv-bk-name">Winner of ${esc(names[sl.from[0]])} ${sl.from[1] + 1}</span></div>`;
+  };
+  const cols = model
+    .map((games, ri) => `<div class="rv-bk-col"><h3>${esc(names[ri])}</h3><div class="rv-bk-games">${games.map((g) => `<div class="rv-bk-game">${g.map(slotHtml).join('')}</div>`).join('')}</div></div>`)
+    .join('');
+  const byes = slots === 6 ? '<p class="rv-st-foot">Seeds 1 and 2 earn a first-round bye.</p>' : '';
+  return `<div class="rv-st-card rv-st-bracket"><div class="rv-st-h"><p>THE BRACKET</p><h2>If the seeds hold</h2></div><div class="rv-bk" style="--cols:${model.length}">${cols}</div>${byes}<p class="rv-st-foot">Teams are placed by expected seed across 3,000 sampled seasons; the percentage is each team's title chance. Real brackets are decided by results.</p></div>`;
+}
+
 export function stageHtml({ rows, selected, teams, slots, esc, pctText, avatar }) {
   const byId = new Map(teams.map((t) => [t.id, t]));
   const mine = rows.find((r) => r.id === selected);
@@ -78,6 +115,7 @@ export function stageHtml({ rows, selected, teams, slots, esc, pctText, avatar }
   return (
     `<section class="rv-stage" aria-label="Playoff picture">` +
     `<div class="rv-st-card rv-st-path"><div class="rv-st-h"><p>YOUR PATH</p><h2>${esc(byId.get(selected)?.name ?? '')}, stage by stage</h2></div><ol>${nodes}</ol></div>` +
+    bracketHtml({ rows, selected, teams, slots, esc, pctText, avatar }) +
     `<div class="rv-st-card rv-st-field"><div class="rv-st-h"><p>THE FIELD</p><h2>Who lifts the trophy</h2></div><div class="rv-st-plot" style="--lanes:${Math.max(...lanes) + 1}">${ticks}${dots}</div><p class="rv-st-foot">Title chance across 3,000 sampled seasons. Tap a team to open its path.</p></div>` +
     `<div class="rv-st-card rv-st-seeds"><div class="rv-st-h"><p>SEED MAP</p><h2>Where everyone lands</h2></div><div class="rv-st-grid" style="--slots:${slots}"><div class="rv-st-row rv-st-headrow" style="--slots:${slots}"><span></span>${head}</div>${body}</div><p class="rv-st-foot">Share of sampled seasons ending in each seed. Seeds 1–${slots} make the playoffs.</p></div>` +
     `</section>`

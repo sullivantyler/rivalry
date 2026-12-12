@@ -1,3 +1,4 @@
+import { boxScoreHtml } from "./box-score.js";
 import { weekStripHtml, boardHtml } from "./matchup-board.js";
 import { stageHtml } from "./playoff-stage.js";
 import { tradeSummary, tradeHeroHtml } from "./trade-hero.js";
@@ -821,23 +822,18 @@ function matchups() {
 function matchupDialog(w, id) {
   const pair = pairs(D.weeks[w - 1] || []).find((p) => p[0].matchup_id === id);
   if (!pair) return;
+  const final = w <= completed(D);
   modal(
     `Week ${w} · Matchup ${id}`,
-    `<p>${w <= completed(D) ? "Completed result" : "Live or scheduled; not a completed result"} · league-scored fantasy points.</p>${w > completed(D) ? duelPanel(pair) : ""}<div class="split">${pair
-      .map(
-        (m) =>
-          `<div><h3>${esc(name(m.roster_id))} <span class="lime">${f(score(m), 2)}</span></h3>${(m.starters || []).map((id, i) => `<div class="match-line"><span><small>${esc(D.league.roster_positions[i])}</small> <button class="text-button" data-player="${esc(id)}">${esc(player(id))}</button></span><span>${f(m.players_points?.[id], 2)}</span></div>`).join("")}<details><summary>Bench contributions</summary>${(
-            m.players || []
-          )
-            .filter((id) => !m.starters.includes(id))
-            .map(
-              (id) =>
-                `<div class="match-line"><span>${esc(player(id))}</span><span>${f(m.players_points?.[id], 2)}</span></div>`,
-            )
-            .join("")}</details></div>`,
-      )
-      .join("")}</div>`,
+    boxScoreHtml({
+      pair, week: w, final,
+      slots: D.league.roster_positions.filter((x) => x !== "BN"),
+      pts: (m, pid) => Number(m.players_points?.[pid] ?? 0),
+      f, esc, team, avatar, record, playerName: player,
+      extra: w > completed(D) ? duelPanel(pair) : "",
+    }),
   );
+  $("#dialog").className = "rv-player-dialog rv-box-dialog";
 }
 function lab() {
   const t = team(selected),
@@ -1609,7 +1605,7 @@ function method() {
   );
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("button");
+  const b = e.target.closest('button,[data-match][role="button"]');
   if (!b) return;
   const d = b.dataset;
   if (d.compare !== undefined) { openCompare(d.compare || null, null); return; }

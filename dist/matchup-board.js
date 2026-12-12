@@ -75,3 +75,11 @@ if (typeof document !== 'undefined') {
     });
   }).observe(document.body, { childList: true, subtree: true });
 }
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest?.('[data-match][role="button"]');
+    if (el && e.target === el) { e.preventDefault(); el.click(); }
+  });
+}
