@@ -27,9 +27,14 @@ test('venue handling fails closed for neutral and uncertain roof games',()=>{
 test('quarter estimates require complete hourly data and chronological timestamps',()=>{
   const times=Array.from({length:6},(_,i)=>`2026-09-10T${String(17+i).padStart(2,'0')}:00`);
   const values=Array(6).fill(60);
-  const hourly={time:times,temperature_2m:values,wind_speed_10m:values,wind_gusts_10m:values,precipitation:values,rain:values,snowfall:values,weather_code:values};
+  const hourly={time:times,temperature_2m:values,apparent_temperature:values.map(v=>v-2),relative_humidity_2m:values,
+    wind_speed_10m:values,wind_gusts_10m:values,wind_direction_10m:values.map(()=>270),
+    precipitation_probability:values,precipitation:values,rain:values,snowfall:values,weather_code:values};
   const hours=weatherQuarterHours(hourly,'2026-09-10T17:20:00Z');
   assert.deepEqual(hours.map(h=>h.quarter),[1,2,3,4]);
+  assert.equal(hours[0].windDirection,270);
+  assert.equal(hours[0].precipitationProbability,60);
+  assert.equal(hours[0].humidity,60);
   assert.equal(weatherQuarterHours({...hourly,rain:[null]},'2026-09-10T17:20:00Z'),null);
   assert.equal(weatherQuarterHours(hourly,'2026-09-10T23:40:00Z'),null);
 });
@@ -46,7 +51,8 @@ test('game endpoint uses verified schedule, caches provider result, and labels h
   const gameId='2025_01_BUF_NYJ';
   const csv='game_id,season,week,game_type,gameday,gametime,stadium,location,roof,home_score,away_score\n'+gameId+',2025,1,REG,2025-09-07,13:00,MetLife Stadium,Home,outdoors,0,21';
   const hourly={time:Array.from({length:9},(_,i)=>`2025-09-07T${String(15+i).padStart(2,'0')}:00`)};
-  for(const field of ['temperature_2m','wind_speed_10m','wind_gusts_10m','precipitation','rain','snowfall','weather_code'])hourly[field]=Array(9).fill(1);
+  for(const field of ['temperature_2m','apparent_temperature','relative_humidity_2m','wind_speed_10m','wind_gusts_10m',
+    'wind_direction_10m','precipitation_probability','precipitation','rain','snowfall','weather_code'])hourly[field]=Array(9).fill(1);
   let scheduleCalls=0,providerCalls=0,failProvider=false;
   const original=globalThis.fetch;
   globalThis.fetch=async input=>{
@@ -60,6 +66,9 @@ test('game endpoint uses verified schedule, caches provider result, and labels h
     assert.equal(first.kind,'historical modeled weather');
     assert.equal(first.final,true);
     assert.equal(first.hours.length,4);
+    assert.equal(first.weatherVersion,3);
+    assert.equal(first.hours[0].windDirection,1);
+    assert.equal(first.fieldCoverage.humidity,true);
     const second=await (await gameWeatherAPI(request,env,{'MetLife Stadium':{lat:40.8,lon:-74.1}})).json();
     assert.deepEqual(second,first);
     assert.equal(scheduleCalls,1);

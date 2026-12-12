@@ -2,7 +2,7 @@ import { easternUTC } from './matchups.js';
 // Game schedules come from nflverse; coordinates are a checked, exact-name stadium map.
 // Open-Meteo archive values are modeled historical conditions, not observations.
 const WEATHER_SCHEDULE_URL = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
-const WEATHER_FIELDS = 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,precipitation,rain,snowfall,weather_code';
+const WEATHER_FIELDS = 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,precipitation,rain,snowfall,weather_code';
 const VERIFIED_NEUTRAL_VENUES = new Set(['Wembley Stadium', 'Tottenham Hotspur Stadium', 'Estadio Banorte']);
 const RETRACTABLE_VENUES = new Set(['AT&T Stadium', 'Lucas Oil Stadium', 'Reliant Stadium', 'State Farm Stadium', 'Mercedes-Benz Stadium', 'Bernabeu']);
 
@@ -40,7 +40,13 @@ export function weatherQuarterHours(hourly, kickoff) {
     let i = -1, gap = Infinity;
     for (let j = 0; j < times.length; j++) if (Math.abs(times[j]-target) < gap) { i=j; gap=Math.abs(times[j]-target); }
     if (i < 0 || gap > 1800000 || keys.some(k => !Number.isFinite(hourly[k]?.[i]))) return null;
-    result.push({quarter:q+1,time:new Date(times[i]).toISOString(),temperature:hourly.temperature_2m[i],feelsLike:Number.isFinite(hourly.apparent_temperature?.[i])?hourly.apparent_temperature[i]:null,wind:hourly.wind_speed_10m[i],gust:hourly.wind_gusts_10m[i],precipitation:hourly.precipitation[i],rain:hourly.rain[i],snowfall:hourly.snowfall[i],code:hourly.weather_code[i]});
+    result.push({quarter:q+1,time:new Date(times[i]).toISOString(),temperature:hourly.temperature_2m[i],
+      feelsLike:Number.isFinite(hourly.apparent_temperature?.[i])?hourly.apparent_temperature[i]:null,
+      humidity:Number.isFinite(hourly.relative_humidity_2m?.[i])?hourly.relative_humidity_2m[i]:null,
+      wind:hourly.wind_speed_10m[i],gust:hourly.wind_gusts_10m[i],
+      windDirection:Number.isFinite(hourly.wind_direction_10m?.[i])?hourly.wind_direction_10m[i]:null,
+      precipitationProbability:Number.isFinite(hourly.precipitation_probability?.[i])?hourly.precipitation_probability[i]:null,
+      precipitation:hourly.precipitation[i],rain:hourly.rain[i],snowfall:hourly.snowfall[i],code:hourly.weather_code[i]});
   }
   return result;
 }
@@ -94,7 +100,7 @@ export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/da
   const samePhase=sameGame && (final ? previous.kind==='historical modeled weather' : previous.kind==='forecast');
   const ttl=previous?.status==='unavailable'?900000:final?365*86400000:3*3600000;
   const failedRecently=previous?.lastFailedRefreshAt && now-Date.parse(previous.lastFailedRefreshAt)<900000;
-  if(cached && (samePhase && (failedRecently || previous.weatherVersion===2 && now-Date.parse(cached.fetched_at)<ttl) || sameGame && previous?.status==='unavailable' && previous.final===final && now-Date.parse(cached.fetched_at)<ttl))return Response.json(previous);
+  if(cached && (samePhase && (failedRecently || previous.weatherVersion===3 && now-Date.parse(cached.fetched_at)<ttl) || sameGame && previous?.status==='unavailable' && previous.final===final && now-Date.parse(cached.fetched_at)<ttl))return Response.json(previous);
   const day=new Date(kickoff).toISOString().slice(0,10);
   const next=new Date(kickoff+86400000).toISOString().slice(0,10);
   const endpoint=final?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
@@ -104,7 +110,15 @@ export async function gameWeatherAPI(request,env,venueMap=JSON.parse(assets['/da
     if(!response.ok)throw Error('Provider unavailable');
     const data=await response.json(),hours=weatherQuarterHours(data.hourly,base.kickoff);
     if(!hours)throw Error('Hourly coverage unavailable');
-    const payload={...base,status:'available',weatherVersion:2,roofStatus:venue.status==='unknown-roof'?'unverified':'outdoor',kind:final?'historical modeled weather':'forecast',source:'Open-Meteo '+(final?'Historical Weather API (modeled/reanalysis)':'Forecast API'),retrievedAt:new Date(now).toISOString(),hours,notes:weatherNotes(hours),caveat:venue.status==='unknown-roof'?venue.reason:null};
+    const payload={...base,status:'available',weatherVersion:3,roofStatus:venue.status==='unknown-roof'?'unverified':'outdoor',
+      altitudeMeters:Number.isFinite(data.elevation)?data.elevation:null,surface:null,
+      kind:final?'historical modeled weather':'forecast',source:'Open-Meteo '+(final?'Historical Weather API (modeled/reanalysis)':'Forecast API'),
+      retrievedAt:new Date(now).toISOString(),hours,notes:weatherNotes(hours),
+      fieldCoverage:{temperature:hours.every(h=>Number.isFinite(h.temperature)),apparentTemperature:hours.every(h=>Number.isFinite(h.feelsLike)),
+        wind:hours.every(h=>Number.isFinite(h.wind)),gusts:hours.every(h=>Number.isFinite(h.gust)),windDirection:hours.every(h=>Number.isFinite(h.windDirection)),
+        precipitationProbability:hours.every(h=>Number.isFinite(h.precipitationProbability)),precipitationIntensity:hours.every(h=>Number.isFinite(h.precipitation)),
+        rainIntensity:hours.every(h=>Number.isFinite(h.rain)),snowIntensity:hours.every(h=>Number.isFinite(h.snowfall)),humidity:hours.every(h=>Number.isFinite(h.humidity))},
+      caveat:venue.status==='unknown-roof'?venue.reason:null};
     await db.prepare('INSERT OR REPLACE INTO nfl_game_weather VALUES(?,?,?)').bind(id,payload.retrievedAt,JSON.stringify(payload)).run();
     return Response.json(payload);
   } catch {
