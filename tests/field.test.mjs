@@ -9,12 +9,12 @@ test('slot kinds: known slots stay, flex variants collapse, unknown falls back t
   assert.equal(slotKind('QB'),'QB');assert.equal(slotKind('WRRB_FLEX'),'FLEX');assert.equal(slotKind('SUPER_FLEX'),'SUPER_FLEX');
   assert.equal(slotKind('DST'),'DEF');assert.equal(slotKind('PK'),'K');assert.equal(slotKind('???'),'FLEX');
 });
-test('home lineup stands below the line of scrimmage, away lineup above it, mirrored left to right',()=>{
+test('home lineup stands below the line of scrimmage, away lineup above it, same x so receivers face each other',()=>{
   const home=fieldLayout(ids,slots,'home'),away=fieldLayout(ids,slots,'away');
   assert.equal(home.length,10);
   assert.ok(home.every(p=>p.y>=54&&p.y<=100),'home is in the lower half');
   assert.ok(away.every(p=>p.y<=46&&p.y>=0),'away is in the upper half');
-  home.forEach((p,i)=>{assert.equal(p.id,away[i].id);assert.equal(p.x,Math.round((100-away[i].x)*10)/10)});
+  home.forEach((p,i)=>{assert.equal(p.id,away[i].id);assert.equal(p.x,away[i].x)});
 });
 test('quarterback is nearest the line, kicker and defense deepest; same-position players never share a spot',()=>{
   const l=fieldLayout(ids,slots,'home'),by=k=>l.filter(p=>p.kind===k);
@@ -84,4 +84,23 @@ test('compact flag adds the compact class; Home no longer renders the field',()=
   const html=fieldHtml({home:['1'],away:['2'],homeName:'A',awayName:'B',homeScore:'1',awayScore:'2',rosterPositions:slots,compact:true,token:()=>({})});
   assert.match(html,/class="rv-field compact"/);
   assert.doesNotMatch(readFileSync(new URL('../dist/rivalry-home.js',import.meta.url),'utf8'),/rv-field|fieldHtml/);
+});
+
+import {unprojectPoint,clampToSide,loadPositions,savePositions,posKey} from '../dist/rv-field-drag.js';
+test('unprojection inverts projection, so a dragged token lands where the pointer is',()=>{
+  const base={W:1000,H:700,tilt:30,persp:1500};
+  for(const [x,y] of [[10,60],[50,100],[88,75],[30,98]]){
+    const q=projectPoint({...base,x,y}),b=unprojectPoint({...base,px:q.px,py:q.py});
+    assert.ok(Math.abs(b.x-x)<1e-6&&Math.abs(b.y-y)<1e-6,`${x},${y} -> ${b.x},${b.y}`);
+  }
+});
+test('dragging is clamped to the player\'s own half, behind the line of scrimmage',()=>{
+  assert.equal(clampToSide('home',50,20).y,53);assert.equal(clampToSide('home',-9,120).y,98);assert.equal(clampToSide('home',-9,120).x,4);
+  assert.equal(clampToSide('away',50,80).y,47);assert.equal(clampToSide('away',120,-5).y,2);assert.equal(clampToSide('away',120,-5).x,96);
+});
+test('saved positions survive junk storage',()=>{
+  const mem=()=>{let v;return {getItem:()=>v,setItem:(k,s)=>{v=s}}};
+  const s=mem();savePositions(s,{[posKey('home','7')]:{x:20,y:70}});
+  assert.deepEqual(loadPositions(s),{'home:7':{x:20,y:70}});
+  assert.deepEqual(loadPositions({getItem:()=>'not json'}),{});assert.deepEqual(loadPositions({getItem:()=>'[1]'}),{});assert.deepEqual(loadPositions(null),{});
 });

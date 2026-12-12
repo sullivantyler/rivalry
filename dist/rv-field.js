@@ -5,7 +5,7 @@
 const TEMPLATES={
   QB:[[50,50]],
   RB:[[34,86],[66,86],[50,96]],
-  WR:[[8,6],[92,6],[22,18],[78,18]],
+  WR:[[8,16],[92,16],[22,18],[78,18]],
   TE:[[72,14],[28,14]],
   FLEX:[[85,46],[15,46],[50,70]],
   SUPER_FLEX:[[15,50]],
@@ -16,6 +16,7 @@ const ALIAS={W:'FLEX',R:'FLEX',T:'FLEX',WRT:'FLEX',REC_FLEX:'FLEX',WR_RB_TE:'FLE
 export const slotKind=slot=>{const s=String(slot||'').toUpperCase().replace(/[^A-Z_]/g,'');return TEMPLATES[s]?s:ALIAS[s]||'FLEX'};
 
 /** Place a lineup. side 'home' stands in the lower half facing up, 'away' in the upper half facing down.
+ *  Both sides use the same x, so every receiver lines up head-on against the opposing receiver.
  *  Returns [{id, slot, kind, x, y}] where x and y are percentages of the whole pitch. Same order as starters. */
 export function fieldLayout(starters,rosterPositions,side='home'){
   const slots=(rosterPositions||[]).filter(s=>s!=='BN'&&s!=='IR'&&s!=='TAXI');
@@ -24,7 +25,7 @@ export function fieldLayout(starters,rosterPositions,side='home'){
     const slot=slots[index]||'FLEX',kind=slotKind(slot),list=TEMPLATES[kind];
     const n=used[kind]=(used[kind]??-1)+1,[x,d]=list[n%list.length];
     const y=side==='home'?54+d*.42:46-d*.42;
-    return {id:String(id),slot,kind,x:round(side==='home'?x:100-x),y:round(y)};
+    return {id:String(id),slot,kind,x:round(x),y:round(y)};
   });
 }
 export function formationLabel(layout){
@@ -57,7 +58,7 @@ export function fieldHtml({home,away,homeName,awayName,homeScore,awayScore,capti
   const lines=yardLines().map(l=>`<i class="rv-yl${l.n===50?' mid':''}" style="--y:${l.y}%"><b>${l.label}</b><b>${l.label}</b></i>`).join('');
   const side=ids=>!ids?.length?'':`<div class="rv-sideline" aria-label="Bench"><span>Bench</span>${ids.map(id=>{const t=token(id)||{};return `<button data-player="${esc(id)}" style="--team:${esc(t.color||'#3c536a')}" aria-label="${esc(t.name||'Player')}, bench"><i>${esc((t.last||'?').slice(0,2).toUpperCase())}${t.photo?`<img src="${esc(t.photo)}" alt="" loading="lazy" onerror="this.remove()">`:''}</i><b>${esc(t.last||'')}</b><em>${esc(t.points??'—')}</em></button>`}).join('')}</div>`;
   const share=Number.isFinite(homeShare)?Math.max(4,Math.min(96,homeShare)):50;
-  return `<section class="rv-field${compact?' compact':''}" aria-label="Both lineups on the field"><div class="rv-field-hud"><div class="rv-hud-side"><span>${esc(homeName)}</span><b>${esc(homeScore)}</b></div><div class="rv-hud-mid"><i style="--share:${share}%"></i><small>${esc(caption||'')}${formationLabel(fieldLayout(home,rosterPositions,'home'))?` · ${esc(formationLabel(fieldLayout(home,rosterPositions,'home')))}`:''}</small></div><div class="rv-hud-side away"><b>${esc(awayScore)}</b><span>${esc(awayName)}</span></div></div><div class="rv-field-stage"><div class="rv-pitch" aria-hidden="true"><i class="rv-ez rv-ez-away"><b>${esc(awayName)}</b></i><i class="rv-ez rv-ez-home"><b>${esc(homeName)}</b></i>${lines}<i class="rv-los"></i></div><div class="rv-roster-plane">${place(away,'away')}${place(home,'home')}</div></div>${side(bench)}</section>`;
+  return `<section class="rv-field${compact?' compact':''}" aria-label="Both lineups on the field"><div class="rv-field-hud"><div class="rv-hud-side"><span>${esc(homeName)}</span><b>${esc(homeScore)}</b></div><div class="rv-hud-mid"><i style="--share:${share}%"></i><small>${esc(caption||'')}${formationLabel(fieldLayout(home,rosterPositions,'home'))?` · ${esc(formationLabel(fieldLayout(home,rosterPositions,'home')))}`:''}</small></div><div class="rv-hud-side away"><b>${esc(awayScore)}</b><span>${esc(awayName)}</span></div></div><div class="rv-field-stage"><div class="rv-pitch" aria-hidden="true"><i class="rv-ez rv-ez-away"><b>${esc(awayName)}</b></i><i class="rv-ez rv-ez-home"><b>${esc(homeName)}</b></i>${lines}<i class="rv-los"></i></div><div class="rv-roster-plane">${place(away,'away')}${place(home,'home')}</div><button type="button" class="rv-field-reset" hidden>Reset lineup</button></div>${side(bench)}</section>`;
 }
 
 /** Project a point on the tilted pitch to flat stage pixels, mirroring the CSS (rotateX about the bottom edge, then perspective).

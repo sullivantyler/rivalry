@@ -46,6 +46,7 @@ import {
 } from "./analytics.js";
 import { gameDialogHtml } from "./rv-game.js";
 import { fieldHtml } from "./rv-field.js";
+import "./rv-field-drag.js";
 import { normalizeWeekly, buildGameRows, scoringField, OUT_STATUSES } from "./player-weeks.js";
 import { buildActualGames, setActual, getActual } from "./actual-ppg.js";
 import { playedPoints, ppgOf, isThinSample, aggregatePlayers, filterPlayers, sortPlayers } from "./player-rows.js";
