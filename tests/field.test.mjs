@@ -47,3 +47,20 @@ test('markup escapes names, makes every token a player button, and clamps the wi
   assert.doesNotMatch(html,/<b>Me<\/b>/);assert.match(html,/&lt;b&gt;Me/);
   assert.match(html,/--share:96%/);assert.match(html,/L&quot;1/);
 });
+
+import {formationLabel,hotHand} from '../dist/rv-field.js';
+test('formation label counts positions and flex',()=>{
+  assert.equal(formationLabel(fieldLayout(ids,slots,'home')),'2RB · 3WR · 1TE · 1FLEX');
+  assert.equal(formationLabel([]),'');
+});
+test('hot hand is the highest positive scorer, null when nobody scored',()=>{
+  const v={a:3,b:'12.5',c:null,d:-1};
+  assert.equal(hotHand(['a','b','c','d'],id=>v[id]),'b');
+  assert.equal(hotHand(['c','d'],id=>v[id]),null);assert.equal(hotHand(null,()=>1),null);
+});
+test('markup shows the hot hand, injury badge and bench sideline',()=>{
+  const html=fieldHtml({home:['1','2'],away:['3'],homeName:'A',awayName:'B',homeScore:'1',awayScore:'2',rosterPositions:slots,bench:['9'],
+    token:id=>({last:'L'+id,pos:'RB',value:id==='2'?20:id==='1'?5:0,points:'x',status:id==='1'?'Q':''})});
+  assert.match(html,/rv-fp-home hot" data-player="2"/);assert.doesNotMatch(html,/hot" data-player="1"/);
+  assert.match(html,/rv-fp-status">Q</);assert.match(html,/class="rv-sideline"/);assert.match(html,/data-player="9"/);
+});

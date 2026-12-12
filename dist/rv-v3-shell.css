@@ -19,7 +19,7 @@
 .premium-sidebar-team small{color:var(--rv-ink-2)}
 
 /* ---- top bar: a translucent bar, the one place blur is used ---- */
-.premium-topbar{height:68px;padding:0 var(--v3-s4);background:rgba(0,0,0,.72);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);border:0;border-bottom:1px solid var(--rv-line);box-shadow:none}
+.premium-topbar{height:calc(68px + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--v3-s4) 0;background:rgba(0,0,0,.72);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);border:0;border-bottom:1px solid var(--rv-line);box-shadow:none}
 .premium-app .premium-search{min-height:40px;border:0;background:var(--rv-bg-3);border-radius:999px;box-shadow:none;color:var(--rv-ink-2);font-size:.875rem}
 .premium-app .premium-search:hover{background:#222226}
 .premium-app .premium-search kbd{background:transparent;border:1px solid var(--rv-line-2);color:var(--rv-ink-2);border-radius:6px}
