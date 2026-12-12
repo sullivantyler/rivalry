@@ -48,7 +48,6 @@
 .premium-app .screen .rv-pod.rv-pod-1{background-image:radial-gradient(ellipse 80% 60% at 50% 0,rgba(100,210,255,.10),transparent 72%)}
 .premium-app .screen .mu-feature.mu-live{background-image:radial-gradient(ellipse 70% 100% at 50% 0,rgba(255,255,255,.05),transparent 70%)}
 .premium-app .po .po-hero{background-image:radial-gradient(ellipse 60% 120% at 100% 0,rgba(10,132,255,.10),transparent 65%)}
-.premium-app .screen .rv-seg button,.premium-app main button.rv-chip{background-color:transparent}
 
 /* tables: headers sit on the plane, never on a tinted band */
 .premium-app .screen :is(thead,thead tr,th,thead th){background:transparent!important}

@@ -10,7 +10,7 @@ const sheets=[...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"/g)].m
 
 test('every linked stylesheet exists and the v3 layers load last, in order',()=>{
   for(const s of sheets)assert.ok(existsSync(new URL('../dist/'+s,import.meta.url)),`${s} is linked but missing`);
-  assert.deepEqual(sheets.slice(-5),['rv-v3-base.css','rv-v3-shell.css','rv-v3-pages.css','rv-v3-polish.css','rv-v3-entry.css']);
+  assert.deepEqual(sheets.slice(-6),['rv-v3-base.css','rv-v3-shell.css','rv-v3-pages.css','rv-v3-polish.css','rv-v3-entry.css','rv-field.css']);
 });
 test('the retired v2 layer and glass scripts are gone',()=>{
   assert.ok(!sheets.includes('rv-v2.css'));
