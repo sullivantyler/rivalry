@@ -185,3 +185,24 @@ svg.rv-spark path{stroke-linecap:round;stroke-linejoin:round}
 dialog,dialog[open],dialog::backdrop,.rv-player-dialog,.rv-player-dialog[open],.rv-player-dialog::backdrop{animation:none!important}
 dialog::backdrop,.rv-player-dialog::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(2,5,10,.82)!important;transition:none!important}
 .rv-player-dialog [data-profile-panel],.rv-game-dialog [data-profile-panel]{animation:none!important}
+
+/* ── Audit pass: detail polish ───────────────────────────── */
+/* Live matchups: the side that is ahead reads first. */
+.rv-mc-side.ahead{opacity:1}
+.rv-mc-side.ahead .rv-mc-score{color:var(--rv-ink-0)}
+
+/* Disclosures (playoff stakes, etc.) use the Home glass, not the old purple. */
+.premium-app main details.deep-dive,.premium-app main details.weekly-disclosure{background:var(--rv-bg-2);border:1px solid var(--rv-line);border-radius:var(--rv-r-card);box-shadow:none}
+.premium-app main details.deep-dive>summary{color:var(--rv-ink-0);font:600 14px var(--rv-f-ui);letter-spacing:0;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.premium-app main details.deep-dive>summary:hover{color:var(--rv-ice)}
+
+/* Footer links match the ice accent. */
+.premium-app footer a,.premium-app footer button{color:var(--rv-ice)}
+
+/* Trades: filters sit on one baseline, labels above each control. */
+.premium-app main.screen-trades .controls,.premium-app main .controls:has(#trade-search){display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.premium-app main .controls:has(#trade-search) label{display:flex;flex-direction:column;gap:6px;font:600 11px var(--rv-f-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--rv-ink-2)}
+.premium-app main .controls:has(#trade-search) label select{text-transform:none;letter-spacing:0;font:500 14px var(--rv-f-ui);color:var(--rv-ink-0)}
+/* Long names in hero tiles truncate instead of touching the border. */
+.rv-lh-tiles>div{min-width:0}
+.rv-lh-tiles>div>strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

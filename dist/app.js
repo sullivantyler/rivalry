@@ -1,3 +1,4 @@
+import { tradeSummary, tradeHeroHtml } from "./trade-hero.js";
 import {makeCourtside} from './courtside.js';
 import {teamColor} from './rivalry-home.js';
 import {missingPortraitMetadataIds,portraitUrl,splitName} from './rv-portrait.js';
@@ -787,7 +788,8 @@ function matchCard(pair, w) {
   const side = (m, i) => {
     const t = team(m.roster_id);
     const win = final && score(m) === top && gap > 0;
-    return `<div class="rv-mc-side ${win ? "win" : ""} ${i ? "right" : ""}">${avatar(t, true)}<button class="team-button rv-mc-name" data-team="${t.id}"><span class="team-name">${esc(t.name)}</span><span class="team-sub">${record(t)}</span></button><b class="rv-mc-score">${f(score(m), 2)}</b></div>`;
+    const ahead = !final && score(m) === top && gap > 0;
+    return `<div class="rv-mc-side ${win ? "win" : ahead ? "ahead" : ""} ${i ? "right" : ""}">${avatar(t, true)}<button class="team-button rv-mc-name" data-team="${t.id}"><span class="team-name">${esc(t.name)}</span><span class="team-sub">${record(t)}</span></button><b class="rv-mc-score">${f(score(m), 2)}</b></div>`;
   };
   const total = score(pair[0]) + score(pair[1]) || 1;
   const share = (score(pair[0]) / total) * 100;
@@ -1075,7 +1077,7 @@ function trades() {
     r.sides.every((s) => s.hindsight.available),
   ).length;
   return (
-    heading("Trade Intelligence","Follow the players, the lineup changes, and what each team gained.","ROSTER MANAGEMENT") +
+    tradeHeroHtml(tradeSummary(ledger, name), covered, esc) +
     '<div class="section-title"><h2>Completed trades</h2></div>' +
     '<div class="controls"><input class="search" id="trade-search" value="' +
     esc(search) +

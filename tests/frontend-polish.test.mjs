@@ -99,3 +99,15 @@ test('weekly bars need two games and scale to the best week',()=>{
   assert.match(html,/10\.0 avg over 3 games · peak 20\.0/);
   assert.match(html,/--avg:50\.0/);
 });
+
+import { tradeSummary, tradeHeroHtml } from '../dist/trade-hero.js';
+test('Trades hero summarises the ledger', () => {
+  const ledger = [
+    { roster_ids: [1, 2], adds: { a: 1, b: 2 }, leg: 3 },
+    { roster_ids: [1, 3], adds: { c: 1 }, leg: 7 },
+  ];
+  const s = tradeSummary(ledger, (id) => `Team ${id}`);
+  assert.deepEqual(s, { count: 2, moved: 3, latest: 7, topName: 'Team 1', topCount: 2 });
+  assert.match(tradeHeroHtml(s, 1, (x) => x), /Team 1/);
+  assert.equal(tradeSummary([], String).topCount, 0);
+});

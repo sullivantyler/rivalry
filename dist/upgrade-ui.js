@@ -168,7 +168,15 @@ export function makeUpgradeUI({ esc, f, pct, panel, heading, player, teamLink, o
     const originalRating = original?.length ? rosterReport(D, asOf, [{ roster_id: row.id, players: original }], false)[0] : null;
     const current = new Set(row.players.map((p) => p.id));
     const originalSet = new Set(original ?? []);
-    return heading('Current Teams', 'Current roster and Week '+week+' availability, with recent observed scoring for context.', 'ROSTERS') +
+    const nameOf = (id) => T.find((team) => team.id === id)?.name || 'Roster ' + id;
+    const best = ready.length ? ready.reduce((a, b) => (b.lineup.score > a.lineup.score ? b : a)) : null;
+    const tile = (k, v, sub) => '<div><small>' + k + '</small><strong>' + v + '</strong><span>' + sub + '</span></div>';
+    const heroHtml = '<header class="rv-lh rv-mh"><div class="rv-lh-top"><div><p class="rv-lh-k">ROSTERS · WEEK ' + week + '</p><h1>Every roster, side by side.</h1><p class="rv-lh-sub">Current roster and Week ' + week + ' availability, with recent observed scoring for context.</p></div></div><div class="rv-lh-tiles">' +
+      tile('Teams', rows.length, 'in this league') +
+      tile('Strongest lineup', best ? f(best.lineup.score) : '—', best ? esc(nameOf(best.id)) : 'not enough scores yet') +
+      tile('League average', average == null ? '—' : f(average), 'recent-score lineup estimate') +
+      tile('Ready lineups', ready.length + '/' + rows.length, 'with enough recorded scores') + '</div></header>';
+    return heroHtml +
       panel('Roster strength', table(['Manager', 'Recent-score lineup estimate', 'vs league average', 'Lower / upper score index', 'Above-replacement bench', 'Missing estimates', 'Actual points / game'],
         rows.map((r) => [managerLink(r.id), f(r.lineup?.score), f(r.lineup ? r.lineup.score - average : null),
           f(r.floor) + ' / ' + f(r.ceiling), r.depth, r.unobserved, f(T.find((team) => team.id === r.id)?.avg)])),
