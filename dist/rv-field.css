@@ -1,0 +1,125 @@
+/* RIVALRY · The Field. Both lineups on one pitch. Loads after the v3 layers.
+   Depth comes from a tilted 3D plane (the one content-layer effect); the only glass is the scoreboard HUD floating above it.
+   Tokens stand upright on the plane (counter-rotated), so portraits never skew. Popups are untouched. */
+.rv-fieldwrap{margin:var(--v3-s5,48px) 0}
+.rv-fieldwrap>header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:var(--v3-s2,16px)}
+.rv-fieldwrap>header h2{margin:0}
+.rv-field{--tilt-n:30;--persp-n:1500;--pf-l:2;--pf-r:2;--pf-t:15;--pf-b:1;--tk:clamp(44px,6.4cqw,78px);position:relative;container-type:inline-size;border-radius:30px;overflow:hidden;background:radial-gradient(ellipse 80% 60% at 50% 0,rgba(10,132,255,.10),transparent 70%),#030605;border:1px solid var(--rv-line,rgba(255,255,255,.08))}
+.rv-field-stage{position:relative;width:100%;aspect-ratio:16/11.5;min-height:480px;perspective:calc(var(--persp-n)*1px);perspective-origin:50% 12%}
+.rv-pitch{position:absolute;left:calc(var(--pf-l)*1%);right:calc(var(--pf-r)*1%);top:calc(var(--pf-t)*1%);bottom:calc(var(--pf-b)*1%);transform-origin:50% 100%;transform:rotateX(calc(var(--tilt-n)*1deg));pointer-events:none}
+.rv-roster-plane{position:absolute;inset:0;pointer-events:none}
+
+/* turf */
+.rv-pitch{border-radius:18px;overflow:hidden;background:
+  repeating-linear-gradient(180deg,rgba(255,255,255,.028) 0 8.4%,transparent 8.4% 16.8%),
+  linear-gradient(180deg,#0c211a 0%,#13402c 45%,#1a5238 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.07),0 60px 90px -30px rgba(0,0,0,.9)}
+.rv-pitch::before,.rv-pitch::after{content:"";position:absolute;top:8%;bottom:8%;width:2px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.2) 0 2px,transparent 2px 8.4px)}
+.rv-pitch::before{left:38%}.rv-pitch::after{right:38%}
+.rv-ez{position:absolute;left:0;right:0;height:8%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.035);border:solid rgba(255,255,255,.2);border-width:0}
+.rv-ez b{font:800 clamp(.7rem,2.4cqw,1.6rem)/1 var(--rv-f-display,system-ui);letter-spacing:.5em;text-transform:uppercase;color:rgba(255,255,255,.16);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90%;padding-left:.5em}
+.rv-ez-away{top:0;border-bottom-width:3px}.rv-ez-away b{transform:rotate(180deg)}
+.rv-ez-home{bottom:0;border-top-width:3px}
+.rv-yl{position:absolute;left:0;right:0;top:var(--y);height:2px;background:rgba(255,255,255,.16)}
+.rv-yl.mid{background:rgba(255,255,255,.3)}
+.rv-yl b{position:absolute;top:-.55em;font:700 clamp(.6rem,1.8cqw,1.1rem)/1 var(--rv-f-display,system-ui);color:rgba(255,255,255,.26);letter-spacing:.04em}
+.rv-yl b:first-child{left:3%}.rv-yl b:last-child{right:3%;transform:rotate(180deg)}
+.rv-los{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:var(--rv-ice,#0a84ff);box-shadow:0 0 26px 5px color-mix(in srgb,var(--rv-ice,#0a84ff) 50%,transparent)}
+
+/* players: upright on the plane */
+.rv-fp{position:absolute;left:50%;top:50%;visibility:hidden;pointer-events:auto;width:calc(var(--tk)*1.9);margin:0;padding:0;border:0;background:none;color:#fff;display:grid;justify-items:center;gap:calc(var(--tk)*.06);transform:translate(-50%,-78%) scale(var(--k,1));transform-origin:50% 78%;cursor:pointer;font-family:var(--rv-f-ui,system-ui);-webkit-tap-highlight-color:transparent}
+.rv-field.laid .rv-fp{visibility:visible}
+.rv-fp-face{position:relative;display:grid;place-items:center;width:var(--tk);height:var(--tk);border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--team) 70%,#fff 12%),color-mix(in srgb,var(--team) 80%,#000));box-shadow:0 0 0 2px color-mix(in srgb,var(--team) 70%,#fff 25%),0 10px 22px -4px rgba(0,0,0,.7)}
+.rv-fp-face b{font:800 calc(var(--tk)*.34)/1 var(--rv-f-display,system-ui);letter-spacing:-.02em;opacity:.85}
+.rv-fp-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.rv-fp-tag{font:600 clamp(.58rem,1.5cqw,.78rem)/1.1 var(--rv-f-ui,system-ui);letter-spacing:-.005em;text-shadow:0 1px 6px #000;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rv-fp-tag i{font-style:normal;font-weight:700;color:rgba(255,255,255,.6);margin-right:.4em;letter-spacing:.04em}
+.rv-fp-pts{min-width:calc(var(--tk)*.95);padding:.18em .55em;border-radius:999px;background:rgba(0,0,0,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font:700 clamp(.62rem,1.7cqw,.9rem)/1.3 var(--rv-f-display,system-ui);font-variant-numeric:tabular-nums;text-align:center}
+.rv-fp-home .rv-fp-pts{background:#f5f5f7;color:#000;box-shadow:none}
+.rv-fp-away .rv-fp-face{filter:saturate(.8)}
+.rv-fp:hover .rv-fp-face,.rv-fp:focus-visible .rv-fp-face{box-shadow:0 0 0 3px #fff,0 14px 26px -4px rgba(0,0,0,.8)}
+.rv-fp:focus-visible{outline:none}
+.rv-fp:active .rv-fp-face{transform:scale(.95)}
+
+/* scoreboard HUD: the one glass layer */
+.rv-field-hud{position:absolute;z-index:3;top:16px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr minmax(120px,22cqw) 1fr;align-items:center;gap:18px;width:min(720px,calc(100% - 32px));padding:10px 22px;border-radius:999px;background:rgba(28,28,31,.62);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 14px 40px -10px rgba(0,0,0,.7)}
+.rv-hud-side{display:flex;align-items:baseline;gap:12px;min-width:0}
+.rv-hud-side.away{justify-content:flex-end}
+.rv-hud-side span{font:600 .8125rem/1 var(--rv-f-ui,system-ui);color:#c7c7cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-hud-side b{font:700 clamp(1.4rem,3.4cqw,2.25rem)/1 var(--rv-f-display,system-ui);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.rv-hud-mid{display:grid;gap:6px;justify-items:center}
+.rv-hud-mid i{display:block;position:relative;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+.rv-hud-mid i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--share);background:#f5f5f7;border-radius:2px}
+.rv-hud-mid small{font:600 .6875rem/1 var(--rv-f-ui,system-ui);letter-spacing:.08em;text-transform:uppercase;color:#98989f;white-space:nowrap}
+
+@media(max-width:700px){
+  .rv-field{--tilt-n:24;--persp-n:1100;--pf-l:2;--pf-r:2;--pf-t:17;--pf-b:1;--tk:clamp(37px,11cqw,54px)}
+  .rv-field-stage{aspect-ratio:4/5;min-height:0}
+  .rv-field-hud{top:10px;grid-template-columns:1fr 54px 1fr;padding:8px 14px;gap:10px}
+  .rv-hud-side span{display:none}
+  .rv-fp{width:calc(var(--tk)*1.7)}
+  .rv-fp-tag i{display:none}
+}
+@media(prefers-reduced-transparency:reduce){.rv-field-hud{background:#1c1c1f;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* hot hand, injury badge */
+.rv-fp.hot .rv-fp-face{box-shadow:0 0 0 2px #ffd60a,0 0 22px 4px rgba(255,214,10,.55),0 10px 22px -4px rgba(0,0,0,.7)}
+.rv-fp.hot .rv-fp-pts{background:#ffd60a;color:#000}
+.rv-fp-status{position:absolute;top:calc(var(--tk)*-.02);right:calc(50% - var(--tk)*.62);z-index:1;font:800 calc(var(--tk)*.2)/1 var(--rv-f-ui,system-ui);font-style:normal;padding:.28em .45em;border-radius:999px;background:#d70015;color:#fff;box-shadow:0 0 0 2px #000}
+
+/* bench sideline */
+.rv-sideline{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px;overflow-x:auto;border-top:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,#07100c,#050806);scrollbar-width:none}
+.rv-sideline>span{flex:none;font:700 .6875rem/1 var(--rv-f-ui,system-ui);letter-spacing:.1em;text-transform:uppercase;color:#76767c;padding-right:6px}
+.rv-sideline button{flex:none;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:0;border-radius:999px;background:rgba(255,255,255,.07);color:#f5f5f7;font:600 .75rem/1 var(--rv-f-ui,system-ui);cursor:pointer}
+.rv-sideline button:hover{background:rgba(255,255,255,.13)}
+.rv-sideline i{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;overflow:hidden;font:800 .625rem/1 var(--rv-f-display,system-ui);font-style:normal;background:color-mix(in srgb,var(--team) 75%,#000);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--team) 70%,#fff 25%)}
+.rv-sideline i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.rv-sideline em{font-style:normal;color:#98989f;font-variant-numeric:tabular-nums}
+.rv-hud-mid small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rv-hud-mid{min-width:0}
+.rv-sideline,.rv-field-hud{pointer-events:auto}
+
+/* global press feedback sets transform on every button:active, which would drop the token's anchor offset and make the release miss.
+   Tokens give press feedback on their face instead. */
+.rv-fp,.rv-fp:active,.premium-app .screen button.rv-fp:active:not(:disabled),.premium-app main button.rv-fp:active:not(:disabled){transform:translate(-50%,-78%) scale(var(--k,1))!important}
+
+/* compact: the Matchups page and box score. A scouting diagram, not a showpiece. */
+.rv-field.compact{--tk:clamp(32px,6cqw,46px);max-width:520px;margin-inline:auto;border-radius:22px}
+.rv-field.compact .rv-field-stage{aspect-ratio:16/12;min-height:0}
+.rv-field.compact .rv-field-hud{top:10px;padding:6px 18px;gap:14px;width:min(940px,calc(100% - 24px))}
+.rv-field.compact .rv-hud-side b{font-size:clamp(1rem,3.6cqw,1.4rem)}
+.rv-field.compact .rv-hud-side span{font-size:.6875rem}
+.rv-field.compact .rv-fp-tag{font-size:.5625rem}
+.rv-field.compact .rv-fp-tag i{display:none}
+.rv-field.compact .rv-fp-pts{font-size:.5625rem}
+.rv-field.compact .rv-sideline{padding:8px 12px}
+.rv-field.compact .rv-sideline button{font-size:.6875rem}
+.rv-field.compact .rv-sideline i{width:22px;height:22px}
+@media(max-width:700px){.rv-field.compact{max-width:none}.rv-field.compact .rv-field-stage{aspect-ratio:1/1.3}.rv-field.compact{--tk:clamp(34px,10cqw,48px)}}
+/* compact fills the column: keep the height, let the width follow the page */
+@media(min-width:701px){.rv-field.compact{max-width:none}.rv-field.compact .rv-field-stage{aspect-ratio:auto;height:450px}}
+
+/* matchup picker: pills above the field */
+.mu-picks{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 14px;margin:0 0 4px;scrollbar-width:none}
+.mu-pick{flex:none;max-width:320px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--rv-bg-3,#1a1a1d);color:var(--rv-ink-1,#c7c7cc);font:600 .8125rem/1 var(--rv-f-ui,system-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.mu-pick i{font-style:normal;font-weight:500;opacity:.6;margin:0 .35em}
+.mu-pick.is-mine::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--rv-ice,#0a84ff);margin-right:8px;vertical-align:middle}
+.mu-pick[aria-pressed=true]{background:var(--v3-sel,#f5f5f7);color:#000}
+.mu .mu-pick[aria-pressed=true]{background:var(--v3-sel,#f5f5f7)!important;color:#000!important}
+.mu .mu-pick[aria-pressed=true] i{opacity:.55}
+.mu .rv-fieldwrap{margin:6px 0 var(--v3-s5,48px)}
+
+/* drag to arrange: hold a token, move it around its own half */
+.rv-fp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.rv-fp img{-webkit-user-drag:none;pointer-events:none}
+.rv-fp.dragging{z-index:5;cursor:grabbing}
+.rv-fp.dragging .rv-fp-face{transform:scale(1.14);box-shadow:0 0 0 3px #fff,0 22px 30px -6px rgba(0,0,0,.85)}
+.rv-fp.holding:not(.dragging) .rv-fp-face{transform:scale(1.06)}
+.rv-field.dragging .rv-fp:not(.dragging){opacity:.8}
+.rv-field.dragging,.rv-field.dragging *{cursor:grabbing}
+.rv-field-reset{position:absolute;z-index:3;right:12px;bottom:12px;min-height:30px;padding:0 14px;border:0;border-radius:999px;background:#1c1c1f;color:#f5f5f7;font:600 .6875rem/1 var(--rv-f-ui,system-ui);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);cursor:pointer}
+.rv-field-reset[hidden]{display:none}
+.rv-fp.dragging,.rv-fp.dragging:hover,.rv-fp.dragging:active{background:none!important;box-shadow:none!important}
+
+/* team logo sits behind the head (the portrait is a cutout), replacing the old initials */
+.rv-fp-logo{position:absolute;inset:14%;width:72%;height:72%;object-fit:contain;opacity:.55;filter:saturate(.9)}

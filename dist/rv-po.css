@@ -93,7 +93,7 @@ div.po-board-row{cursor:default}
 .premium-app .po .po-seed-who{display:flex;align-items:center;gap:10px;min-width:0}
 .premium-app .po .po-seed-who b{font:600 14px/1.2 var(--rv-f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
 .premium-app .po .po-cell{display:grid;place-items:center;height:36px;border-radius:10px;font:600 12px/1 var(--rv-f-display);font-variant-numeric:tabular-nums;color:var(--rv-ink-1);background:rgba(142,212,255,calc(var(--a,0) * .55 + .03))}
-.premium-app .po .po-cell.is-hot{color:#04101a;background:rgba(142,212,255,calc(var(--a,0) * .9))}
+.premium-app .po .po-cell.is-hot{color:#000;background:rgba(142,212,255,calc(var(--a,0) * .9))}
 .premium-app .po .po-cell.is-out{background:rgba(255,143,143,calc(var(--a,0) * .35 + .03))}
 
 /* Scenarios */
@@ -266,3 +266,4 @@ div.po-board-row{cursor:default}
 }
 @media (prefers-reduced-motion:reduce){.premium-app .po *{transition:none!important}}
 @media (prefers-contrast:more){.po-game,.po-root,.po-pod,.po-bk-game{border-color:var(--rv-line-2)}}
+.premium-app .po .po-cell.is-out.is-hot{color:#fff}

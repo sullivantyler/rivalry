@@ -130,14 +130,19 @@ test('Matchups notes and featured game ignore unplayed games', () => {
   assert.equal(featuredGame([muPair], { score: (r) => r.points, mineId: 9 }).mine, false);
   assert.equal(featuredGame([], { score: () => 0, mineId: 1 }), null);
 });
-test('Matchups page keeps its click hooks and handles an empty week', () => {
-  const html = matchupsPageHtml(muCtx());
-  assert.match(html, /data-match="4:9"/); assert.match(html, /data-week="5"/); assert.match(html, /Your matchup/);
-  assert.match(html, /data-team="1"/); assert.doesNotMatch(html, /Around the league/);
+test('Matchups page is the field plus a picker, and handles an empty week', () => {
+  const three0 = [muPair, muPair.map((r) => ({ ...r, matchup_id: 10 })), muPair.map((r) => ({ ...r, matchup_id: 11 }))];
+  const field = (pair, mine) => `<i class="stub-field" data-id="${pair[0].matchup_id}" data-mine="${mine}"></i>`;
+  const html = matchupsPageHtml(muCtx({ fieldFor: field }));
+  assert.match(html, /data-week="5"/); assert.match(html, /class="stub-field"/);
+  assert.doesNotMatch(html, /Open box score|Around the league|mu-feature/);
+  assert.doesNotMatch(html, /mu-picks/, 'one game needs no picker');
   assert.match(matchupsPageHtml(muCtx({ pairs: [], week: 9 })), /No matchups are posted for week 9/);
   assert.match(matchupsPageHtml(muCtx({ week: 6 })), /data-action="current-week"/);
-  const three = matchupsPageHtml(muCtx({ pairs: [muPair, [...muPair], [...muPair]], mineId: 99 }));
-  assert.match(three, /2 games/);
+  const many = matchupsPageHtml(muCtx({ pairs: three0, mineId: 99, fieldFor: field, pickId: 11 }));
+  assert.equal((many.match(/data-mu-pick=/g) || []).length, 3);
+  assert.match(many, /data-id="11"/); assert.match(many, /data-mu-pick="11" aria-pressed="true"/);
+  assert.match(many, /data-mu-pick="10" aria-pressed="false"/);
 });
 test('Box score lines up starters by slot and shows the outlook only when given', () => {
   const rows = slotRows(muPair[0], muPair[1], ['QB', 'RB'], (m, id) => m.players_points[id] ?? 0);

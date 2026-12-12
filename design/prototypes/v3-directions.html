@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RIVALRY v3 — three directions</title>
+<!-- Static fixtures. Switch the direction with ?t=azure | mint | gold (or the data-theme attribute). -->
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Geist",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+/* A — Azure: Apple dark. Pure black canvas, neutral greys, system blue */
+[data-theme=azure]{--c0:#000;--c1:#0b0b0d;--c2:#141416;--c3:#1c1c1f;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--t0:#f5f5f7;--t1:#c7c7cc;--t2:#98989f;--accent:#0a84ff;--on:#fff;--lead:#64d2ff;--good:#30d158;--bad:#ff453a}
+/* B — Mint: deep green-slate, cool and clinical, mint signal */
+[data-theme=mint]{--c0:#050807;--c1:#0a0f0e;--c2:#10171a;--c3:#171f23;--line:rgba(200,255,240,.08);--line2:rgba(200,255,240,.15);--t0:#f2f7f6;--t1:#bccac6;--t2:#8a9b97;--accent:#5eead4;--on:#04201b;--lead:#5eead4;--good:#5eead4;--bad:#ff7a6b}
+/* C — Gold: warm obsidian, champagne signal. Trophy-room, not scoreboard */
+[data-theme=gold]{--c0:#070605;--c1:#0e0c0a;--c2:#161310;--c3:#1f1b16;--line:rgba(255,236,200,.08);--line2:rgba(255,236,200,.15);--t0:#f7f3ec;--t1:#cdc4b4;--t2:#9a9080;--accent:#e6c27a;--on:#1d1404;--lead:#f0d49a;--good:#8fd694;--bad:#ff8a72}
+*{box-sizing:border-box;margin:0}
+body{background:var(--c0);color:var(--t0);font:400 15px/1.45 var(--font);-webkit-font-smoothing:antialiased;display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+aside{padding:28px 16px;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:28px}
+.logo{font:700 15px/1 var(--font);letter-spacing:.2em;padding:0 12px;display:flex;align-items:center;gap:10px}
+.logo i{width:22px;height:22px;border-radius:7px;background:var(--accent);display:block}
+nav h6{font:600 11px/1 var(--font);letter-spacing:.09em;color:var(--t2);text-transform:uppercase;padding:0 12px 10px}
+nav a{display:flex;align-items:center;gap:12px;height:38px;padding:0 12px;border-radius:10px;color:var(--t1);font-weight:500;font-size:14px}
+nav a::before{content:"";width:16px;height:16px;border-radius:5px;border:1.5px solid currentColor;opacity:.7}
+nav a.on{background:var(--c3);color:var(--t0)}nav a.on::before{background:var(--accent);border-color:var(--accent);opacity:1}
+main{padding:28px 48px 80px;max-width:1280px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:56px}
+.search{height:40px;width:340px;border-radius:999px;background:var(--c2);border:1px solid var(--line);padding:0 16px;display:flex;align-items:center;color:var(--t2);font-size:14px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--c2);border:1px solid var(--line)}
+.seg b{font:600 13px/1 var(--font);padding:10px 16px;border-radius:999px;color:var(--t1)}
+.seg b.on{background:var(--t0);color:var(--c0)}
+.kicker{font:600 12px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+h1{font:700 clamp(44px,6vw,76px)/.98 var(--font);letter-spacing:-.045em;max-width:12ch}
+.sub{color:var(--t1);font-size:18px;max-width:46ch;margin-top:18px;letter-spacing:-.01em}
+.lead{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;margin:64px 0 72px;border-top:1px solid var(--line)}
+.lead div{padding:28px 0 0 28px;border-left:1px solid var(--line)}.lead div:first-child{padding-left:0;border:0}
+.lead small{display:block;font:600 12px/1 var(--font);color:var(--t2);letter-spacing:.04em;margin-bottom:14px}
+.lead strong{font:700 34px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lead div:first-child strong{font-size:68px;color:var(--lead);letter-spacing:-.05em}
+.lead span{display:block;color:var(--t2);font-size:13px;margin-top:10px}
+h2{font:700 28px/1.1 var(--font);letter-spacing:-.03em;margin-bottom:20px;display:flex;justify-content:space-between;align-items:baseline}
+h2 a{font:500 14px var(--font);color:var(--accent);letter-spacing:0}
+.group{background:var(--c1);border-radius:22px;border:1px solid var(--line);overflow:hidden}
+.row{display:grid;grid-template-columns:44px 1fr 90px 90px 90px;align-items:center;padding:0 24px;height:60px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;color:var(--t1)}
+.row:first-child{border:0}
+.row .n{color:var(--t2)}.row b{color:var(--t0);font-weight:600;display:flex;align-items:center;gap:12px}
+.row b i{width:28px;height:28px;border-radius:50%;background:var(--c3);border:1px solid var(--line2)}
+.row.me{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%)}
+.row.me .n{color:var(--accent);font-weight:700}
+.row .r{text-align:right}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:72px}
+.tile{background:var(--c1);border:1px solid var(--line);border-radius:22px;padding:24px}
+.tile small{color:var(--t2);font:600 12px var(--font);letter-spacing:.04em}
+.tile strong{display:block;font:700 40px/1 var(--font);letter-spacing:-.04em;margin:14px 0 8px}
+.tile p{color:var(--t2);font-size:13px}
+.btn{display:inline-block;background:var(--accent);color:var(--on);font:600 14px var(--font);padding:12px 20px;border-radius:999px;margin-top:20px}
+.tabs{position:fixed;right:20px;bottom:20px;display:flex;gap:6px;background:#000c;padding:6px;border-radius:999px;border:1px solid #fff2}
+.tabs a{color:#fff;font:600 12px var(--font);padding:8px 14px;border-radius:999px;text-decoration:none}
+</style></head>
+<body data-theme="azure">
+<aside><div class="logo"><i></i>RIVALRY</div>
+<nav><h6>My fantasy</h6><a class="on">Home</a><a>My team</a><a>Matchups</a><a>Playoffs</a></nav>
+<nav><h6>League</h6><a>Standings</a><a>Managers</a><a>Rivalries</a><a>History</a></nav>
+<nav><h6>Research</h6><a>Players</a><a>Markets</a><a>Trades</a></nav></aside>
+<main>
+<div class="bar"><div class="search">Search players or teams</div><div class="seg"><b>9</b><b>10</b><b>11</b><b class="on">Week 12</b></div></div>
+<div class="kicker">The league · Week 11</div>
+<h1>League standings.</h1><p class="sub">Separate scoring strength from the schedule. Choose the lens that matters.</p>
+<div class="lead"><div><small>League leader</small><strong>7–4</strong><span>andyfiveone · #1 on record</span></div><div><small>Top scorer</small><strong>147.1</strong><span>colinr11</span></div><div><small>Best all-play</small><strong>64.5%</strong><span>andyfiveone</span></div><div><small>Luckiest</small><strong>+2.0</strong><span>mrdeaf99</span></div></div>
+<div class="tiles"><div class="tile"><small>PLAYOFF ODDS</small><strong>99.2%</strong><p>Model estimate · 20,000 sims</p><a class="btn">Open scenarios</a></div><div class="tile"><small>EXPECTED WINS</small><strong>6.7</strong><p>Sleeper scoring, all-play weighted</p></div><div class="tile"><small>POINTS FOR</small><strong>1,584.6</strong><p class="pos">+41.2 vs league mean</p></div></div>
+<h2>Record <a>Full table</a></h2>
+<div class="group">
+<div class="row"><span class="n">1</span><b><i></i>andyfiveone</b><span class="r">7–4</span><span class="r">1,603.7</span><span class="r">64.5%</span></div>
+<div class="row me"><span class="n">2</span><b><i></i>ultimatetds</b><span class="r">7–4</span><span class="r">1,584.6</span><span class="r">61.2%</span></div>
+<div class="row"><span class="n">3</span><b><i></i>colinr11</b><span class="r">6–5</span><span class="r">1,617.6</span><span class="r">60.7%</span></div>
+<div class="row"><span class="n">4</span><b><i></i>seanjoudrey</b><span class="r">6–5</span><span class="r">1,535.6</span><span class="r">51.7%</span></div>
+<div class="row"><span class="n">5</span><b><i></i>Nishie628</b><span class="r">6–5</span><span class="r">1,486.8</span><span class="r neg">50.4%</span></div></div>
+</main>
+<div class="tabs"><a href="?t=azure">A · Azure</a><a href="?t=mint">B · Mint</a><a href="?t=gold">C · Gold</a></div>
+<script>document.body.dataset.theme=new URLSearchParams(location.search).get('t')||'azure'</script>
+</body></html>

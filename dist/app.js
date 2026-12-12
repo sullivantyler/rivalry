@@ -45,6 +45,8 @@ import {
   duel,
 } from "./analytics.js";
 import { gameDialogHtml } from "./rv-game.js";
+import { fieldHtml } from "./rv-field.js";
+import "./rv-field-drag.js";
 import { normalizeWeekly, buildGameRows, scoringField, OUT_STATUSES } from "./player-weeks.js";
 import { buildActualGames, setActual, getActual } from "./actual-ppg.js";
 import { playedPoints, ppgOf, isThinSample, aggregatePlayers, filterPlayers, sortPlayers } from "./player-rows.js";
@@ -98,6 +100,8 @@ let D,
   homeWeekPinned = false,
   matchWeek = 1,
   matchWeekPinned = false,
+  matchPick = null,
+  matchPickWeek = 0,
   locks = {},
   sim = null,
   baseline = null,
@@ -782,6 +786,25 @@ function pairs(w) {
   return [...groups.values()].filter((a) => a.length === 2);
 }
 installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
+function fieldForPair(pair, w) {
+  let [a, b] = pair;
+  if (b.roster_id === selected) [a, b] = [b, a]; // your team always stands on the near half
+  const final = w <= completed(D), started = final || pair.some((r) => Number(r.points) > 0);
+  const rowOf = (id) => (((a.players?.length ? a.players : a.starters) || []).map(String).includes(String(id)) ? a : b);
+  const token = (id) => {
+    const p = D.players?.[id] || {}, ident = teamIdentity(p.team), name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || String(id);
+    const raw = rowOf(id).players_points?.[id], value = started && raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
+    const code = { Out: "OUT", IR: "IR", Questionable: "Q", Doubtful: "D", Suspended: "SUS" }[p.injury_status] || "";
+    return { value, status: code, name, last: splitName(name).last, pos: p.position, logo: p.position === "DEF" ? null : ident.logo, color: teamColor(ident.abbr), photo: p.position === "DEF" ? ident.logo : portraitUrl(p) || headshotUrl(id), alt: p.position === "DEF" || !portraitUrl(p) ? null : headshotUrl(id), points: value != null ? f(value) : "—" };
+  };
+  const sa = Number(a.points ?? 0), sb = Number(b.points ?? 0);
+  return `<section class="rv-fieldwrap">${fieldHtml({
+    home: a.starters || [], away: b.starters || [], homeName: team(a.roster_id).name, awayName: team(b.roster_id).name,
+    homeScore: started ? f(sa) : "—", awayScore: started ? f(sb) : "—", caption: final ? "Final" : started ? "Live" : "Scheduled",
+    compact: true, rosterPositions: D.league.roster_positions, homeShare: started && sa + sb > 0 ? (100 * sa) / (sa + sb) : 50,
+    bench: (a.players || []).filter((id) => !(a.starters || []).includes(id)).slice(0, 12), token,
+  })}</section>`;
+}
 function matchups() {
   const wk = D.weeks[matchWeek - 1] ?? [];
   const final = matchWeek <= completed(D);
@@ -789,6 +812,8 @@ function matchups() {
     pairs: pairs(wk).filter((x) => x[0] && x[1]), week: matchWeek, weeks: D.weeks.length,
     completedWeeks: completed(D), currentWeek: nflWeek(D),
     score, team, avatar, esc, f, record, mineId: selected, final, live: !final && matchWeek === nflWeek(D),
+    pickId: matchPickWeek === matchWeek ? matchPick : null,
+    fieldFor: (pair, mine) => fieldForPair(pair, matchWeek, mine),
   });
 }
 function matchupDialog(w, id) {
@@ -803,6 +828,7 @@ function matchupDialog(w, id) {
       pts: (m, pid) => Number(m.players_points?.[pid] ?? 0),
       f, esc, team, avatar, record, playerName: player,
       outlook: w > completed(D) ? outlookHtml(duelModel(pair), esc, pct) : "",
+      field: fieldForPair(pair, w, pair.some((r) => r.roster_id === selected)),
     }),
   );
   $("#dialog").className = "rv-player-dialog rv-box-dialog";
@@ -951,7 +977,7 @@ function rivalries() {
     `<header class="rv-lh"><div class="rv-lh-top"><div><p class="rv-lh-k">THE LEAGUE · RIVALRIES</p><h1>Some matchups mean more.</h1><p class="rv-lh-sub">A rivalry atlas made from actual meetings, margins and unanswered business.</p></div></div><div class="rv-lh-tiles"><div><small>Meetings</small><strong>${meetings.length}</strong><span>completed regular-season games</span></div><div><small>${esc(t.manager)}</small><strong>${meetings.filter((g) => g.result === 1).length}–${meetings.filter((g) => g.result === 0).length}${meetings.filter((g) => g.result === 0.5).length ? "–" + meetings.filter((g) => g.result === 0.5).length : ""}</strong><span>head-to-head record</span></div><div><small>Point margin</small><strong>${delta >= 0 ? "+" : "−"}${f(Math.abs(delta))}</strong><span>${meetings.length ? "cumulative, " + esc(t.manager) + " perspective" : "no meetings yet"}</span></div><div><small>History loaded</small><strong>${coverage.loaded}/${coverage.total}</strong><span>${coverage.missing.length ? "records may be incomplete" : "linked seasons"}</span></div></div></header>`
     + `<div class="rv-vs-pick"><label>Manager<select id="lab-team">${options()}</select></label><span>VS</span><label>Rival<select id="donor">${options(other)}</select></label></div>`
     + `<section class="rv-vs"><div class="rv-vs-teams"><div class="rv-vs-side">${avatar(t, true)}<b>${esc(t.manager)}</b><strong>${meetings.filter((g) => g.result === 1).length}</strong></div><span class="rv-vs-mid">${meetings.filter((g) => g.result === 0.5).length ? `${meetings.filter((g) => g.result === 0.5).length} tied` : "VS"}</span><div class="rv-vs-side">${avatar(op, true)}<b>${esc(op.manager)}</b><strong>${meetings.filter((g) => g.result === 0).length}</strong></div></div><div class="rv-vs-meetings">${meetings.map((g) => `<div class="rv-vs-game ${g.result === 1 ? "won" : g.result === 0 ? "lost" : ""}"><small>${esc(g.season)} · Week ${g.week}</small><b>${f(g.points, 2)} — ${f(g.against, 2)}</b><button class="text-button" data-season="${esc(g.leagueId)}">Explore season ↗</button></div>`).join("") || "<p>No completed meetings in loaded seasons.</p>"}</div></section>` +
-    `${panel("The league relationship map", `<div class="panel-body"><p style="font-size:11px">Rows face columns. Each square shows wins–losses–ties across loaded seasons. Select any square to open that rivalry.</p><div class="table-wrap"><table><thead><tr><th>Manager</th>${T.map((t) => `<th title="${esc(t.name)}">${esc(t.manager.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>${heat.map((row, i) => `<tr><td style="text-align:left">${esc(T[i].manager)}</td>${row.map((g, j) => `<td style="padding:5px">${g === null ? '<span class="muted">—</span>' : `<button class="heat-cell" data-rival="${T[i].id}:${T[j].id}" style="background:${g.length ? (g.filter((x) => x.result === 1).length > g.filter((x) => x.result === 0).length ? "rgba(127,227,180,.18)" : "rgba(255,143,143,.14)") : "rgba(255,255,255,.04)"}" aria-label="${esc(T[i].manager)} versus ${esc(T[j].manager)}">${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`, "", "Records join managers by Sleeper owner ID. Only completed regular-season games from loaded linked seasons count.")}`
+    `${panel("The league relationship map", `<div class="panel-body"><p style="font-size:11px">Rows face columns. Each square shows wins–losses–ties across loaded seasons. Select any square to open that rivalry.</p><div class="table-wrap"><table><thead><tr><th>Manager</th>${T.map((t) => `<th title="${esc(t.name)}">${esc(t.manager.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>${heat.map((row, i) => `<tr><td style="text-align:left">${esc(T[i].manager)}</td>${row.map((g, j) => `<td style="padding:5px">${g === null ? '<span class="muted">—</span>' : `<button class="heat-cell" data-rival="${T[i].id}:${T[j].id}" style="background:${g.length ? (g.filter((x) => x.result === 1).length > g.filter((x) => x.result === 0).length ? "rgba(127,227,180,.18)" : "rgba(255,143,143,.14)") : "rgba(255,255,255,.04)"}" aria-label="${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"} ${esc(T[i].manager)} versus ${esc(T[j].manager)}">${g.length ? `${g.filter((x) => x.result === 1).length}–${g.filter((x) => x.result === 0).length}–${g.filter((x) => x.result === 0.5).length}` : "·"}</button>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`, "", "Records join managers by Sleeper owner ID. Only completed regular-season games from loaded linked seasons count.")}`
   );
 }
 function tradeReport(t) {
@@ -1106,7 +1132,7 @@ function players() {
         .map((p, i) => {
           const info = D.players?.[p.id] || {}, pos = info.position || "?", avg = ppgOf(p.values) ?? 0, top = Math.max(...rows.map((r) => ppgOf(r.values) ?? 0), 1);
           const owner = T.find((t) => t.players?.includes(p.id))?.name || "Available";
-          return `<button class="rv-prow" data-player="${esc(p.id)}" data-pos="${esc(pos)}" aria-label="Open ${esc(player(p.id))} profile"><span class="rv-prow-id"><i class="rv-prow-rank">${i + 1}</i><b class="rv-prow-pos">${esc(pos)}</b><span><strong>${esc(player(p.id))}</strong><small>${esc(info.team || "FA")}${info.injury_status ? ` · <em>${esc(info.injury_status)}</em>` : ""}</small></span></span><span class="rv-prow-owner" data-l="Owner">${esc(owner)}</span><span class="rv-prow-avg${isThinSample(p.values) ? " rv-thin" : ""}" data-l="Avg" title="${isThinSample(p.values) ? `Small sample: ${playedPoints(p.values).length} game${playedPoints(p.values).length === 1 ? "" : "s"} with recorded points` : "PPG over games with recorded points"}"><b>${f(avg)}</b><i style="width:${Math.max(3, (Math.max(avg, 0) / top) * 100).toFixed(1)}%"></i></span><span data-l="Peak">${f(Math.max(...p.values))}</span><span data-l="Dev.">${f(sd(p.values))}</span><span data-l="Starts">${p.starts}</span><span data-l="Games">${playedPoints(p.values).length}</span></button>`;
+          return `<button class="rv-prow" data-player="${esc(p.id)}" data-pos="${esc(pos)}"><span class="rv-prow-id"><i class="rv-prow-rank">${i + 1}</i><b class="rv-prow-pos">${esc(pos)}</b><span><strong>${esc(player(p.id))}</strong><small>${esc(info.team || "FA")}${info.injury_status ? ` · <em>${esc(info.injury_status)}</em>` : ""}</small></span></span><span class="rv-prow-owner" data-l="Owner">${esc(owner)}</span><span class="rv-prow-avg${isThinSample(p.values) ? " rv-thin" : ""}" data-l="Avg" title="${isThinSample(p.values) ? `Small sample: ${playedPoints(p.values).length} game${playedPoints(p.values).length === 1 ? "" : "s"} with recorded points` : "PPG over games with recorded points"}"><b>${f(avg)}</b><i style="width:${Math.max(3, (Math.max(avg, 0) / top) * 100).toFixed(1)}%"></i></span><span data-l="Peak">${f(Math.max(...p.values))}</span><span data-l="Dev.">${f(sd(p.values))}</span><span data-l="Starts">${p.starts}</span><span data-l="Games">${playedPoints(p.values).length}</span></button>`;
         })
         .join("")}${rows.length ? "" : '<p class="rv-prow-empty">No players match these filters.</p>'}</div>`,
       "",
@@ -1552,6 +1578,10 @@ document.addEventListener("click", async (e) => {
     window.scrollTo(0, 0);
   } else if (d.view) {
     view = d.view;
+    shell();
+  } else if (d.muPick) {
+    matchPick = d.muPick;
+    matchPickWeek = matchWeek;
     shell();
   } else if (d.week) {
     matchWeek = Number(d.week);

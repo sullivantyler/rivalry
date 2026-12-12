@@ -30,6 +30,34 @@ The prototype below is the origin of the look. The live product has since settle
 
 **Labels.** "Projection evidence" is called "Matchup breakdown" on D/ST and kicker forecasts. Games that have finished show actual points and the pregame projection side by side, labelled "Actual points" and "Projected".
 
+## 0b. v2 redesign layer (December 2026)
+
+`dist/rv-v2.css` loads last and is the current look. Rollback point: tag `pre-redesign-2026-12` (local) and branch `backup/pre-redesign-ui` (pushed), both at the commit before this layer.
+
+- **Planes, not boxes.** Panels, tables, ladders and lists are flat `--v2-plane` surfaces with 1px hairlines; rows are divided by hairlines instead of stacked as bordered cards. Glass stays on floating controls only (top bar, week pill, segmented controls, mobile dock).
+- **Hero.** One lead figure (first tile, ice, large) plus three supporting tiles separated by hairlines; the tile content and wording are unchanged.
+- **Type.** Tracking and leading follow size: titles `-0.035em` at line-height 1, section titles `-0.02em`, body 0. Numbers are tabular. Scale: 12 / 13 / 15 / 20 / 28 / `clamp(40px, 5.6vw, 68px)`.
+- **One active state.** Solid `--rv-ice` with dark ink on every segmented control, tab, week pill and toggle.
+- **Contrast.** Inside the app shell `--rv-ink-3` is `#6b7890` (the old `#4d586a` was about 2.7:1 on graphite and is kept only inside protected cards).
+- **Protected cards.** Player cards, NFL slate cards and D/ST & kicker cards are not restyled. The redesign changes the `--rv-*` tokens only inside `.premium-app`, and a "card scope" block restores the original values for `.rv-pc`, `.rv-player-card` and `.rv-market-card`. `tests/redesign.test.mjs` checks this. Computed styles of every card element were compared before and after: identical except a 1px grid-column width on the D/ST page, which comes from the container.
+- **Motion.** Popups still open and close instantly with no blurred backdrop. Press feedback is `scale(.97)` on pointer-down; the week thumb uses a critically damped ease (no overshoot). Reduced-motion, reduced-transparency and more-contrast all have fallbacks.
+- **Liquid Glass.** The desktop sidebar floats (inset 12px, 30px radius): translucent fill over `blur(28px) saturate(1.9)`, a bright-to-clear rim gradient, inner highlights and a specular spot that follows the pointer (`dist/rv-glass.js`, off under reduced motion and on touch). The active nav item is a glass lens capsule. The search pill, week pill and top-bar buttons share the material. A quiet fixed ambient colour field sits behind it so the glass has something to refract; content planes stay near-opaque. Reduced-transparency swaps it for solid `#18212e`. Popups stay instant with no blurred backdrop, and the phone drawer and dock are unchanged.
+- **Refraction.** On Chromium the sidebar bends what is behind it: `dist/rv-lens.js` paints a displacement map for the sidebar's exact rounded rectangle and feeds it to `feDisplacementMap` through `backdrop-filter:url(#rv-lens-sb)` (flat in the middle, strongest at the rim). A fixed vivid field (gradient band, ring) sits behind the glass so there is something to bend. Other engines, reduced motion/transparency and phones keep the plain glass. The page, feed, roster and popups have no visible scrollbars (scrolling still works). Home: the content column is capped at 1680px and the feed sits at the right edge (`clamp(300px,20vw,350px)`).
+- **Phone.** Floating dock in the thumb zone with safe-area insets, 16px inputs (no iOS zoom), 44px targets, two-column manager grid.
+
+## 0c. v3 "Azure" and The Field (December 2026)
+
+Supersedes 0b. `dist/rv-v2.css`, `rv-glass.js` and `rv-lens.js` are gone. Stylesheets after the legacy ones: `rv-v3-base` (tokens, type), `rv-v3-shell` (sidebar, top bar, week control), `rv-v3-pages` (heroes, controls, grouped surfaces, tables), `rv-v3-polish` (neutral planes, white capsules, phone dock, accent themes), `rv-v3-entry` (league picker, popups, toast), `rv-field` (The Field). Restore points: tags `v3-0-prototypes` to `v3-6-*`, listed with their commits in `docs/V3-ROADMAP.md`.
+
+- **Canvas.** True black, neutral greys (`--rv-bg-2/3`, `--v3-plane`), one blue (`--rv-ice` #0a84ff for text and links, `--v3-fill` #0071e3 behind white text). The single large figure on a page uses `--v3-lead`.
+- **Selected state.** A white capsule with black ink (`--v3-sel`), everywhere: week control, segmented controls, tabs, radio segments, section tabs. Blue is only for the main action, links, focus and the lead figure.
+- **Type.** System UI stack (SF on Apple devices, Geist elsewhere). Titles `clamp(2.75rem,6vw,4.75rem)` at -0.045em and line-height .98; section titles 1.75rem at -0.03em; body 15px; labels 11 to 12px uppercase at .07 to .12em. Bigger means tighter.
+- **Materials.** Following Apple's HIG: glass is the functional layer only (top bar, week control, phone dock, the Field scoreboard, toast). Content sits on flat planes with hairlines.
+- **Contrast.** `tests/redesign.test.mjs` computes WCAG ratios; every ink token passes 4.5:1 on every surface, white on `--v3-fill` passes, the capsule passes.
+- **Accent themes.** `html[data-rv-theme=mint|gold]` swaps `--rv-ice`, `--v3-fill`, `--v3-lead`, `--v3-on`. Cards keep their original ice. Picker lives in the page footer (`rv-chrome.js`), choice stored per device.
+- **The Field** (`rv-field.js`, `rv-field.css`). Both lineups on a tilted pitch, home on the near half. `fieldLayout` is pure and tested. Tokens stand upright on the plane (counter-rotation). Gold ring and pill mark each side's top scorer; red badge marks injury status; bench sits in a sideline strip. Pointer tilt is off for reduced motion and touch. Used on Home, the Matchups feature, and the box-score popup.
+- **Phone.** The brand in the top bar becomes the page title once the hero scrolls away. iOS standalone meta (black translucent status bar, safe-area inset on the bar).
+
 ## 1. Principles
 
 1. **Content is the surface, glass is the control.** Cards, tables and charts sit directly on the graphite page. Glass is only for things that float above content: navigation, segmented selectors, scroll controls, popovers, tooltips, tab bars, close buttons.
