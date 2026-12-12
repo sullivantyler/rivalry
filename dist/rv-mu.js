@@ -121,10 +121,14 @@ export function matchupsPageHtml(ctx) {
   const foot = state === 'final'
     ? `Week ${week} is complete by the league’s last-scored-week boundary.`
     : 'Scores are live, scheduled or not yet verified. They do not enter completed-week rankings.';
+  const sel = (ctx.pickId != null && pairs.find((p) => String(p[0].matchup_id) === String(ctx.pickId))) || (feat && feat.pair) || pairs[0];
+  const isMine = (p) => p.some((r) => r.roster_id === mineId);
+  const picks = pairs.length > 1
+    ? `<nav class="mu-picks" aria-label="Matchups this week">${pairs.map((p) => `<button type="button" class="mu-pick${isMine(p) ? ' is-mine' : ''}" data-mu-pick="${p[0].matchup_id}" aria-pressed="${p === sel}">${p.map((r) => esc(ctx.team(r.roster_id).name)).join(' <i>vs</i> ')}</button>`).join('')}</nav>`
+    : '';
   const body = !pairs.length
     ? `<p class="mu-empty">No matchups are posted for week ${week} yet. Check back once Sleeper publishes the schedule.</p>`
-    : (feat ? featureHtml(feat.pair, ctx, feat.mine) + (ctx.fieldFor ? ctx.fieldFor(feat.pair, feat.mine) : '') : '') + notesHtml(notes, ctx) +
-      (rest.length ? `<section class="mu-league" aria-label="Around the league"><header class="mu-section"><h2>Around the league</h2><span>${rest.length} ${rest.length === 1 ? 'game' : 'games'}</span></header><div class="mu-grid">${rest.map((p) => gameCardHtml(p, ctx)).join('')}</div></section>` : '');
+    : picks + (ctx.fieldFor ? ctx.fieldFor(sel, isMine(sel)) : '');
   void esc; void mineId;
   return `<div class="mu"><header class="mu-head"><div class="mu-title"><h1>Week ${week}</h1><span class="mu-chip mu-chip-${state}"><i aria-hidden="true"></i>${STATE_LABEL[state]}</span></div><div class="mu-nav">${prev}${next}${back}</div></header>${weekRailHtml({ weeks, active: week, completedWeeks, currentWeek })}${body}<p class="mu-foot">${foot}</p></div>`;
 }

@@ -99,6 +99,8 @@ let D,
   homeWeekPinned = false,
   matchWeek = 1,
   matchWeekPinned = false,
+  matchPick = null,
+  matchPickWeek = 0,
   locks = {},
   sim = null,
   baseline = null,
@@ -809,6 +811,7 @@ function matchups() {
     pairs: pairs(wk).filter((x) => x[0] && x[1]), week: matchWeek, weeks: D.weeks.length,
     completedWeeks: completed(D), currentWeek: nflWeek(D),
     score, team, avatar, esc, f, record, mineId: selected, final, live: !final && matchWeek === nflWeek(D),
+    pickId: matchPickWeek === matchWeek ? matchPick : null,
     fieldFor: (pair, mine) => fieldForPair(pair, matchWeek, mine),
   });
 }
@@ -1574,6 +1577,10 @@ document.addEventListener("click", async (e) => {
     window.scrollTo(0, 0);
   } else if (d.view) {
     view = d.view;
+    shell();
+  } else if (d.muPick) {
+    matchPick = d.muPick;
+    matchPickWeek = matchWeek;
     shell();
   } else if (d.week) {
     matchWeek = Number(d.week);
