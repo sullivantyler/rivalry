@@ -1,0 +1,327 @@
+{
+  "version": "fourth-down-policy-challenger-v1",
+  "source": "nflverse PBP fourthDownDecisions + prior field-goal results",
+  "target": "Observed historical choice among go, field goal and punt. This estimates historical coaching/team behavior; it is not a fourth-down strategy optimizer.",
+  "methodology": {
+    "evaluation": "Chronological season holdouts 2023–2026; all predictors and policy priors use earlier NFL weeks only; no same-week data.",
+    "models": "Regularized multinomial logistic regression; fixed L2 lambda 0.04; 180 batch-gradient epochs.",
+    "ablations": {
+      "core": [
+        "field position",
+        "yards to go",
+        "game clock",
+        "score differential",
+        "quarter/late-game interaction",
+        "estimated kick distance"
+      ],
+      "policy": [
+        "core",
+        "prior team action rates",
+        "prior head-coach action rates where identified"
+      ],
+      "range": [
+        "policy",
+        "prior team field-goal make probability at estimated kick distance with global-distance shrinkage"
+      ]
+    },
+    "kickerRange": "Estimated FG distance is yardline-to-goal +17 yards. Historical kicker make rate is a team-level proxy, not confirmation of current kicker availability."
+  },
+  "classes": [
+    "go",
+    "fieldGoal",
+    "punt"
+  ],
+  "limitations": [
+    "The policy target is observed behavior and should not be presented as optimal decision value.",
+    "Coach names can be absent or changed; policy features fall back to the team history.",
+    "Only three historical coach/strategy signals and no measured coach tenure are available.",
+    "The training is a regularized logistic challenger; tree boosting has not been tested on this dataset.",
+    "2025–2026 are diagnostic folds previously viewed during V1 development, not untouched holdouts."
+  ],
+  "folds": [
+    {
+      "season": 2023,
+      "trainingDecisions": 26015,
+      "trainingMaxSeason": 2022,
+      "metrics": {
+        "core": {
+          "n": 4053,
+          "logLoss": 0.4136311444710531,
+          "brier": 0.08019859766639707,
+          "accuracy": 0.8307426597582038,
+          "actualMix": [
+            0.19713792252652357,
+            0.24451023932889218,
+            0.5583518381445842
+          ],
+          "predictedMix": [
+            0.16723142194060933,
+            0.2451272859429269,
+            0.5876412921164661
+          ]
+        },
+        "policy": {
+          "n": 4053,
+          "logLoss": 0.4076561814116238,
+          "brier": 0.07909203643285499,
+          "accuracy": 0.8386380458919319,
+          "actualMix": [
+            0.19713792252652357,
+            0.24451023932889218,
+            0.5583518381445842
+          ],
+          "predictedMix": [
+            0.17560222720149526,
+            0.24361255091460954,
+            0.5807852218838937
+          ]
+        },
+        "range": {
+          "n": 4053,
+          "logLoss": 0.3905184239913153,
+          "brier": 0.07654088987792042,
+          "accuracy": 0.843572662225512,
+          "actualMix": [
+            0.19713792252652357,
+            0.24451023932889218,
+            0.5583518381445842
+          ],
+          "predictedMix": [
+            0.17600065356964487,
+            0.2531509788928706,
+            0.5708483675374861
+          ]
+        },
+        "priorActionRate": {
+          "n": 4053,
+          "logLoss": 0.9937623782603089,
+          "brier": 0.1972047329354556,
+          "accuracy": 0.5583518381445842,
+          "actualMix": [
+            0.19713792252652357,
+            0.24451023932889218,
+            0.5583518381445842
+          ],
+          "predictedMix": [
+            0.16457836882159207,
+            0.2461372895687642,
+            0.5892843416096745
+          ]
+        }
+      }
+    },
+    {
+      "season": 2024,
+      "trainingDecisions": 30068,
+      "trainingMaxSeason": 2023,
+      "metrics": {
+        "core": {
+          "n": 3827,
+          "logLoss": 0.41002788410270574,
+          "brier": 0.07988414331486789,
+          "accuracy": 0.8304154690357983,
+          "actualMix": [
+            0.1998954794878495,
+            0.26548210086229423,
+            0.5346224196498562
+          ],
+          "predictedMix": [
+            0.17680626839659053,
+            0.2576517383349499,
+            0.565541993268461
+          ]
+        },
+        "policy": {
+          "n": 3827,
+          "logLoss": 0.4060090609181914,
+          "brier": 0.07894884325732297,
+          "accuracy": 0.8338123856806898,
+          "actualMix": [
+            0.1998954794878495,
+            0.26548210086229423,
+            0.5346224196498562
+          ],
+          "predictedMix": [
+            0.18695498859962284,
+            0.256016924605344,
+            0.5570280867950311
+          ]
+        },
+        "range": {
+          "n": 3827,
+          "logLoss": 0.3883039158015645,
+          "brier": 0.07616119116567706,
+          "accuracy": 0.8437418343349883,
+          "actualMix": [
+            0.1998954794878495,
+            0.26548210086229423,
+            0.5346224196498562
+          ],
+          "predictedMix": [
+            0.1870573008320066,
+            0.2674390095721573,
+            0.545503689595837
+          ]
+        },
+        "priorActionRate": {
+          "n": 3827,
+          "logLoss": 1.0143607103623353,
+          "brier": 0.2025429274150109,
+          "accuracy": 0.5346224196498562,
+          "actualMix": [
+            0.1998954794878495,
+            0.26548210086229423,
+            0.5346224196498562
+          ],
+          "predictedMix": [
+            0.16896677862393114,
+            0.24591799408065737,
+            0.5851152272953608
+          ]
+        }
+      }
+    },
+    {
+      "season": 2025,
+      "trainingDecisions": 33895,
+      "trainingMaxSeason": 2024,
+      "metrics": {
+        "core": {
+          "n": 3797,
+          "logLoss": 0.4444285639412325,
+          "brier": 0.08923265192074001,
+          "accuracy": 0.8035291019225704,
+          "actualMix": [
+            0.23334211219383724,
+            0.25757176718461944,
+            0.5090861206215433
+          ],
+          "predictedMix": [
+            0.18820259134221998,
+            0.26432601891673563,
+            0.547471389741047
+          ]
+        },
+        "policy": {
+          "n": 3797,
+          "logLoss": 0.43845883569480076,
+          "brier": 0.0877939675893859,
+          "accuracy": 0.8085330524097972,
+          "actualMix": [
+            0.23334211219383724,
+            0.25757176718461944,
+            0.5090861206215433
+          ],
+          "predictedMix": [
+            0.20041853779442348,
+            0.26294389634658905,
+            0.5366375658589871
+          ]
+        },
+        "range": {
+          "n": 3797,
+          "logLoss": 0.4193053329786682,
+          "brier": 0.08503540464353038,
+          "accuracy": 0.81485383197261,
+          "actualMix": [
+            0.23334211219383724,
+            0.25757176718461944,
+            0.5090861206215433
+          ],
+          "predictedMix": [
+            0.20100470121971611,
+            0.2727081368922432,
+            0.5262871618880407
+          ]
+        },
+        "priorActionRate": {
+          "n": 3797,
+          "logLoss": 1.0469562984241803,
+          "brier": 0.20959389764028608,
+          "accuracy": 0.5090861206215433,
+          "actualMix": [
+            0.23334211219383724,
+            0.25757176718461944,
+            0.5090861206215433
+          ],
+          "predictedMix": [
+            0.17245855212696296,
+            0.24812673314058964,
+            0.5794147147324217
+          ]
+        }
+      }
+    },
+    {
+      "season": 2026,
+      "trainingDecisions": 37692,
+      "trainingMaxSeason": 2025,
+      "metrics": {
+        "core": {
+          "n": 2781,
+          "logLoss": 0.42514381321872247,
+          "brier": 0.08354701161736826,
+          "accuracy": 0.8252427184466019,
+          "actualMix": [
+            0.19633225458468176,
+            0.2722042430780295,
+            0.5314635023372888
+          ],
+          "predictedMix": [
+            0.18228165811126795,
+            0.25568623359133474,
+            0.562032108297398
+          ]
+        },
+        "policy": {
+          "n": 2781,
+          "logLoss": 0.42093138992341445,
+          "brier": 0.08285772362305276,
+          "accuracy": 0.8238043869111831,
+          "actualMix": [
+            0.19633225458468176,
+            0.2722042430780295,
+            0.5314635023372888
+          ],
+          "predictedMix": [
+            0.19621048706946545,
+            0.25380178843133966,
+            0.5499877244991952
+          ]
+        },
+        "range": {
+          "n": 2781,
+          "logLoss": 0.3985783690783415,
+          "brier": 0.07913850396002657,
+          "accuracy": 0.8385472851492269,
+          "actualMix": [
+            0.19633225458468176,
+            0.2722042430780295,
+            0.5314635023372888
+          ],
+          "predictedMix": [
+            0.19835531530004138,
+            0.26563178091984174,
+            0.5360129037801181
+          ]
+        },
+        "priorActionRate": {
+          "n": 2781,
+          "logLoss": 1.0131507242049913,
+          "brier": 0.20247490492327633,
+          "accuracy": 0.5314635023372888,
+          "actualMix": [
+            0.19633225458468176,
+            0.2722042430780295,
+            0.5314635023372888
+          ],
+          "predictedMix": [
+            0.1785913251094362,
+            0.24907812707256605,
+            0.5723305478180103
+          ]
+        }
+      }
+    }
+  ]
+}

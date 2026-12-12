@@ -1,7 +1,7 @@
 {
   "version": "pbp-learned-ridge-v1",
   "source": "nflverse PBP aggregates + PBP sack/interception outcomes; Sleeper labels only used for V1 comparator",
-  "generatedAt": "2026-12-12T02:47:42.204Z",
+  "generatedAt": "2026-12-12T03:56:22.768Z",
   "dataset": {
     "seasons": [
       2016,
@@ -27,9 +27,19 @@
       "linesPresentNoCutoff": 470006,
       "teamGames": 5666,
       "scheduleCoverage": 5666,
+      "temperatureCoverage": 5270,
+      "windCoverage": 4976,
+      "gustCoverage": 2,
+      "precipitationTagged": 2374,
+      "driveOutcomes": 62856,
+      "qbGameRows": 6947,
+      "fourthDownDecisions": 40473,
+      "kickingAttempts": 24214,
+      "playerAttributedFgAttempts": 11095,
+      "playerAttributedPatAttempts": 13119,
       "labelCoverage": 2562,
-      "weather": "Observed historical conditions only; not archived forecasts and excluded",
-      "markets": "Historical schedule lines have no reliable quote timestamp/cutoff; excluded from predictive comparisons"
+      "weather": "Observed in-game weather only; retrospective experiments are labelled separately from archived forecasts",
+      "markets": "nflverse schedule spread/total are closing lines; benchmarked as close-only, with no opening or earlier-week line history"
     }
   },
   "methodology": {
@@ -37,7 +47,9 @@
       "intercept",
       "opponent prior mean dropbacks",
       "expected dropbacks × team prior defensive sack/interception rate",
-      "expected dropbacks × opponent prior offense sack/interception rate"
+      "expected dropbacks × opponent prior offense sack/interception rate",
+      "opponent offensive pass EPA and interception tendency",
+      "QB-level sack/interception rates aggregated for prior opponent team quarterbacks"
     ],
     "fit": "standardized ridge regression (lambda 1), refit independently inside each chronological fold; intercept unpenalized; nonnegative output floor",
     "baselines": [
@@ -50,7 +62,8 @@
     "Market lines have no verified historical capture cutoff and were excluded.",
     "PBP weather descriptions are not archived pregame forecasts and were excluded.",
     "Injury, active-status and depth-chart data are not point-in-time complete, so excluded.",
-    "This is a D/ST stat-component research challenger, not a complete fantasy projection or promoted replacement. Individual kicker model and shared drive simulation remain future work."
+    "PBP pressure input is sack rate only; defensive QB-hit events and game-day starting QB identity are not fully captured.",
+    "This is a D/ST stat-component research challenger, not a complete fantasy projection or promoted replacement. Individual kicker model and joint drive simulation remain future work."
   ],
   "cohorts": [
     {
@@ -64,6 +77,12 @@
             "mae": 1.4553548535384278,
             "rmse": 1.819164223589539,
             "bias": -0.19083315743593796
+          },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 1.442744145383006,
+            "rmse": 1.803830756190105,
+            "bias": -0.18389997912501838
           },
           "v1FantasyStatComponent": {
             "n": 544,
@@ -85,6 +104,12 @@
             "mae": 0.7249750737638788,
             "rmse": 0.9042980935288464,
             "bias": 0.020790068318685375
+          },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 0.7297535966470541,
+            "rmse": 0.9078579780869204,
+            "bias": -0.013647419689740847
           },
           "v1FantasyStatComponent": {
             "n": 544,
@@ -113,6 +138,12 @@
             "rmse": 1.7589548135511914,
             "bias": 0.03363301124485372
           },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 1.4136611692569658,
+            "rmse": 1.7634320946439916,
+            "bias": 0.0566696218089511
+          },
           "v1FantasyStatComponent": {
             "n": 544,
             "mae": 1.4159418670783221,
@@ -133,6 +164,12 @@
             "mae": 0.7281766930736769,
             "rmse": 0.8803489815615712,
             "bias": 0.09879576189985967
+          },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 0.7276904799388906,
+            "rmse": 0.8775962534266133,
+            "bias": 0.06771718459738121
           },
           "v1FantasyStatComponent": {
             "n": 544,
@@ -161,6 +198,12 @@
             "rmse": 1.7916867881961664,
             "bias": 0.08257388975153473
           },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 1.454060956790814,
+            "rmse": 1.7896698124796822,
+            "bias": 0.08858362085311482
+          },
           "v1FantasyStatComponent": {
             "n": 544,
             "mae": 1.4425889796102491,
@@ -181,6 +224,12 @@
             "mae": 0.6949716545374108,
             "rmse": 0.8422090943209503,
             "bias": 0.10049988693731292
+          },
+          "opponentAdjusted": {
+            "n": 544,
+            "mae": 0.693339094307783,
+            "rmse": 0.8393927989606702,
+            "bias": 0.07050561043573539
           },
           "v1FantasyStatComponent": {
             "n": 544,
@@ -209,6 +258,12 @@
             "rmse": 1.7217335199025208,
             "bias": 0.03780867188635686
           },
+          "opponentAdjusted": {
+            "n": 388,
+            "mae": 1.3861425507758278,
+            "rmse": 1.718814283765208,
+            "bias": 0.04152457220571206
+          },
           "v1FantasyStatComponent": {
             "n": 388,
             "mae": 1.3946520025796898,
@@ -229,6 +284,12 @@
             "mae": 0.6844107467639083,
             "rmse": 0.8390505377962187,
             "bias": 0.03193895232150826
+          },
+          "opponentAdjusted": {
+            "n": 388,
+            "mae": 0.6882451893247435,
+            "rmse": 0.8411477294055769,
+            "bias": 0.00006491091574604421
           },
           "v1FantasyStatComponent": {
             "n": 388,
