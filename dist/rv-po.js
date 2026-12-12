@@ -2,6 +2,7 @@
 // app.js owns state and events; it hands each builder the data and helpers it needs.
 import { remainingGames, qualification, bracketOdds } from './playoff-live.js';
 
+export const hue = (id) => (Number(id) * 47) % 360;
 export const TABS = [['overview', 'Overview'], ['scenarios', 'Scenarios'], ['odds', 'Title odds'], ['clinch', 'Clinching'], ['whatif', 'What-ifs']];
 
 const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -53,7 +54,7 @@ export function heroHtml({ rows, selected, teamName, teamOptions, pct, esc, slot
   const lead = rank === 1 ? 'The title favorite.' : `Title odds rank ${ordinal(rank)} of ${rows.length}.`;
   const bye = slots === 6 && row.bye ? ` ${pct(share(row, 'bye'))} to earn a first-round bye.` : '';
   const legend = stages.map((s) => `<li class="po-leg-${s.key}"><i aria-hidden="true"></i><span>${s.short}</span><b>${pct(s.v)}</b></li>`).join('');
-  return `<header class="po-hero"><div class="po-hero-copy">${picker}<h1><span class="po-hero-num">${pct(stages[3].v)}</span> to win the title</h1><p>${esc(teamName)}. ${lead} ${pct(stages[0].v)} to make the playoffs.${bye}</p><div class="po-actions"><button type="button" class="po-btn is-primary" data-lab-tab="scenarios">Try a scenario</button><button type="button" class="po-btn" data-lab-tab="odds">Every team’s odds</button></div></div><figure class="po-rings">${ringsSvg(stages)}<figcaption><ul>${legend}</ul></figcaption></figure></header>`;
+  return `<header class="po-hero" style="--h:${hue(selected)}"><div class="po-hero-copy">${picker}<h1><span class="po-hero-num">${pct(stages[3].v)}</span> to win the title</h1><p>${esc(teamName)}. ${lead} ${pct(stages[0].v)} to make the playoffs.${bye}</p><div class="po-actions"><button type="button" class="po-btn is-primary" data-lab-tab="scenarios">Try a scenario</button><button type="button" class="po-btn" data-lab-tab="odds">Every team’s odds</button></div></div><figure class="po-rings"><div class="po-ring-wrap">${ringsSvg(stages)}</div><figcaption><ul>${legend}</ul></figcaption></figure></header>`;
 }
 
 export function tabsHtml(active) {
@@ -105,7 +106,7 @@ export function favoritesHtml({ rows, selected, team, esc, pct, avatar }) {
   const top = Math.max(0.0001, share(order[0] || { n: 1, champion: 0 }, 'champion'));
   return `<ol class="po-board">${order.map((r, i) => {
     const t = team(r.id), v = share(r, 'champion');
-    return `<li><button type="button" class="po-board-row${r.id === selected ? ' is-mine' : ''}" data-title-team="${r.id}"><span class="po-rank">${i + 1}</span>${avatar(t)}<span class="po-board-name"><b>${esc(t.name)}</b><i class="po-meter" aria-hidden="true"><u style="width:${((v / top) * 100).toFixed(1)}%"></u></i></span><strong>${pct(v)}</strong></button></li>`;
+    return `<li><button type="button" style="--h:${hue(r.id)}" class="po-board-row${r.id === selected ? ' is-mine' : ''}" data-title-team="${r.id}"><span class="po-rank">${i + 1}</span>${avatar(t)}<span class="po-board-name"><b>${esc(t.name)}</b><i class="po-meter" aria-hidden="true"><u style="width:${((v / top) * 100).toFixed(1)}%"></u></i></span><strong>${pct(v)}</strong></button></li>`;
   }).join('')}</ol>`;
 }
 
@@ -216,7 +217,7 @@ export function oddsHtml({ rows, selected, team, esc, pct, avatar, f, pathHtml }
   const medal = ['gold', 'silver', 'bronze'];
   const podium = order.slice(0, 3).map((r, i) => {
     const t = team(r.id);
-    return `<button type="button" class="po-pod is-${medal[i]}${r.id === selected ? ' is-mine' : ''}" data-title-team="${r.id}"><span class="po-pod-rank">${i + 1}</span>${avatar(t, true)}<b>${esc(t.name)}</b><strong>${pct(share(r, 'champion'))}</strong><small>${pct(share(r, 'finals'))} reach the final</small></button>`;
+    return `<button type="button" class="po-pod is-${medal[i]}${r.id === selected ? ' is-mine' : ''}" style="--h:${hue(r.id)}" data-title-team="${r.id}"><span class="po-pod-rank">${i + 1}</span>${avatar(t, true)}<b>${esc(t.name)}</b><strong>${pct(share(r, 'champion'))}</strong><small>${pct(share(r, 'finals'))} reach the final</small></button>`;
   }).join('');
   const rest = order.slice(3).map((r, i) => {
     const t = team(r.id);

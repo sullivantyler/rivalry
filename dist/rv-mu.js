@@ -1,6 +1,7 @@
 // Matchups, rebuilt. Pure markup builders: no DOM, no globals, so node --test can reach them.
 // Everything the page needs (teams, scores, helpers) is passed in through `ctx`.
 
+export const hue = (id) => (Number(id) * 47) % 360;
 export const STATE_LABEL = { final: 'Final', live: 'In progress', next: 'Upcoming' };
 
 export function weekState(week, completedWeeks, currentWeek) {
@@ -82,7 +83,7 @@ export function featureHtml(pair, ctx, mine) {
   const m = gameModel(pair, ctx);
   const names = pair.map((r) => team(r.roster_id).name);
   const label = mine ? 'Your matchup' : 'Game of the week';
-  return `<section class="mu-feature mu-${m.state}" aria-label="${label}">
+  return `<section class="mu-feature mu-${m.state}" style="--ha:${hue(pair[0].roster_id)};--hb:${hue(pair[1].roster_id)}" aria-label="${label}">
 <header class="mu-feature-top"><span class="mu-chip mu-chip-${m.state}"><i aria-hidden="true"></i>${STATE_LABEL[m.state]}</span><span class="mu-feature-label">${label}</span></header>
 <div class="mu-feature-body">${sideHtml(pair[0], 0, m, ctx)}<span class="mu-vs" aria-hidden="true">vs</span>${sideHtml(pair[1], 1, m, ctx)}</div>
 <div class="mu-tug" role="img" aria-label="${esc(names[0])} ${m.played ? f(m.share, 0) : '50'} percent of the points"><i style="width:${m.share.toFixed(1)}%"></i></div>
@@ -106,7 +107,7 @@ export function gameCardHtml(pair, ctx) {
     return `<div class="mu-row${m.lead === i ? ' is-lead' : ''}${r.roster_id === mineId ? ' is-mine' : ''}">${avatar(t)}<span class="mu-who"><b>${esc(t.name)}</b><small>${record(t)}</small></span><strong>${m.played ? f(i ? m.sb : m.sa, 2) : '—'}</strong></div>`;
   };
   const foot = !m.played ? 'Not started' : m.lead < 0 ? 'Level' : `${m.state === 'final' ? 'Won' : 'Up'} by ${f(m.gap, 2)}`;
-  return `<button type="button" class="mu-card mu-${m.state}" data-match="${week}:${pair[0].matchup_id}" aria-label="${esc(names[0])} versus ${esc(names[1])}, open box score"><span class="mu-card-top"><span class="mu-chip mu-chip-${m.state}"><i aria-hidden="true"></i>${STATE_LABEL[m.state]}</span><span class="mu-card-foot">${foot}</span></span>${row(pair[0], 0)}${row(pair[1], 1)}<span class="mu-tug mu-tug-slim" aria-hidden="true"><i style="width:${m.share.toFixed(1)}%"></i></span></button>`;
+  return `<button type="button" class="mu-card mu-${m.state}" style="--ha:${hue(pair[0].roster_id)};--hb:${hue(pair[1].roster_id)}" data-match="${week}:${pair[0].matchup_id}" aria-label="${esc(names[0])} versus ${esc(names[1])}, open box score"><span class="mu-card-top"><span class="mu-chip mu-chip-${m.state}"><i aria-hidden="true"></i>${STATE_LABEL[m.state]}</span><span class="mu-card-foot">${foot}</span></span>${row(pair[0], 0)}${row(pair[1], 1)}<span class="mu-tug mu-tug-slim" aria-hidden="true"><i style="width:${m.share.toFixed(1)}%"></i></span></button>`;
 }
 
 export function matchupsPageHtml(ctx) {
