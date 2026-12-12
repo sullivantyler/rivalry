@@ -85,6 +85,20 @@ function smoothedCounts(a,b,prior){
   const p=categories.map((_,i)=>.48*ra.p[i]+.48*rb.p[i]+.04*base[i]);
   const sum=p.reduce((x,y)=>x+y,0)||1;return p.map(x=>x/sum);
 }
+export function outOfRangeCategoryRates(ownRows,defRows){
+  const count=rows=>{
+    const counts=Object.fromEntries(categories.map(key=>[key,0]));let n=0;
+    for(const row of rows)for(const drive of row.driveSamples||[]){
+      if(Number.isFinite(drive.deepest)&&drive.deepest<=40)continue;
+      if(Object.hasOwn(counts,drive.outcome)){counts[drive.outcome]++;n++;}
+    }
+    return {counts,n,p:categories.map(key=>n?counts[key]/n:0)};
+  };
+  const own=count(ownRows),allowed=count(defRows),pooled=count([...ownRows,...defRows]);
+  if(!own.n&&!allowed.n&&!pooled.n)return smoothedCounts(flatten(ownRows),flatten(defRows),flatten([...ownRows,...defRows]));
+  const p=categories.map((_,i)=>.48*own.p[i]+.48*allowed.p[i]+.04*pooled.p[i]);
+  const sum=p.reduce((a,b)=>a+b,0)||1;return p.map(value=>value/sum);
+}
 function rangeProb(ownRows,defRows){
   const rateOf=rs=>{const entries=rs.reduce((n,r)=>n+(Number(r.scoringRangeOutcomes?.entry40)||0),0),drives=rs.reduce((n,r)=>n+(Number(r.driveCount)||0),0);return drives?entries/drives:null;};
   const a=rateOf(ownRows),b=rateOf(defRows);
@@ -170,16 +184,16 @@ function adjustCategoryWeights(weights,targetPointsPerDrive,patMake,fgMake){
   let lo=-5,hi=5;for(let i=0;i<45;i++){const m=(lo+hi)/2;if(expAt(m).expected<targetPointsPerDrive)lo=m;else hi=m;}
   const result=expAt((lo+hi)/2);return Object.fromEntries(categories.map((c,i)=>[c,result.p[i]]));
 }
-function adjustSharedEnvironment(pRange,rangeWeights,allWeights,targetPointsPerDrive,patMake,fgMake){
+function adjustSharedEnvironment(pRange,rangeWeights,outOfRangeWeights,targetPointsPerDrive,patMake,fgMake){
   const pts={touchdown:6+patMake,fieldGoal:3*fgMake,turnover:0,punt:0,other:0};
   const tilt=(weights,delta)=>{const w=categories.map(c=>(weights[c]||0)*Math.exp(clamp(delta*pts[c],-8,8))),sum=w.reduce((s,x)=>s+x,0)||1;return Object.fromEntries(categories.map((c,i)=>[c,w[i]/sum]));};
   const expected=(delta)=>{
-    const r=tilt(rangeWeights,delta),a=tilt(allWeights,delta);
+    const r=tilt(rangeWeights,delta),a=tilt(outOfRangeWeights,delta);
     const er=categories.reduce((s,c)=>s+r[c]*pts[c],0),ea=categories.reduce((s,c)=>s+a[c]*pts[c],0);
     return pRange*er+(1-pRange)*ea;
   };
   let lo=-5,hi=5;for(let i=0;i<45;i++){const m=(lo+hi)/2;if(expected(m)<targetPointsPerDrive)lo=m;else hi=m;}
-  return {range:tilt(rangeWeights,(lo+hi)/2),all:tilt(allWeights,(lo+hi)/2)};
+  return {range:tilt(rangeWeights,(lo+hi)/2),all:tilt(outOfRangeWeights,(lo+hi)/2)};
 }
 function probabilitiesToMap(p){return Object.fromEntries(categories.map((c,i)=>[c,p[i]]));}
 function categoricalOutcome(weights,rng){return categories[choose(categories.map(c=>weights[c]||0),rng)];}
@@ -191,6 +205,24 @@ function summarizeKickCounts(rows){
   const bands=['0_19','20_29','30_39','40_49','50_59','60_'];
   const byDistance=Object.fromEntries(bands.map(b=>{const attempts=means[`fg_made_${b}`]+means[`fg_missed_${b}`];return [b,{attempts,made:means[`fg_made_${b}`],makeRate:attempts?means[`fg_made_${b}`]/attempts:null}];}));
   return {...means,fgAttempts:bands.reduce((s,b)=>s+means[`fg_made_${b}`]+means[`fg_missed_${b}`],0),fgMakes:bands.reduce((s,b)=>s+means[`fg_made_${b}`],0),patAttempts:means.pat_made+means.pat_missed,patMakeRate:means.pat_made+means.pat_missed?means.pat_made/(means.pat_made+means.pat_missed):null,byDistance};
+}
+
+// Attribute non-blocked historical field-goal attempts to the drive decision that
+// produced them. Keep attempts without a matching drive sample explicitly unclassified.
+export function actualFgSourceCounts({kicks,driveSamples,gameId,team}){
+  const drives=new Map((driveSamples||[]).map(row=>[String(row.id),row]));
+  const counts={fourthDown:0,scoringRange:0,outsideRange:0,unclassified:0};
+  for(const kick of kicks||[]){
+    if(kick.gameId!==gameId||kick.team!==team||kick.kind!=='FG'||kick.blocked||
+      !finite(kick.distance)||!['made','missed'].includes(kick.result))continue;
+    const drive=drives.get(String(kick.driveId));
+    if(!drive){counts.unclassified++;continue;}
+    if((drive.fourthDowns||[]).some(row=>row.action==='fieldGoal'))counts.fourthDown++;
+    else if(finite(drive.deepest)&&drive.deepest<=40)counts.scoringRange++;
+    else if(finite(drive.deepest))counts.outsideRange++;
+    else counts.unclassified++;
+  }
+  return counts;
 }
 
 export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,scoring,market=null,
@@ -205,9 +237,8 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
     const ownRows=chronological(priorPbp.filter(r=>r.team===team)).slice(-12);
     const defRows=chronological(priorPbp.filter(r=>r.opponent===defender)).slice(-12);
     const ownDrives=flatten(ownRows),allowedDrives=flatten(defRows);
-    const leagueDrives=flatten(priorPbp.slice(-500));
     const pRange=rangeProb(ownRows,defRows);
-    const totalWeights=probabilitiesToMap(smoothedCounts(ownDrives,allowedDrives,leagueDrives));
+    const outOfRangeWeights=outOfRangeCategoryRates(ownRows,defRows);
     const rangeWeights=rangeCategoryRates(ownRows,defRows);
     const teamKicks=priorKicks.filter(k=>k.team===team),tdKicks=teamKicks.filter(k=>k.kind==='PAT');
     const pat=makeRate(tdKicks,0,null,'PAT'),playerPat=makeRate(priorKicks.filter(k=>k.kind==='PAT'),0,kickerIds[team],'PAT');
@@ -218,7 +249,7 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
     const fallback=offenseGameMean(priorStats,team,defender);
     const envMarket=market&&finite(market[team===game.home?'homePoints':'awayPoints'])?market[team===game.home?'homePoints':'awayPoints']:null;
     const expectedScore=envMarket??fallback;
-    const adjusted=adjustSharedEnvironment(pRange,rangeWeights,totalWeights,expectedScore/meanDrives,pat.p,fgAvg);
+    const adjusted=adjustSharedEnvironment(pRange,rangeWeights,outOfRangeWeights,expectedScore/meanDrives,pat.p,fgAvg);
     const ownTemplates=ownDrives,defTemplates=allowedDrives;
     const rangeDriveN=ownRows.reduce((n,r)=>n+(r.scoringRangeOutcomes?.entry40||0),0)+defRows.reduce((n,r)=>n+(r.scoringRangeOutcomes?.entry40||0),0);
     const rangeFourth=ownDrives.concat(allowedDrives).filter(d=>Number.isFinite(d.deepest)&&d.deepest<=40&&hasRangeFourth(d)).length;
@@ -245,7 +276,7 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
     const latestQBGame=ownRows.slice(-1)[0],latestQB=latestQBGame?.qbs?.slice().sort((a,b)=>b.dropbacks-a.dropbacks)[0]??null;
     const qbHistory=ownRows.flatMap(r=>(r.qbs||[]).filter(q=>latestQB&&q.playerId===latestQB.playerId));
     const qbDropbacks=qbHistory.reduce((n,q)=>n+q.dropbacks,0),qbSacks=qbHistory.reduce((n,q)=>n+q.sacks,0),qbAttempts=qbHistory.reduce((n,q)=>n+q.attempts,0),qbInts=qbHistory.reduce((n,q)=>n+q.interceptions,0);
-    offense[team]={meanDrives,pRange,totalWeights,rangeWeights,adjusted,ownTemplates,defTemplates,templates:buildTemplatePools(ownTemplates,defTemplates),pFourth,depths,ytgRows,coach:currentCoach,pat,expectedScore,expectedProjection,
+    offense[team]={meanDrives,pRange,outOfRangeWeights,rangeWeights,adjusted,ownTemplates,defTemplates,templates:buildTemplatePools(ownTemplates,defTemplates),pFourth,depths,ytgRows,coach:currentCoach,pat,expectedScore,expectedProjection,
       priors:{teamGames:ownRows.length,opponentDefenseGames:defRows.length,drives:ownDrives.length+allowedDrives.length,
         projectedQB:latestQB?.playerId??null,qbGames:qbHistory.length,qbSackRate:qbDropbacks?qbSacks/qbDropbacks:null,qbInterceptionRate:qbAttempts?qbInts/qbAttempts:null},
       meanYards:clamp(((avg(ownRows.slice(-8).map(r=>r.plays?100*r.yards/r.plays:null).filter(finite))??5.3)*meanDrives),120,550),
@@ -256,10 +287,12 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
       defFumbleRate:Math.max(0,avg(ownHistory.slice(-16).map(g=>(g.teams?.[team]?.def_fumbles_forced??0)/Math.max(1,g.teams?.[team]?.driveCount??11)))||0)};
     if(model){defenseMeans[team]=projectKdst(game,team,priorStats,model).stats;}
   }
-  const draws={};for(const team of teams){draws[team]={DEF:[],KTeam:[],KIndividual:[],teamKickStats:[],individualKickStats:[],rangeEntries:[],fourthDownEvents:[]};}
+  const draws={};for(const team of teams){draws[team]={DEF:[],KTeam:[],KIndividual:[],teamKickStats:[],individualKickStats:[],rangeEntries:[],fourthDownEvents:[],
+    fgFromFourthDown:[],fgFromScoringRangeOutcome:[],fgFromOutsideRangeOutcome:[]};}
   const pointsScored={};
   for(let s=0;s<simulations;s++){
-    const side=Object.fromEntries(teams.map(team=>[team,{score:0,yards:0,dropbacks:0,passAttempts:0,passSacks:0,intThrown:0,drives:0,rangeEntries:0,fourthDownEvents:0,k:gameKickStats(),kPlayer:gameKickStats()}]));
+    const side=Object.fromEntries(teams.map(team=>[team,{score:0,yards:0,dropbacks:0,passAttempts:0,passSacks:0,intThrown:0,drives:0,rangeEntries:0,fourthDownEvents:0,
+      fgFromFourthDown:0,fgFromScoringRangeOutcome:0,fgFromOutsideRangeOutcome:0,k:gameKickStats(),kPlayer:gameKickStats()}]));
     const driveCounts=Object.fromEntries(teams.map(team=>[team,poisson(offense[team].meanDrives,rng)]));
     const maxDrives=Math.max(driveCounts[game.away],driveCounts[game.home]);
     for(let idx=0;idx<maxDrives;idx++)for(const team of teams){
@@ -268,6 +301,7 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
       const inRange=rng()<env.pRange;
       if(inRange)side[team].rangeEntries++;
       let result=categoricalOutcome(inRange?env.adjusted.range:env.adjusted.all,rng);
+      let fourthDownFieldGoal=false;
       if(inRange){
         const template=selectTemplate(env.templates,result,true,rng);
         if(rng()<env.pFourth){
@@ -276,7 +310,7 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
           const state={yardline100:clamp(depth,1,40),yardsToGo:env.ytgRows.length?env.ytgRows[Math.floor(rng()*env.ytgRows.length)].yardsToGo:6,
             secondsRemaining:Math.max(0,3600-(idx+1)*170),scoreDiff:diff};
           const policy=p4Prob(env.ytgRows,team,state,String(game.id??game.gameId),env.coach),action=['go','fieldGoal','punt'][choose(policy,rng)];
-          if(action==='fieldGoal')result='fieldGoal';
+          if(action==='fieldGoal'){result='fieldGoal';fourthDownFieldGoal=true;side[team].fgFromFourthDown++;}
           else if(action==='punt')result='punt';
           else {
             const relevant=env.ytgRows.filter(d=>Math.abs(d.yardsToGo-state.yardsToGo)<=2);
@@ -288,6 +322,8 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
           const rd=env.adjusted.range;result=categoricalOutcome(rd,rng);
         }
       }
+      if(result==='fieldGoal'&&!fourthDownFieldGoal&&inRange)side[team].fgFromScoringRangeOutcome++;
+      else if(result==='fieldGoal'&&!fourthDownFieldGoal&&!inRange)side[team].fgFromOutsideRangeOutcome++;
       let donor=selectTemplate(env.templates,result,inRange,rng);
       const yards=donor&&finite(donor.yards)?donor.yards:Math.round(5.3*(donor?.plays??5));
       const drops=donor&&finite(donor.dropbacks)?donor.dropbacks:Math.round((donor?.plays??5)*.55);
@@ -329,6 +365,9 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
       draws[team].KIndividual.push(scoreKdstLocal(side[team].kPlayer,scoring,'K'));
       draws[team].teamKickStats.push({...side[team].k});draws[team].individualKickStats.push({...side[team].kPlayer});
       draws[team].rangeEntries.push(side[team].rangeEntries);draws[team].fourthDownEvents.push(side[team].fourthDownEvents);
+      draws[team].fgFromFourthDown.push(side[team].fgFromFourthDown);
+      draws[team].fgFromScoringRangeOutcome.push(side[team].fgFromScoringRangeOutcome);
+      draws[team].fgFromOutsideRangeOutcome.push(side[team].fgFromOutsideRangeOutcome);
       pointsScored[team]=(pointsScored[team]||[]);pointsScored[team].push(side[team].score);
     }
   }
@@ -345,7 +384,10 @@ export function forecastJointGame({game,history,pbpRows,decisions,kicks,model,sc
       DEF:summarize(draws[team].DEF),KTeam:summarize(draws[team].KTeam),KIndividual:summarize(draws[team].KIndividual),
       scoreEnvironment:summarize(pointsScored[team]),kicker:kickerIds[team]??null,
       kicking:{team:summarizeKickCounts(draws[team].teamKickStats),individual:summarizeKickCounts(draws[team].individualKickStats),
-        meanScoringRangeEntries:avg(draws[team].rangeEntries)??null,meanFourthDownEvents:avg(draws[team].fourthDownEvents)??null},
+        meanScoringRangeEntries:avg(draws[team].rangeEntries)??null,meanFourthDownEvents:avg(draws[team].fourthDownEvents)??null,
+        fgFromFourthDown:avg(draws[team].fgFromFourthDown)??null,
+        fgFromScoringRangeOutcome:avg(draws[team].fgFromScoringRangeOutcome)??null,
+        fgFromOutsideRangeOutcome:avg(draws[team].fgFromOutsideRangeOutcome)??null},
       driveModel:{meanDrives:offense[team].meanDrives,scoringRangeEntryProbability:offense[team].pRange,
         fourthDownEventProbabilityInRange:offense[team].pFourth,rangeOutcomeProbabilities:offense[team].adjusted.range,
         otherDriveOutcomeProbabilities:offense[team].adjusted.all,expectedOffensePoints:offense[team].expectedScore,

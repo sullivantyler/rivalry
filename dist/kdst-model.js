@@ -55,7 +55,7 @@ export function fitKdst(history,trainEnd=2024){
     }
     models[field]={weights:best.weights,trainGames:rows.length,trainingRmse:Number.isFinite(best.mse)?Math.sqrt(best.mse):null};
   }
-  return {version:'kdst-sleeper-defense-2026-12-11',trainThrough:trainEnd,models};
+  return {version:`kdst-sleeper-defense-expanding-through-${trainEnd}`,trainThrough:trainEnd,models};
 }
 export function projectKdst(game,team,history,model){
   const stats={},coverage={};

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {marketGameEnvironment,forecastJointGame} from '../scripts/kdst-joint-sim.mjs';
+import {marketGameEnvironment,forecastJointGame,actualFgSourceCounts,outOfRangeCategoryRates} from '../scripts/kdst-joint-sim.mjs';
 
 const game={id:'2026_15_MIN_DAL',season:2026,week:15,home:'DAL',away:'MIN',kickoff:'2026-12-20T18:00:00.000Z'};
 function quote(marketType,selection,line,sourceUpdatedAt='2026-12-20T16:00:00.000Z',capturedAt='2026-12-20T16:01:00.000Z',sourceType='bookmaker'){
@@ -70,4 +70,34 @@ test('missed field goals do not count as made scoring-range field goals',async()
   const expected=g.driveSamples.filter(d=>Number.isFinite(d.deepest)&&d.deepest<=40&&/field goal/i.test(d.result||'')&&!/miss/i.test(d.result||'')).length;
   assert.equal(g.scoringRangeOutcomes.fieldGoal,expected);
  }
+});
+test('historical field-goal bias attribution matches kicks to fourth-down and drive evidence',()=>{
+ const gameId='2026_15_MIN_DAL';
+ const kicks=[
+  {gameId,team:'DAL',kind:'FG',driveId:'1',distance:42,result:'made'},
+  {gameId,team:'DAL',kind:'FG',driveId:'2',distance:35,result:'missed'},
+  {gameId,team:'DAL',kind:'FG',driveId:'3',distance:54,result:'made'},
+  {gameId,team:'DAL',kind:'FG',driveId:'missing',distance:44,result:'made'},
+  {gameId,team:'DAL',kind:'FG',driveId:'4',distance:30,result:'made',blocked:true},
+  {gameId,team:'MIN',kind:'FG',driveId:'1',distance:42,result:'made'}
+ ];
+ const driveSamples=[
+  {id:'1',deepest:32,fourthDowns:[{action:'fieldGoal'}]},
+  {id:'2',deepest:28,fourthDowns:[]},
+  {id:'3',deepest:53,fourthDowns:[]},
+  {id:'4',deepest:24,fourthDowns:[]}
+ ];
+ assert.deepEqual(actualFgSourceCounts({kicks,driveSamples,gameId,team:'DAL'}),
+  {fourthDown:1,scoringRange:1,outsideRange:1,unclassified:1});
+});
+
+test('out-of-range scoring mix is conditioned on out-of-range drives',()=>{
+ const rates=outOfRangeCategoryRates(
+  [{driveSamples:[{deepest:72,outcome:'punt'},{deepest:55,outcome:'fieldGoal'},{deepest:25,outcome:'fieldGoal'}]}],
+  [{driveSamples:[{deepest:67,outcome:'punt'},{deepest:60,outcome:'turnover'},{deepest:18,outcome:'touchdown'}]}]
+ );
+ assert.equal(rates.length,5);
+ assert.ok(rates[1]<.4,'field-goal rate should reflect only out-of-range drive examples');
+ assert.ok(rates[3]>.4,'out-of-range punts should retain their observed frequency');
+ assert.ok(Math.abs(rates.reduce((a,b)=>a+b,0)-1)<1e-12);
 });
