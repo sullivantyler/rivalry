@@ -240,3 +240,10 @@
   .rv-st-who strong{font-size:12.5px}
   .rv-st-cell{min-height:34px;font-size:11px;border-radius:7px}
 }
+
+/* Clinching: three branches from the next unlocked game */
+.screen-lab .rv-lab-view .match-line[data-status]{position:relative;border-top:3px solid var(--rv-line-2)}
+.screen-lab .rv-lab-view .match-line[data-status=open]{border-top-color:rgba(142,212,255,.6)}
+.screen-lab .rv-lab-view .match-line[data-status=in]{border-top-color:var(--rv-good)}.screen-lab .rv-lab-view .match-line[data-status=in]>span{color:var(--rv-good)}
+.screen-lab .rv-lab-view .match-line[data-status=out]{border-top-color:var(--rv-bad)}.screen-lab .rv-lab-view .match-line[data-status=out]>span{color:var(--rv-bad)}
+.screen-lab .rv-lab-view .match-line[data-status]::before{content:"";position:absolute;left:50%;top:-19px;width:2px;height:16px;background:var(--rv-line-2)}

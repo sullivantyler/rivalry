@@ -1,3 +1,4 @@
+import { weekStripHtml, boardHtml } from "./matchup-board.js";
 import { stageHtml } from "./playoff-stage.js";
 import { tradeSummary, tradeHeroHtml } from "./trade-hero.js";
 import {makeCourtside} from './courtside.js';
@@ -799,7 +800,7 @@ function matchCard(pair, w) {
 }
 installLiveMatchups(() => ({data:D,teams:T,through:asOf,esc,name}));
 function matchups() {
-  const archive = `<div class="section-title rv-mu-title"><div><h2>Week ${matchWeek} matchups</h2><span class="eyebrow">${matchWeek <= completed(D) ? "FINAL SCORES" : "LIVE / SCHEDULED"}</span></div>${matchWeek !== nflWeek(D) ? '<button class="rv-mu-return" data-action="current-week">Current week ↗</button>' : ""}</div><div class="week-buttons rv-weeks">${D.weeks.map((_, i) => `<button data-week="${i + 1}" class="${matchWeek === i + 1 ? "active" : ""}">W${i + 1}</button>`).join("")}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}<div class="rv-mc-grid">${pairs(D.weeks[matchWeek - 1] || []).map((p) => matchCard(p, matchWeek)).join("")}</div>`;
+  const archive = `<div class="section-title rv-mu-title"><div><h2>Week ${matchWeek} matchups</h2><span class="eyebrow">${matchWeek <= completed(D) ? "FINAL SCORES" : "LIVE / SCHEDULED"}</span></div>${matchWeek !== nflWeek(D) ? '<button class="rv-mu-return" data-action="current-week">Current week ↗</button>' : ""}</div><div class="week-buttons rv-weeks mb-weeks">${weekStripHtml({ weeks: D.weeks.length, active: matchWeek, completedWeeks: completed(D), currentWeek: nflWeek(D) })}</div>${notice(matchWeek <= completed(D) ? `Week ${matchWeek} is marked completed by the league’s last-scored-week boundary.` : "These scores are live, scheduled, or not yet verified complete. They do not enter completed-week rankings.")}${boardHtml(pairs(D.weeks[matchWeek - 1] || []), { score, team, avatar, esc, f, record, week: matchWeek, mineId: selected, final: matchWeek <= completed(D), live: matchWeek > completed(D) && matchWeek === Number(D.league.settings.leg) })}`;
   return (
     (() => {
       const wk = D.weeks[matchWeek - 1] ?? [];

@@ -143,3 +143,26 @@ test('Playoff stage renders path, field and seed map', () => {
   assert.match(html, /rv-st-grid/);
   assert.equal(stageHtml({ rows, selected: 9, teams: [], slots: 2, esc: String, pctText: String, avatar: () => '' }), '');
 });
+
+import { weekState, gameModel, boardHtml } from '../dist/matchup-board.js';
+test('Matchups board model and markup', () => {
+  assert.equal(weekState(3, 5, 6), 'final');
+  assert.equal(weekState(6, 5, 6), 'live');
+  assert.equal(weekState(7, 5, 6), 'next');
+  const pair = [{ roster_id: 1, matchup_id: 9, points: 70 }, { roster_id: 2, matchup_id: 9, points: 50 }];
+  const score = (r) => r.points;
+  const m = gameModel(pair, { score, final: true, live: false });
+  assert.equal(m.lead, 0); assert.equal(m.gap, 20); assert.ok(Math.abs(m.share - 58.3333) < 0.001);
+  const ctx = { score, final: false, live: true, team: (id) => ({ name: 'T' + id, id }), avatar: () => '', esc: String, f: (n) => n.toFixed(2), record: () => '1-0', week: 4, mineId: 2 };
+  const html = boardHtml([pair], ctx);
+  assert.match(html, /mb-spot/); assert.match(html, /Your matchup/); assert.match(html, /data-match="4:9"/);
+  assert.doesNotMatch(boardHtml([pair], { ...ctx, mineId: 99 }), /mb-spot/);
+});
+
+import { outcomeStatus } from '../dist/rv-playoffs.js';
+test('Clinching outcome status', () => {
+  assert.equal(outcomeStatus('Open on record'), 'open');
+  assert.equal(outcomeStatus('Eliminated'), 'out');
+  assert.equal(outcomeStatus('Clinched playoff spot'), 'in');
+  assert.equal(outcomeStatus('Unknown'), 'other');
+});

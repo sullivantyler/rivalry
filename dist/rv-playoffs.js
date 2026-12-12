@@ -4,6 +4,13 @@ export function pctValue(text) {
   const m = /(-?\d+(?:\.\d+)?)\s*%/.exec(String(text ?? ''));
   return m ? Math.max(0, Math.min(100, Number(m[1]))) : null;
 }
+export function outcomeStatus(text) {
+  const t = String(text ?? '').toLowerCase();
+  if (/clinch|secured|lock|in\b/.test(t) && !/not/.test(t)) return /elimin/.test(t) ? 'out' : 'in';
+  if (/elimin|out\b/.test(t)) return 'out';
+  if (/open/.test(t)) return 'open';
+  return 'other';
+}
 export function ownerName(sub) {
   const m = /^(.*?)['’]s odds/.exec(String(sub ?? '').trim());
   return m ? m[1].trim() : '';
@@ -27,6 +34,9 @@ function decorate(root) {
   for (const c of view.querySelectorAll('.title-card')) {
     const n = c.querySelector('.eyebrow')?.textContent.trim().toLowerCase();
     c.classList.toggle('is-mine', !!mine && n === mine.toLowerCase());
+  }
+  for (const ml of view.querySelectorAll('.panel-body>.match-line')) {
+    ml.dataset.status = outcomeStatus(ml.querySelector(':scope>span')?.textContent);
   }
   for (const table of view.querySelectorAll('#sim-results table')) {
     for (const tr of table.tBodies[0]?.rows ?? []) {
